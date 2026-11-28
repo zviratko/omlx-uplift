@@ -117,6 +117,69 @@ def find_by_source(manifest: dict, src) -> dict | None:
     return None
 
 
+def _source_label(src) -> str:
+    src = src or {}
+    if src.get("kind") == "github_pr":
+        return f"{src.get('repo')}#{src.get('pr')}"
+    url = str(src.get("url") or "")
+    marker = f"/{CURATED_DIR}/"
+    return url.split(marker, 1)[-1] if marker in url else url or "?"
+
+
+def _catalog_gave(p: dict) -> bool:
+    """Is the stored source still the one the catalog handed out? Only then
+    may the catalog move it: a source the user re-pointed himself (patch
+    update --pr/--url) stays his."""
+    rec = p.get("curated_source")
+    if rec:
+        return norm_source(rec) == norm_source(p.get("source"))
+    # Rows stored before curated_source existed: only the catalog itself
+    # hands out the raw URL of its own vendored diff.
+    src = p.get("source") or {}
+    url = str(src.get("url") or "").strip().rstrip("/")
+    return src.get("kind") == "url" and any(
+        url == _raw_url(tier, f"{p.get('id')}.diff") for tier in TIERS)
+
+
+def _follow_catalog_source(store, patch_id: str, entry: dict) -> dict | None:
+    """SUPERSEDE: the catalog may publish a NEW source for a patch it owns:
+    a vendored diff replaced by its upstream PR, one PR by another, or a
+    PR by a vendored rebase. Re-point the stored row and leave everything
+    else alone (id, enabled flag, versions, the applied bytes). The drift
+    pass (patchsource.check_all) then fetches the new source, gates it on
+    the clean tree and stores a version only if the content really
+    differs, exactly as for any upstream PR update.
+
+    Returns the report row when the source moved or was kept on purpose,
+    None when the stored source already is the catalog's (that case only
+    records curated_source, so a later move can be told apart from a
+    user's own re-point)."""
+    new = entry["source"]
+    manifest = store.load()
+    p = store.find(manifest, patch_id)
+    if p is None or p.get("curated_adopted") or not p.get("curated"):
+        return None
+    if norm_source(p.get("source")) == norm_source(new):
+        if norm_source(p.get("curated_source")) != norm_source(new):
+            p["curated_source"] = patchsource.clean_source(new)
+            store.save(manifest)
+        return None
+    if not _catalog_gave(p):
+        return {"sync": "already_present", "under_id": patch_id,
+                "source_kept": True,
+                "reason": (f"the catalog now publishes {_source_label(new)}; "
+                           f"kept your source {_source_label(p.get('source'))}")}
+    old = p.get("source")
+    p["source"] = patchsource.clean_source(new)
+    p["curated_source"] = patchsource.clean_source(new)
+    store.save(manifest)
+    _log.info("patch %s now follows %s (was %s)", patch_id,
+              _source_label(new), _source_label(old))
+    return {"sync": "repointed", "under_id": patch_id,
+            "reason": (f"now follows {_source_label(new)} "
+                       f"(was {_source_label(old)})")}
+
+
 def _index_entries(tier: str, data) -> list | None:
     """index.json bytes -> entry list, or None when unusable. 'entries' is
     the manifest filename list; anything that is not a patch manifest is
@@ -317,8 +380,8 @@ def sync(store, tree_root: str, fetch=None, build_root: str | None = None) -> di
     user edits changes nothing about their decisions.
 
     Per entry the report says: added_enabled | added_disabled |
-    added_pending_approval | already_present | skipped_incomplete |
-    skipped_obsolete | failed.
+    added_pending_approval | already_present | repointed |
+    skipped_incomplete | skipped_obsolete | failed.
     """
     def _f(url):
         if fetch is not None:
@@ -361,6 +424,15 @@ def sync(store, tree_root: str, fetch=None, build_root: str | None = None) -> di
                     if not p.get("description") and e.get("description"):
                         p["description"] = e["description"]
                     store.save(manifest)
+                moved = _follow_catalog_source(store, p["id"], e)
+                # it saved its own reload: a later save of this copy would
+                # drop the stamp (store-write ordering rule)
+                manifest = store.load()
+                p = store.find(manifest, p["id"])
+                if moved is not None:
+                    report[pid] = moved
+                    notes.append(f"{pid}: {moved['reason']}")
+                    continue
                 # scope migration — sync follows the catalog ONLY TOWARD
                 # THE BUILD (user veto 2026-10-18, same day as PATCH-ZONES:
                 # I narrowed ctx-probe + voice14 both->omlx because "runtime
@@ -487,6 +559,7 @@ def sync(store, tree_root: str, fetch=None, build_root: str | None = None) -> di
                 if e.get("description"):
                     p["description"] = e["description"]
                 p["curated"] = tier
+                p["curated_source"] = patchsource.clean_source(e["source"])
                 if both_refused is not None:
                     # remember WHICH content the dev side refused; re-scope
                     # attempts resume only when a new version lands

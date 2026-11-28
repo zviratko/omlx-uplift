@@ -102,7 +102,8 @@ async function ptAutoSyncCurated(force) {
         // lamps), exactly like an add does
         const changed = Object.values(rep)
             .filter(x => String(x.sync).startsWith('added') || x.rescope_failed
-                         || x.sync === 'delisted').length;
+                         || x.sync === 'delisted' || x.sync === 'repointed')
+            .length;
         const notesEl = $('pt-curated-notes');
         if (notesEl) {
             const notes = r.notes || [];

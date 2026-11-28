@@ -246,6 +246,62 @@ class CuratedSyncTests(unittest.TestCase):
         self.assertNotIn("curated", self.store.find(self.store.load(),
                                                     "live-apply"))
 
+    def _publish_nice_as_pr(self, pr=5748):
+        files = dict(FILES)
+        files["raw-optional-nice.json"] = json.dumps({
+            "description": "Nice to have.",
+            "source": {"kind": "github_pr", "repo": "jundot/omlx", "pr": pr}})
+        return make_fetch(files)
+
+    def test_catalog_repoints_its_vendored_patch_to_the_pr(self):
+        curated.sync(self.store, self.root, fetch=self.fetch)
+        before = self.store.find(self.store.load(), "nice")
+        self.assertEqual(before["source"]["kind"], "url")
+        r = curated.sync(self.store, self.root, fetch=self._publish_nice_as_pr())
+        self.assertEqual(r["report"]["nice"]["sync"], "repointed")
+        self.assertIn("jundot/omlx#5748", r["report"]["nice"]["reason"])
+        p = self.store.find(self.store.load(), "nice")
+        pr = {"kind": "github_pr", "repo": "jundot/omlx", "pr": 5748}
+        self.assertEqual(p["source"], pr)
+        self.assertEqual(p["curated_source"], pr)
+        # only where updates come from moved: same id, versions, switch
+        self.assertEqual(p["versions"], before["versions"])
+        self.assertEqual(p["desired_version"], before["desired_version"])
+        self.assertEqual(p["enabled"], before["enabled"])
+        r = curated.sync(self.store, self.root, fetch=self._publish_nice_as_pr())
+        self.assertEqual(r["report"]["nice"]["sync"], "already_present")
+
+    def test_rows_from_before_the_stamp_follow_the_catalog_too(self):
+        # every box installed so far has no curated_source: the raw URL of
+        # the catalog's own vendored diff proves the catalog handed it out
+        curated.sync(self.store, self.root, fetch=self.fetch)
+        m = self.store.load()
+        self.store.find(m, "nice").pop("curated_source")
+        self.store.save(m)
+        r = curated.sync(self.store, self.root, fetch=self._publish_nice_as_pr())
+        self.assertEqual(r["report"]["nice"]["sync"], "repointed")
+
+    def test_a_source_the_user_repointed_stays_his(self):
+        curated.sync(self.store, self.root, fetch=self.fetch)
+        mine = {"kind": "url", "url": "https://example.org/my-rebase.diff"}
+        m = self.store.load()
+        self.store.find(m, "nice")["source"] = dict(mine)
+        self.store.save(m)
+        r = curated.sync(self.store, self.root, fetch=self._publish_nice_as_pr())
+        self.assertEqual(r["report"]["nice"]["sync"], "already_present")
+        self.assertTrue(r["report"]["nice"]["source_kept"])
+        self.assertEqual(self.store.find(self.store.load(), "nice")["source"],
+                         mine)
+        self.assertTrue(any("kept your source" in n for n in r["notes"]))
+
+    def test_repoint_never_touches_an_adopted_patch(self):
+        curated.sync(self.store, self.root, fetch=self.fetch)
+        curated.adopt(self.store, "nice")
+        r = curated.sync(self.store, self.root, fetch=self._publish_nice_as_pr())
+        self.assertTrue(r["report"]["nice"]["adopted"])
+        self.assertEqual(
+            self.store.find(self.store.load(), "nice")["source"]["kind"], "url")
+
     def test_norm_source_identity(self):
         self.assertEqual(curated.norm_source(
             {"kind": "github_pr", "repo": "Jundot/omlx", "pr": "12"}),

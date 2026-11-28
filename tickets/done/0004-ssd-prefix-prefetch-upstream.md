@@ -13,4 +13,4 @@ Done 2026-11-28. PR https://github.com/jundot/omlx/pull/5748 (branch `fix/ssd-pr
 - Upstream default suite on the branch: the 11 failures are the same 11 as on plain 158bfe29.
 - Real model on a fast internal SSD (SmolLM2-360M oQ4, 7,420-token prompt): prefetch of 0.27 GB in 0.1 s, restore cached=7168.
 - Not verified: this revision on a slow drive (the SD-card numbers are from v1).
-- The catalog keeps the vendored diff (equal to the PR head), because installed copies follow the vendored file's URL; retire the entry when the PR merges.
+- The catalog links the PR; installed copies repoint to it at the next sync (catalog repoint, same day). The vendored diff stays for older uplift versions; retire both when the PR merges.

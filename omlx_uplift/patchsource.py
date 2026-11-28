@@ -391,6 +391,27 @@ def _content_norm_sha(data: bytes) -> str:
     return hashlib.sha256(b).hexdigest()
 
 
+def clean_source(source: dict) -> dict:
+    """The stored form of a patch source: only the fields that locate it
+    (never the data blob of an upload)."""
+    return {k: source.get(k) for k in
+            ("kind", "repo", "pr", "url", "insecure_tls")
+            if source.get(k) is not None}
+
+
+def _same_route_noise_only(store, version: dict | None, data: bytes) -> bool:
+    """True when a stored version and `data` are the same patch reached
+    through another route: they differ at most by the noise
+    _content_norm_sha removes. A catalog vendor repointed to its own PR
+    (curated.sync) is exactly that pair; without this check the drift pass
+    stored the PR bytes as a new version and rebuilt identical code."""
+    if not version or not data:
+        return False
+    stored = _read_patch_file(store, version)
+    return stored is not None and (
+        _content_norm_sha(stored) == _content_norm_sha(data))
+
+
 def _content_twin(manifest: dict, patch_id: str, result: dict,
                   store, reversal: bool = False) -> dict | None:
     """Another installed patch whose stored version carries the SAME
@@ -811,9 +832,7 @@ def add_patch(store, patch_id: str, source: dict, tree_root: str,
     # before any verdict (even 'unchanged' persists a changed source URL —
     # the last verified origin wins, source_clean never carries the data
     # blob).
-    patch["source"] = {k: source.get(k) for k in
-                       ("kind", "repo", "pr", "url", "insecure_tls")
-                       if source.get(k) is not None}
+    patch["source"] = clean_source(source)
     if effective_scope != _patches.SCOPE_OMLX:
         # record only the non-default scope so omlx manifests keep the
         # exact v1 shape (no-migration pattern); legacy runtime/build
@@ -2120,7 +2139,9 @@ def check_all(store, tree_root: str, dev_root=_DEV_ROOT_DEFAULT) -> dict:
         latest = store.get_version(p, newest) if newest else None
         head = result.get("source_head_sha")
         drifted = (latest is not None and (
-            latest.get("content_sha256") != sha or
+            (latest.get("content_sha256") != sha
+             and not _same_route_noise_only(store, latest,
+                                            result.get("diff"))) or
             (head and latest.get("source_head_sha") and
              latest.get("source_head_sha") != head)))
         # FALSE-OBSOLETE guard (user report 2026-10-20, user machine + devbox):

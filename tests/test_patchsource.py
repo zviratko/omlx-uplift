@@ -375,6 +375,24 @@ class DriftCheckTests(HttpFixture):
         self.assertEqual(p["state"], "update_available")
         self.assertEqual(p["desired_version"], 1)
 
+    def test_check_route_noise_is_not_an_update(self):
+        # The same patch fetched through another route (a catalog vendor
+        # repointed to its PR): GitHub spells longer index hashes and adds
+        # function labels after the hunk ranges. Same content, no new
+        # version, no rebuild.
+        import re
+        self._add_via_url()
+        noisy = re.sub(rb"(?m)^index ([0-9a-f]+)\.\.([0-9a-f]+)",
+                       rb"index \1abcd..\2abcd", PR3764)
+        noisy = re.sub(rb"(?m)^(@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@).*",
+                       rb"\1 def somewhere():", noisy)
+        self.assertNotEqual(noisy, PR3764)
+        _Handler.routes["/p.diff"] = (200, noisy)
+        r = patchsource.check_all(self.store, self.root)
+        self.assertEqual(r["reports"]["demo"]["check"], "up_to_date")
+        p = self.store.find(self.store.load(), "demo")
+        self.assertEqual([v["v"] for v in p["versions"]], [1])
+
     def test_check_covers_disabled_patch(self):
         # a disabled patch must still be re-fetched (user disabled a broken
         # patch; upstream fix must surface as update_available, not silence)

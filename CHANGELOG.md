@@ -13,6 +13,8 @@ users never see.
 
 ## Unreleased
 
+- **Bundled patches follow their upstream PR.** When a bundled patch is published as an upstream pull request, your installed copy switches to that PR at the next update check and keeps its on/off switch and version; later fixes in the PR then arrive as normal updates. A source you changed yourself stays yours.
+
 ## [3.5] - 2026-11-18
 
 - **Batch throughput runs really run in parallel.** The scheduler cap used to queue a wider batch, so a row measured the cap instead of the parallelism you asked for. A run now raises the live cap to the widest batch and restores your setting when it ends; bench runs also start with the hot prefix cache off by default.

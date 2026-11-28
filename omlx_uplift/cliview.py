@@ -275,7 +275,8 @@ def curated_sync(out: dict) -> int:
     rep = out.get("report") or {}
     words = {"added_enabled": ("ADDED", "32"),
              "added_disabled": ("ADDED OFF", "32"),
-             "already_present": ("PRESENT", "90")}
+             "already_present": ("PRESENT", "90"),
+             "repointed": ("REPOINTED", "32")}
     print(_paint(st, "catalog sync", "1"), file=st)
     idw = max([len(k) for k in rep] + [8])
     for pid, r in rep.items():
