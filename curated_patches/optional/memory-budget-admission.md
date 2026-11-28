@@ -73,8 +73,9 @@ on `f99a31f4`. Plan: owner runs with it, then a draft PR to jundot/omlx.
   line flooded 47,865 lines in one run).
 
 ### Composition with other build patches
-No changed lines in common with ssd-prefix-prefetch (its 2-line hunk sits 5 lines
-below hook 2; the two hunks share one unchanged context line), pool-aware-memory-pressure
+No changed lines in common with ssd-prefix-prefetch (its hunk sits 5 lines
+below hook 2; the two hunks share one unchanged context line; re-verified with
+ssd-prefix-prefetch v2 on `158bfe29`, 2026-11-28), pool-aware-memory-pressure
 or specprefill-profile. Verified:
 strict `git apply` of all 7 enabled build patches in materialize order (order, id) on a
 clean `ade9f20a`, the resulting scheduler.py was byte-identical to the tested one.
