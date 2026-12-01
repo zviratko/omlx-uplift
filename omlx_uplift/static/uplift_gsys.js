@@ -1726,7 +1726,7 @@ function envCatRenderList(list, query, filt) {
     return shown;
 }
 
-// ENV-4 filters: with 136 editable rows and 11 documented-only ones in one
+// ENV-4 filters: with 20 editable rows and 10 documented-only ones in one
 // list, 'which of these can I actually change' needs to be one click away
 // rather than a scroll through eleven groups.
 const ENV_CAT_FILTERS = ['all', 'settable', 'readonly', 'set'];

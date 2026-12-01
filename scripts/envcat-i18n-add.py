@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Add uplift.envcat.* keys to all locale files (ENV-3 i18n batch)."""
+"""Add uplift.envcat.* keys to all locale files (ENV-3 i18n batch).
+
+One-shot: already run at ENV-3. Do NOT re-run blindly - ENV-5 (2026-12-01)
+deleted the group.scheduler/memory/attention/moe/mtp keys when upstream
+#4396 emptied those catalog groups; this file still lists them."""
 import json, pathlib
 
 LOCALES = pathlib.Path(__file__).resolve().parents[1] / "omlx_uplift" / "locales"

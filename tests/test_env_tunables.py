@@ -55,24 +55,35 @@ def _clean(tmp_path, monkeypatch):
 
 def test_seed_env_wins_over_stored(_clean, monkeypatch):
     path = _clean
-    monkeypatch.setenv("OMLX_CHUNK_SNAP", "1")  # genuine launch env
-    et.save_overrides({"OMLX_CHUNK_SNAP": {"value": "0", "set_at": "x"}}, path)
+    monkeypatch.setenv("MLX_JACCL_RING", "1")  # genuine launch env
+    et.save_overrides({"MLX_JACCL_RING": {"value": "0", "set_at": "x"}}, path)
     seeded = et.seed_environ(path)
 
     assert seeded == {}
-    assert os.environ["OMLX_CHUNK_SNAP"] == "1"  # NOT overwritten
-    assert "OMLX_CHUNK_SNAP" in et.SHADOWED
+    assert os.environ["MLX_JACCL_RING"] == "1"  # NOT overwritten
+    assert "MLX_JACCL_RING" in et.SHADOWED
 
 
 def test_seed_fills_gaps(_clean):
     path = _clean
-    os.environ.pop("OMLX_CHUNK_SNAP", None)
-    et.save_overrides({"OMLX_CHUNK_SNAP": {"value": "0", "set_at": "x"}}, path)
+    os.environ.pop("MLX_JACCL_RING", None)
+    et.save_overrides({"MLX_JACCL_RING": {"value": "0", "set_at": "x"}}, path)
     seeded = et.seed_environ(path)
 
-    assert seeded == {"OMLX_CHUNK_SNAP": "0"}
-    assert os.environ["OMLX_CHUNK_SNAP"] == "0"
-    assert "OMLX_CHUNK_SNAP" not in et.SHADOWED
+    assert seeded == {"MLX_JACCL_RING": "0"}
+    assert os.environ["MLX_JACCL_RING"] == "0"
+    assert "MLX_JACCL_RING" not in et.SHADOWED
+
+
+def test_seed_skips_names_removed_from_the_catalog(_clean):
+    """ENV-5 fix 2: a stored value whose knob upstream deleted must NOT be
+    seeded into os.environ - it would sit there doing nothing."""
+    path = _clean
+    path.write_text(json.dumps({"enabled": True, "vars": {
+        "OMLX_CHUNK_SNAP": {"value": "1", "set_at": "x"}}}))
+    os.environ.pop("OMLX_CHUNK_SNAP", None)
+    assert et.seed_environ(path) == {}
+    assert "OMLX_CHUNK_SNAP" not in os.environ
 
 
 # -- 2/3/5. router semantics (call handlers directly; auth injected) ---------
@@ -90,10 +101,10 @@ def _get():
 
 
 def test_put_immediate_live_apply(_clean):
-    r = _put({"OMLX_CHUNK_SNAP": "0"})
-    assert r["results"]["OMLX_CHUNK_SNAP"] == "applied_live"
-    assert os.environ["OMLX_CHUNK_SNAP"] == "0"
-    assert r["values"]["OMLX_CHUNK_SNAP"] == "0"
+    r = _put({"MLX_JACCL_RING": "0"})
+    assert r["results"]["MLX_JACCL_RING"] == "applied_live"
+    assert os.environ["MLX_JACCL_RING"] == "0"
+    assert r["values"]["MLX_JACCL_RING"] == "0"
 
 
 def test_put_model_effect_seeds_for_next_engine(_clean):
@@ -103,30 +114,29 @@ def test_put_model_effect_seeds_for_next_engine(_clean):
     assert os.environ["OMLX_DECODE_BURST_BUDGET_S"] == "0.05"
 
 
-def test_put_server_effect_json_only(_clean):
-    r = _put({"OMLX_DECODE_FAIR_SHARE": 0.7})
-    assert r["results"]["OMLX_DECODE_FAIR_SHARE"] == "restart_server"
-    assert "OMLX_DECODE_FAIR_SHARE" not in os.environ  # not live-applied
-    assert r["values"]["OMLX_DECODE_FAIR_SHARE"] == "0.7"
+# ENV-5 (2026-12-01): no editable knob with effect=server survives upstream
+# #4396 any more (the last ones were the debug switches), so the router's
+# server-effect JSON-only branch has no live fixture. The branch stays for
+# future rows; the model/immediate branches above carry the coverage.
 
 
 def test_put_shadowed_stores_but_never_writes(_clean, monkeypatch):
     """ENV-3 sanity: with a shadow present, NO os.environ write happens."""
     path = _clean
-    monkeypatch.setenv("OMLX_CHUNK_SNAP", "1")
-    et.SHADOWED.add("OMLX_CHUNK_SNAP")
+    monkeypatch.setenv("MLX_JACCL_RING", "1")
+    et.SHADOWED.add("MLX_JACCL_RING")
 
-    r = _put({"OMLX_CHUNK_SNAP": "0"})
-    assert r["results"]["OMLX_CHUNK_SNAP"] == "shadowed"
-    assert os.environ["OMLX_CHUNK_SNAP"] == "1"        # genuine env untouched
+    r = _put({"MLX_JACCL_RING": "0"})
+    assert r["results"]["MLX_JACCL_RING"] == "shadowed"
+    assert os.environ["MLX_JACCL_RING"] == "1"        # genuine env untouched
     doc = json.loads(path.read_text())
-    assert doc["vars"]["OMLX_CHUNK_SNAP"]["value"] == "0"
+    assert doc["vars"]["MLX_JACCL_RING"]["value"] == "0"
 
     # delete: JSON entry removed, genuine env value stays
-    r = _put({"OMLX_CHUNK_SNAP": None})
-    assert r["results"]["OMLX_CHUNK_SNAP"] == "shadowed"
-    assert "OMLX_CHUNK_SNAP" not in json.loads(path.read_text())["vars"]
-    assert os.environ["OMLX_CHUNK_SNAP"] == "1"
+    r = _put({"MLX_JACCL_RING": None})
+    assert r["results"]["MLX_JACCL_RING"] == "shadowed"
+    assert "MLX_JACCL_RING" not in json.loads(path.read_text())["vars"]
+    assert os.environ["MLX_JACCL_RING"] == "1"
 
 
 def test_put_unknown_key_400(_clean):
@@ -136,10 +146,10 @@ def test_put_unknown_key_400(_clean):
 
 
 def test_put_type_and_range_validation_400(_clean):
-    for bad in ({"OMLX_CONTENDED_PREFILL_CHUNK": "abc"},
-                {"OMLX_DECODE_FAIR_SHARE": 4.0},     # max 1.0
-                {"OMLX_MTP_PRIME_WINDOW": -5},       # min 0
-                {"OMLX_CHUNK_SNAP": "maybe"}):
+    for bad in ({"OMLX_DECODE_BURST_BUDGET_S": "abc"},   # not a float
+                {"OMLX_DECODE_BURST_BUDGET_S": 44.0},    # max 10.0
+                {"OMLX_DECODE_BURST_BUDGET_S": 0.0001},  # min 0.001
+                {"MLX_JACCL_RING": "maybe"}):
         with pytest.raises(HTTPException) as e:
             _put(bad)
         assert e.value.status_code == 400
@@ -148,39 +158,40 @@ def test_put_type_and_range_validation_400(_clean):
 def test_put_all_or_nothing(_clean):
     path = _clean
     with pytest.raises(HTTPException):
-        _put({"OMLX_CHUNK_SNAP": "1", "OMLX_DECODE_FAIR_SHARE": 99})
+        _put({"MLX_JACCL_RING": "1", "OMLX_DECODE_BURST_BUDGET_S": 99})
     assert et.load_overrides(path) == {}   # nothing persisted
 
 
 def test_put_bool_coercion(_clean):
-    r = _put({"OMLX_CHUNK_SNAP": True})
-    assert r["values"]["OMLX_CHUNK_SNAP"] == "1"
+    r = _put({"MLX_JACCL_RING": True})
+    assert r["values"]["MLX_JACCL_RING"] == "1"
 
 
 def test_put_bool_honours_the_word_true(_clean):
     """ENV-4: TRUTHY_WORD vars must be written the way vanilla compares them.
-    OMLX_OQ_STREAM_CALIBRATION is read as `env in ("1","true","yes","on")` —
-    a UI that always wrote 1 would still work, but a var compared with
-    == "true" only fires on the word, so coercion has to know the difference.
+    OMLX_CONTINUOUS_BATCHING is the surviving truthy-word name; it is managed,
+    so no editable route reaches the word coercion any more (ENV-5 removed
+    every editable truthy-word knob upstream). The lookup itself must still
+    answer 'true' so a re-editable future row cannot silently write 1.
     """
-    assert et.truthy_word("OMLX_OQ_STREAM_CALIBRATION") == "true"
-    assert et.coerce("OMLX_OQ_STREAM_CALIBRATION", "on") == "true"
-    assert et.coerce("OMLX_OQ_STREAM_CALIBRATION", "0") == "false"
+    assert et.truthy_word("OMLX_CONTINUOUS_BATCHING") == "true"
     # and a plain flag still gets 1/0
-    assert et.truthy_word("OMLX_CHUNK_SNAP") == "1"
-    assert et.coerce("OMLX_CHUNK_SNAP", "true") == "1"
+    assert et.truthy_word("MLX_JACCL_RING") == "1"
+    assert et.coerce("MLX_JACCL_RING", "true") == "1"
+    assert et.coerce("MLX_JACCL_RING", True) == "1"
+    assert et.coerce("MLX_JACCL_RING", "off") == "0"
 
 
 # -- 6. ENV-4 DEV-only --------------------------------------------------------
 
 def test_vanilla_runtime_seeds_nothing(_clean, monkeypatch):
     path = _clean
-    et.save_overrides({"OMLX_CHUNK_SNAP": {"value": "0", "set_at": "x"}}, path)
+    et.save_overrides({"MLX_JACCL_RING": {"value": "0", "set_at": "x"}}, path)
     et.set_dev_runtime(False)
     try:
-        os.environ.pop("OMLX_CHUNK_SNAP", None)
+        os.environ.pop("MLX_JACCL_RING", None)
         assert et.seed_environ(path) == {}
-        assert "OMLX_CHUNK_SNAP" not in os.environ
+        assert "MLX_JACCL_RING" not in os.environ
         assert et.SHADOWED == set()
         snap = _get()
         assert snap["dev"] is False and snap["allowed"] == [] and snap["values"] == {}
@@ -194,7 +205,7 @@ def test_vanilla_runtime_refuses_writes(_clean):
     et.set_dev_runtime(False)
     try:
         with pytest.raises(HTTPException) as e:
-            _put({"OMLX_CHUNK_SNAP": "0"})
+            _put({"MLX_JACCL_RING": "0"})
         assert e.value.status_code == 403
         assert "omlx-dev" in e.value.detail
     finally:
@@ -226,26 +237,26 @@ def test_delete_of_a_no_longer_editable_name_still_works(_clean):
 
 def test_disable_all_persists_across_reseed(_clean):
     path = _clean
-    et.save_overrides({"OMLX_CHUNK_SNAP": {"value": "0", "set_at": "x"}}, path)
+    et.save_overrides({"MLX_JACCL_RING": {"value": "0", "set_at": "x"}}, path)
     et.set_seeding_enabled(False, path)
-    os.environ.pop("OMLX_CHUNK_SNAP", None)
+    os.environ.pop("MLX_JACCL_RING", None)
     assert et.seed_environ(path) == {}
-    assert "OMLX_CHUNK_SNAP" not in os.environ
+    assert "MLX_JACCL_RING" not in os.environ
     assert et.seeding_enabled(path) is False
     # a later value edit must NOT silently re-arm the switch
-    et.save_overrides({"OMLX_CHUNK_SNAP": {"value": "1", "set_at": "y"}}, path)
+    et.save_overrides({"MLX_JACCL_RING": {"value": "1", "set_at": "y"}}, path)
     assert et.seeding_enabled(path) is False
     et.set_seeding_enabled(True, path)
-    assert et.seed_environ(path) == {"OMLX_CHUNK_SNAP": "1"}
+    assert et.seed_environ(path) == {"MLX_JACCL_RING": "1"}
 
 
 def test_legacy_env_overrides_file_is_adopted(tmp_path, monkeypatch):
     """ENV-1 wrote a flat {VAR: {...}} map into env_overrides.json; ENV-4 reads
     it when env.json is absent so an existing override is not orphaned."""
     legacy = tmp_path / et.LEGACY_OVERRIDES_FILENAME
-    legacy.write_text(json.dumps({"OMLX_CHUNK_SNAP": {"value": "0", "set_at": "t"}}))
+    legacy.write_text(json.dumps({"MLX_JACCL_RING": {"value": "0", "set_at": "t"}}))
     monkeypatch.setattr(et, "_BASE_DIR", tmp_path)
-    assert et.load_overrides() == {"OMLX_CHUNK_SNAP": {"value": "0", "set_at": "t"}}
+    assert et.load_overrides() == {"MLX_JACCL_RING": {"value": "0", "set_at": "t"}}
     assert et.seeding_enabled() is True
 
 
@@ -259,8 +270,8 @@ def test_put_rejects_empty_body(_clean):
 
 def test_save_atomic_no_tmp_leftovers(_clean):
     path = _clean
-    et.save_overrides({"OMLX_CHUNK_SNAP": {"value": "0", "set_at": "t"}}, path)
-    assert et.load_overrides(path) == {"OMLX_CHUNK_SNAP": {"value": "0", "set_at": "t"}}
+    et.save_overrides({"MLX_JACCL_RING": {"value": "0", "set_at": "t"}}, path)
+    assert et.load_overrides(path) == {"MLX_JACCL_RING": {"value": "0", "set_at": "t"}}
     leftovers = [p.name for p in path.parent.iterdir() if p.name.startswith(".env.")]
     assert leftovers == []
 
@@ -270,8 +281,8 @@ def test_load_corrupt_and_unknown_keys(_clean):
     path.write_text("{not json")
     assert et.load_overrides(path) == {}
     path.write_text('{"vars": {"OMLX_UNKNOWN": {"value": "1"}, '
-                    '"OMLX_CHUNK_SNAP": {"value": "0"}}}')
-    assert et.load_overrides(path) == {"OMLX_CHUNK_SNAP": {"value": "0", "set_at": ""}}
+                    '"MLX_JACCL_RING": {"value": "0"}}}')
+    assert et.load_overrides(path) == {"MLX_JACCL_RING": {"value": "0", "set_at": ""}}
     # a var vanilla owns cannot be resurrected from the file either
     path.write_text('{"vars": {"OMLX_MAX_NUM_SEQS": {"value": "8"}}}')
     assert et.load_overrides(path) == {}

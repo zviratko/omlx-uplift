@@ -40,7 +40,11 @@ def _rows():
 
 def test_catalog_shape():
     rows = _rows()
-    assert len(rows) >= 100, "catalog documents the whole env-only surface"
+    # ENV-5 (2026-12-01): upstream #4396 deleted the debug-switch knobs and
+    # the sync run pruned the catalog to rows with a live read site, so the
+    # surface is small again. scripts/env-catalog-drift.py is the standing
+    # floor: every row must have a read site or be managed.
+    assert len(rows) >= 25, "catalog documents the surviving env-only surface"
     names = {r["name"] for r in rows}
     assert len(names) == len(rows), "no duplicate names"
     for r in rows:
@@ -85,7 +89,8 @@ def test_editable_set_is_documented_and_excludes_owned():
         editable = name in et.ALLOWED
         assert editable == (not spec.get("managed") and not spec.get("dead")
                             and not et.is_secret(name)), name
-    assert len(et.ALLOWED) > 100, "ENV-4 opened the surface beyond the ten originals"
+    assert len(et.ALLOWED) >= 15, ("ENV-5 pruned the surface to live knobs; "
+                                   "it must stay beyond the ten originals")
     # the exclusions that motivated the flags must actually be excluded
     for name in ("OMLX_MAX_NUM_SEQS", "MODELSCOPE_DOMAIN", "OMLX_BASE_PATH",
                  "OMLX_DECODE_BURST_BUDGET_SINGLE_S", "OMLX_DECODE_BURST_MAX_STEPS",
@@ -144,15 +149,15 @@ def test_catalog_reports_nothing_settable_on_vanilla():
 
 def test_catalog_live_state(monkeypatch, tmp_path):
     monkeypatch.setattr(et, "_BASE_DIR", tmp_path)
-    et.save_overrides({"OMLX_DECODE_FAIR_SHARE": {"value": "0.7", "set_at": "x"}})
-    monkeypatch.setenv("OMLX_CHUNK_SNAP", "0")
+    et.save_overrides({"OMLX_DECODE_BURST_BUDGET_S": {"value": "0.5", "set_at": "x"}})
+    monkeypatch.setenv("MLX_JACCL_RING", "0")
     monkeypatch.setenv("OMLX_SECRET_KEY", "supersecretvalue")
     rows = {r["name"]: r for r in _rows()}
 
-    live = rows["OMLX_CHUNK_SNAP"]
+    live = rows["MLX_JACCL_RING"]
     assert live["present"] and live["live"] == "0"
-    stored = rows["OMLX_DECODE_FAIR_SHARE"]
-    assert stored["stored"] == "0.7" and not stored["present"]
+    stored = rows["OMLX_DECODE_BURST_BUDGET_S"]
+    assert stored["stored"] == "0.5" and not stored["present"]
     secret = rows["OMLX_SECRET_KEY"]
     assert secret["present"] and secret["live"] == et.mask("supersecretvalue")
     assert "supersecretvalue" not in secret["live"]
@@ -164,23 +169,24 @@ def test_managed_and_dead_rows_are_flagged():
     assert rows["OMLX_BASE_PATH"]["managed"] is True
     assert rows["OMLX_CONTINUOUS_BATCHING"]["managed"] is True
     assert rows["OMLX_CONTINUOUS_BATCHING"]["dead"] is True
-    assert rows["OMLX_NAX_JIT_ATTENTION"].get("managed") is None
-    assert rows["OMLX_NAX_JIT_ATTENTION"]["settable"] is True
+    assert rows["MLX_JACCL_RING"].get("managed") is None
+    assert rows["MLX_JACCL_RING"]["settable"] is True
 
 
-def test_exec_path_names_are_never_editable():
+def test_exec_path_names_are_out_of_the_catalog():
     """Security finding 2026-11-24 #3: PUT /env-overrides writes
     os.environ[name] live for effect=immediate, so a name that is an
     interpreter or binary path lets a request field name something the
     server execs. These three lost their read sites upstream in 09d7e2d9
-    (#4396) and stay dead here even if a later sync re-documents them."""
+    (#4396); ENV-5 (2026-12-01) removed their rows entirely, so the PUT
+    route now refuses them as unknown tunables. If a future sync ever
+    re-documents one, it must not join ALLOWED without re-checking the
+    exec-path rule."""
     for name in ("OMLX_CLUSTER_CONTROL_PROXY_PYTHON",
                  "OMLX_JACCL_SIDE_CHANNEL_PYTHON",
                  "OMLX_TAILSCALE_CLI"):
         assert name not in et.ALLOWED, name + " must never be editable"
-        assert et.CATALOG[name].get("dead") is True, name + " must stay dead"
-        assert et.not_editable_reason(name) == \
-            "no live oMLX code path reads this variable"
+        assert name not in et.CATALOG, name + " was pruned by ENV-5"
 
 
 def test_catalog_route():
@@ -190,4 +196,4 @@ def test_catalog_route():
         d = asyncio.run(up_p.get_env_catalog(is_admin=True))
     assert set(d) == {"dev", "vars"}
     assert d["dev"] is True
-    assert any(r["name"] == "OMLX_CHUNK_SNAP" and r["settable"] for r in d["vars"])
+    assert any(r["name"] == "MLX_JACCL_RING" and r["settable"] for r in d["vars"])

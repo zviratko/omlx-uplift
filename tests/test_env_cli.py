@@ -39,18 +39,18 @@ def test_list_on_empty_store(store):
 
 
 def test_set_stores_and_reports_effect(store):
-    rc, out, _ = _run("set", "OMLX_DECODE_FAIR_SHARE", "0.7")
+    rc, out, _ = _run("set", "MLX_JACCL_RING", "1")
     assert rc == 0
     doc = json.loads(store.read_text())
-    assert doc["vars"]["OMLX_DECODE_FAIR_SHARE"]["value"] == "0.7"
+    assert doc["vars"]["MLX_JACCL_RING"]["value"] == "1"
     assert doc["enabled"] is True
-    assert "server" in out           # honest restart class, not a promise
+    assert "immediate" in out        # honest effect class, not a promise
 
 
 def test_set_rejects_out_of_range(store):
-    rc, _, err = _run("set", "OMLX_DECODE_FAIR_SHARE", "4.0")
+    rc, _, err = _run("set", "OMLX_DECODE_BURST_BUDGET_S", "44.0")
     assert rc == 2
-    assert "maximum is 1.0" in err
+    assert "maximum is 10.0" in err
     assert not store.exists()        # nothing written
 
 
@@ -74,52 +74,49 @@ def test_set_names_the_reason(store, name, reason):
     assert reason in err
 
 
-def test_set_uses_the_truthy_spelling(store):
-    """A flag vanilla compares against the word true must be written as the
-    word, from the CLI too — 'on' is accepted, 'true' is stored."""
-    rc, _, _ = _run("set", "OMLX_OQ_STREAM_CALIBRATION", "on")
-    assert rc == 0
-    assert json.loads(store.read_text())["vars"][
-        "OMLX_OQ_STREAM_CALIBRATION"]["value"] == "true"
+# ENV-5 (2026-12-01): the truthy-word CLI case is gone - the only surviving
+# TRUTHY_WORD name (OMLX_CONTINUOUS_BATCHING) is managed, so `env set` refuses
+# it before coercion. The word lookup itself stays pinned in
+# tests/test_env_tunables.py::test_put_bool_honours_the_word_true.
 
 
 def test_set_empty_value_is_rejected_not_stored(store):
-    rc, _, err = _run("set", "OMLX_CHUNK_SNAP", "")
+    rc, _, err = _run("set", "MLX_JACCL_RING", "")
     assert rc == 2
     assert "reset" in err
 
 
 def test_reset_removes_one(store):
-    _run("set", "OMLX_CHUNK_SNAP", "0")
-    rc, out, _ = _run("reset", "OMLX_CHUNK_SNAP")
+    _run("set", "MLX_JACCL_RING", "0")
+    rc, out, _ = _run("reset", "MLX_JACCL_RING")
     assert rc == 0
     assert json.loads(store.read_text())["vars"] == {}
     assert "removed" in out
 
 
 def test_reset_of_absent_name_is_not_an_error(store):
-    rc, out, _ = _run("reset", "OMLX_CHUNK_SNAP")
+    rc, out, _ = _run("reset", "MLX_JACCL_RING")
     assert rc == 0
     assert "no stored override" in out
 
 
 def test_disable_all_keeps_values_and_blocks_seeding(store, monkeypatch):
-    _run("set", "OMLX_CHUNK_SNAP", "0")
+    _run("set", "MLX_JACCL_RING", "0")
     rc, out, _ = _run("disable-all")
     assert rc == 0
     doc = json.loads(store.read_text())
     assert doc["enabled"] is False
-    assert "OMLX_CHUNK_SNAP" in doc["vars"], "disable must not delete values"
+    assert "MLX_JACCL_RING" in doc["vars"], "disable must not delete values"
     monkeypatch.setattr(et, "_BASE_DIR", store.parent)
     et.set_dev_runtime(True)
     try:
         import os
-        os.environ.pop("OMLX_CHUNK_SNAP", None)
+        os.environ.pop("MLX_JACCL_RING", None)
         assert et.seed_environ(store) == {}
-        assert "OMLX_CHUNK_SNAP" not in os.environ
+        assert "MLX_JACCL_RING" not in os.environ
     finally:
         et.set_dev_runtime(None)
-        os.environ.pop("OMLX_CHUNK_SNAP", None)
+        os.environ.pop("MLX_JACCL_RING", None)
 
 
 def test_enable_all_restores_seeding(store):
@@ -137,23 +134,23 @@ def test_secret_name_cannot_be_listed_or_seeded(store):
     store.write_text(json.dumps(
         {"enabled": True,
          "vars": {"OMLX_SECRET_KEY": {"value": secret_value, "set_at": "x"},
-                  "OMLX_CHUNK_SNAP": {"value": "0", "set_at": "x"}}}))
+                  "MLX_JACCL_RING": {"value": "0", "set_at": "x"}}}))
     rc, out, _ = _run("list")
     assert rc == 0
     assert secret_value not in out
     assert "OMLX_SECRET_KEY" not in out
-    assert "OMLX_CHUNK_SNAP" in out
+    assert "MLX_JACCL_RING" in out
     assert et.load_overrides(store) == {
-        "OMLX_CHUNK_SNAP": {"value": "0", "set_at": "x"}}
+        "MLX_JACCL_RING": {"value": "0", "set_at": "x"}}
 
 
 def test_json_output_shape(store):
-    _run("set", "OMLX_CHUNK_SNAP", "0")
+    _run("set", "MLX_JACCL_RING", "0")
     rc, out, _ = _run("list", "--json")
     assert rc == 0
     d = json.loads(out)
     assert set(d) == {"path", "enabled", "vars"}
-    assert d["vars"]["OMLX_CHUNK_SNAP"]["value"] == "0"
+    assert d["vars"]["MLX_JACCL_RING"]["value"] == "0"
 
 
 def test_dev_store_path_follows_dev_json(monkeypatch, tmp_path):
