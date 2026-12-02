@@ -2205,6 +2205,35 @@ document.addEventListener('keydown', e => {
 const counters = {};
 /* U40: rolling buffers for the active/waiting tile readouts (see renderStatus). */
 const activeRoll = [], waitingRoll = [];
+/* SYNC-1 run 45 (upstream 25987f7e #5494): classic's Active Models footer
+   carries a client-side 5-minute mean of the summed in-flight rates. Same
+   rule mirrored here: sample per stats snapshot (only snapshots with
+   traffic), keep a 5-min time window, average only the samples that had a
+   positive value on that side. Painted in the Requests tile label, which is
+   uplift's mirror of the classic Active/Waiting footer. */
+const AVG5_WINDOW_MS = 5 * 60 * 1000;
+const avg5Samples = [];
+function recordThroughputSample(s) {
+    let gen = 0, prefill = 0;
+    for (const m of (s.models || [])) {
+        for (const g of (m.generating || [])) gen += g.tps || 0;
+        for (const p of (m.prefilling || [])) prefill += p.speed || 0;
+    }
+    const now = Date.now();
+    if (gen > 0 || prefill > 0) avg5Samples.push({ t: now, gen, prefill });
+    while (avg5Samples.length && avg5Samples[0].t < now - AVG5_WINDOW_MS) avg5Samples.shift();
+    const avg = (key) => {
+        const xs = avg5Samples.filter(x => x[key] > 0);
+        return xs.length ? xs.reduce((a, x) => a + x[key], 0) / xs.length : 0;
+    };
+    const g = avg('gen'), p = avg('prefill');
+    return C.tf('status.active_models.avg_window', 'Avg 5m') + ': '
+        + (g > 0 ? g.toFixed(1) + ' '
+            + C.tf('status.active_models.avg_gen', 'tok/s gen') : '—')
+        + ' · '
+        + (p > 0 ? p.toFixed(0) + ' '
+            + C.tf('status.active_models.avg_prefill', 'tok/s prefill') : '—');
+}
 function counter(elId, format) {
     counters[elId] = { el: $(elId), format, value: null, raf: 0 };
 }
@@ -2287,6 +2316,7 @@ function render(s) {
     };
     $('v-active2').textContent = rollAvg(activeRoll);
     $('v-waiting2').textContent = rollAvg(waitingRoll);
+    $('v-avg5m').textContent = recordThroughputSample(s);
 
     const dot = $('status-dot');
     dot.classList.toggle('bad', s.pressure === 'hard');

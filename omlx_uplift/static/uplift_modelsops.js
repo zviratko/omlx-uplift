@@ -297,12 +297,24 @@ function renderQuantizer() {
                 : 'Select a source model first.');
             if (!sens.length) selSens.value = '';
             // preserve MTP availability (reason takes the hint line,
-            // replacing the old free-floating mtp-na warning)
+            // replacing the old free-floating mtp-na warning). SYNC-1 run 45
+            // (upstream a94e4533 #5712): an Inkling 2 checkpoint with a
+            // bundled DSpark drafter has no classic MTP heads and the
+            // drafter is preserved automatically. Classic hides the row and
+            // shows the note; the uplift gate carries the note as its
+            // reason and un-checks the switch (payload already sends
+            // preserve_mtp=false because has_mtp_heads is false there).
             const hasMtp = !!(m && m.has_mtp_heads);
-            qzGate(rowMtp, hasMtp, m
-                ? 'Source model has no MTP heads.'
-                : 'Select a source model first.');
-            if (!hasMtp) cbMtp.checked = false;
+            const hasDspark = !!(m && m.has_bundled_dspark);
+            qzGate(rowMtp, hasMtp && !hasDspark, !m
+                ? 'Select a source model first.'
+                : (hasDspark
+                    ? C.tf('models.oq.bundled_dspark', 'Bundled DSpark drafter')
+                      + ' · '
+                      + C.tf('models.oq.bundled_dspark_help',
+                          'Automatically preserved during quantization.')
+                    : 'Source model has no MTP heads.'));
+            if (!hasMtp || hasDspark) cbMtp.checked = false;
             // Engram-tables switch: deepseek_v41 only (mirror classic x-show)
             const isV41 = !!(m && m.model_type === 'deepseek_v41');
             qzGate(rowNgram, isV41, 'DeepSeek V4.1 models only.');
