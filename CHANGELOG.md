@@ -13,7 +13,17 @@ users never see.
 
 ## Unreleased
 
+## [3.6] - 2026-12-02
+
 - **Bundled patches follow their upstream PR.** When a bundled patch is published as an upstream pull request, your installed copy switches to that PR at the next update check and keeps its on/off switch and version; later fixes in the PR then arrive as normal updates. A source you changed yourself stays yours.
+- **Italian interface.** The language picker in Server Settings now offers Italiano; the dashboard and the classic pages both show Italian.
+- **The Total tokens card shows input and output.** The card now counts up the full input and output token numbers as traffic arrives, each with its compact form underneath.
+- **Server settings now show what a save does.** The save button reads SAVING… while the request runs and warns that saving unloads the loaded models; the SSD Write Buffer field now reads a plain number as MB, not bytes.
+- **Benchmark history updates itself.** A finished run now appears in History without a page refresh; Clear and an open Copy menu survive a live stream, and the External API fields keep their values across reloads.
+
+*New catalog patches: `memory-requeue-store-budget` (default), `memory-budget-admission` and `pool-aware-memory-pressure` (optional, for slow SSD cache drives).*
+
+*Verified against omlx up to v0.8.4.*
 
 ## [3.5] - 2026-11-18
 
