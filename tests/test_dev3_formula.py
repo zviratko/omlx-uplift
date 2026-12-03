@@ -75,7 +75,14 @@ class FormulaContract(unittest.TestCase):
         self.assertIn('File.rename(bin/"omlx", bin/"omlx-dev")', self.src)
 
     def test_service_is_isolated(self):
-        self.assertIn('"omlx-dev", "serve"', self.src)
+        # LOST-INTERPRETER GUARD (user report 2026-12-03): the service execs
+        # the renamed binary through a /bin/sh wrapper that checks the
+        # shebang interpreter FIRST, so a lost brew python is reported INTO
+        # omlx-dev.log instead of only into macOS `log show`.
+        self.assertIn('bin_path = opt_bin/"omlx-dev"', self.src)
+        self.assertIn('exec "$BIN" serve', self.src)
+        self.assertIn('"/bin/sh"', self.src)
+        self.assertIn('[ ! -x "$IF" ]', self.src)
         self.assertIn("OMLX_PORT", self.src)
         self.assertIn("8001", self.src)
         self.assertIn(".omlx-dev", self.src)
@@ -83,7 +90,7 @@ class FormulaContract(unittest.TestCase):
         self.assertIn("omlx-dev.log", self.src)
 
     def test_service_uses_renamed_binary(self):
-        m = re.search(r'run\s+\[\s*opt_bin/"([^"]+)"', self.src)
+        m = re.search(r'bin_path = opt_bin/"([^"]+)"', self.src)
         self.assertTrue(m, "service run command not found")
         self.assertEqual(m.group(1), "omlx-dev")
 

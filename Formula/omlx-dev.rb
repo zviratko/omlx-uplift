@@ -183,7 +183,26 @@ class OmlxDev < Omlx
     dev_cfg = OmlxDevConstants.dev_config
     port = dev_cfg["port"] || 8001
     base = dev_cfg["base_path"] || "~/.omlx-dev"
-    run [opt_bin/"omlx-dev", "serve"]
+    # LOST-INTERPRETER GUARD (user report 2026-12-03): bin/omlx-dev is a
+    # Python script whose shebang points INTO the keg's libexec venv, and
+    # that venv's python is a symlink onto a brew python formula. When the
+    # formula is uninstalled or upgraded away, the shebang target dies and
+    # launchd's exec fails BEFORE any process exists - so NOTHING is ever
+    # written to log_path or the server log; the failure was only findable
+    # in macOS `log show`. Run through /bin/sh (always present) instead:
+    # the check and the shell's own exec error go to error_log_path, and
+    # the message names the fix. KeepAlive respawns keep retrying exactly
+    # as before; only the visibility of the failure changes.
+    bin_path = opt_bin/"omlx-dev"
+    run ["/bin/sh", "-c", <<~SH]
+      BIN='#{bin_path}'
+      IF=$(head -n 1 "$BIN" 2>/dev/null | sed -e 's/^#!//' -e 's/ .*//')
+      if [ -n "$IF" ] && [ ! -x "$IF" ]; then
+        echo "omlx-dev: interpreter '$IF' is missing - a brew python was upgraded or removed under the keg. Rebuild the engine: omlx-uplift dev install --restart" >&2
+        exit 1
+      fi
+      exec "$BIN" serve
+    SH
     keep_alive true
     working_dir var
     log_path var/"log/omlx-dev.log"
