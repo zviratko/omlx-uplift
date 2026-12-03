@@ -340,6 +340,16 @@ async def start(body: dict, pool: Any, *, upload: bool = False,
             raise BadInput(
                 f"Model {bench_request.model_id} is not a supported model "
                 f"(type: {entry.model_type})")
+        # SYNC-1 run 46 (upstream 364dfd7d #5851): classic refuses a cluster
+        # deployment up front - the throughput bench measures THIS Mac, and a
+        # model served across machines has no single-Mac number. Same 400
+        # contract, same message, so both surfaces reject alike.
+        deployment = getattr(pool, "_distributed_deployment_for_entry", None)
+        if deployment is not None and deployment(entry) is not None:
+            raise BadInput(
+                f"Model {bench_request.model_id} is a cluster deployment; "
+                "the throughput benchmark runs only on models served by "
+                "this Mac.")
 
     if (no_hot_cache or no_ssd_cache) and bench_request.external is not None:
         # synchronous validation — nothing reserved yet at this point

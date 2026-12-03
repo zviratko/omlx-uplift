@@ -1647,12 +1647,28 @@ function renderEditorFields(container) {
     // classic PUT never sees it and a loaded model is not auto-unloaded.
     const eeList = (m && m.external_engines) || [];
     if (!S.isDiffusion(m) && eeList.length) {
-        const cur = seValues.external_engine || '';
+        // SYNC-1 run 46 (upstream 95c0d58f #5844): classic now lists EVERY
+        // candidate engine (incompatible ones stay visible, disabled, with
+        // their reason in the label), hints through the new
+        // external_engine_select_hint key, paints an amber line with the
+        // reasons when NOTHING fits (externalEngineReason) and an amber
+        // line with the selected compatible engine's note
+        // (externalEngineNote).
         const eeOpts = [{ value: '', label: 'Native oMLX engine' }].concat(
-            eeList.filter(e => e.compatible || e.id === cur)
-                .map(e => ({ value: e.id,
-                    label: e.compatible ? e.label : (e.label + ' — unavailable') })));
-        g.append(seBind('select', 'external_engine', {
+            eeList.map(e => ({ value: e.id,
+                label: e.compatible ? e.label : (e.label + ': ' + e.reason) })));
+        const eeNoteLine = document.createElement('div');
+        eeNoteLine.className = 'se-hint se-hint-warn';
+        eeNoteLine.hidden = true;
+        function eeSyncNote() {
+            // classic externalEngineNote(): the SELECTED engine's note, and
+            // only while it is compatible (MO:1031 + dashboard.js)
+            const sel = eeList.find(z => z.id === (seValues.external_engine || ''));
+            const note = sel && sel.compatible ? (sel.note || '') : '';
+            eeNoteLine.textContent = note;
+            eeNoteLine.hidden = !note;
+        }
+        const eeRow = seBind('select', 'external_engine', {
             label: C.tf('modal.model_settings.external_engine_select', 'Engine'),
             // UP-18 (3): a GGUF carries no native engine — an empty pick
             // still runs externally (classic effectiveExternalEngine +
@@ -1660,10 +1676,32 @@ function renderEditorFields(container) {
             hint: gguf
                 ? C.tf('modal.model_settings.external_engine_gguf',
                     'GGUF models run on an external engine only.')
-                : (eeList.some(e => e.compatible)
-                ? 'Run this model inside another installed engine (takes effect on model reload).'
-                : (eeList[0].reason || 'No external engine available.')),
-            options: eeOpts, picker: true }));
+                : C.tf('modal.model_settings.external_engine_select_hint',
+                    "Splash: incoai's Metal engine with DFlash2 speculative decoding. Transformers (experimental): Hugging Face weights on PyTorch, text and images on supported vision models. Set them up in Settings \u2192 Integrations."),
+            options: eeOpts, picker: true,
+            onChange: () => {
+                // seBind's if/else: an onChange REPLACES the default gate
+                // refresh, so keep both halves
+                eeSyncNote();
+                seRefreshGates(document.getElementById('se-fields') || document);
+            } });
+        g.append(eeRow);
+        const eeSel = eeRow.querySelector('select');
+        if (eeSel) for (const el of [...eeSel.options]) {
+            const e = eeList.find(z => z.id === el.value);
+            if (e && !e.compatible) el.disabled = true;   // classic :disabled
+        }
+        // classic externalEngineReason(): shown only when no engine is
+        // compatible (dashboard.js returns '' as soon as one fits)
+        if (!eeList.some(e => e.compatible)) {
+            const bad = document.createElement('div');
+            bad.className = 'se-hint se-hint-warn';
+            bad.textContent = eeList.map(e => eeList.length > 1
+                ? (e.label + ': ' + e.reason) : e.reason).join(' ');
+            g.append(bad);
+        }
+        g.append(eeNoteLine);
+        eeSyncNote();
     }
     if (!S.isDiffusion(m)) {
         // NOTE: preserve_thinking has NO widget in the classic modal (it

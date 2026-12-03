@@ -94,6 +94,15 @@ const GS_MAP = {
     // language controls and the read-only availability flag from the PR draft
     // are gone, so the card is always visible and nothing else maps.
     macos_say_enabled: ['integrations','macos_say_enabled'],
+    // SYNC-1 run 46 (upstream 95c0d58f #5844): the experimental Transformers
+    // engine's two switches. Classic saves each one BARE through
+    // toggleTransformersSetting() (its own card in Settings > Integrations,
+    // adoption tracked by UP-72), and the server persists both under
+    // integrations. Neither joins runtime_applied - a change needs a server
+    // restart, which classic's card surfaces with its own notice. Mapping
+    // them here keeps the GS full-flat round-trip from dropping them.
+    transformers_engine_enabled: ['integrations','transformers_engine_enabled'],
+    latest_transformers_enabled: ['integrations','latest_transformers_enabled'],
 };
 /* Keys the classic saveGlobalSettings() includes in its full payload.
    base_path is launch-time only (read-only row); api_key is sent masked and

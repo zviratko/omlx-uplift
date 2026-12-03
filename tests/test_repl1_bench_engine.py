@@ -234,6 +234,16 @@ async def test_validation_errors(fake_bench):
     emb = FakePool(entries={"e1": types.SimpleNamespace(model_type="embedding")})
     with pytest.raises(be.BadInput):
         await be.start({"model_id": "e1"}, emb)
+    # SYNC-1 run 46 (upstream 364dfd7d #5851): a cluster deployment is
+    # refused up front with classic's own message - the throughput bench
+    # measures THIS Mac and a model served across machines has no
+    # single-Mac number. The pool without the private seam (older keg,
+    # FakePool above) must stay unaffected: getattr-guarded.
+    cl = FakePool(entries={"c1": types.SimpleNamespace(model_type="llm")})
+    cl._distributed_deployment_for_entry = lambda entry: object()
+    with pytest.raises(be.BadInput) as ei:
+        await be.start({"model_id": "c1", "prompt_lengths": [1024]}, cl)
+    assert "is a cluster deployment" in str(ei.value)
 
 
 @pytest.mark.asyncio
