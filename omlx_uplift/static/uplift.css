@@ -1650,7 +1650,7 @@ header.top nav.tabs > .dd:last-child > .dd-btn { border-right: 0; }
    920px — both editor widths +160px (the widen-delta invariant 1412-332=
    1080 is preserved, so the no-jump rule and clean==dirty content width
    hold; the left edge grows leftwards as asked). */
-.modal.nasa.editor { width: min(1080px, 98vw); max-height: 92vh; }
+.modal.nasa.editor { width: min(1080px, 98vw); max-height: 97vh; }
 @media (min-width: 1232px) {
     /* no-jump rule (step1, still user law): reserve the widen delta as a
        right margin so flex centering pins the LEFT edge exactly where the
@@ -1717,6 +1717,10 @@ header.top nav.tabs > .dd:last-child > .dd-btn { border-right: 0; }
 
 .modal.editor .se-row textarea { width: 260px; }
 .editor-overlay { z-index: 70; }
+/* MODAL-1 (user 2026-12-04): the settings editor sits 8vh below the top
+   and caps at 92vh, so long sections need extra scrolling. Pull it up to
+   2vh and let it grow to 97vh - same 16px side/bottom gutters. */
+.modal-overlay.editor-overlay { padding-top: 2vh; }
 
 /* ---- NASA modal (prune confirmation) ---- */
 .modal-overlay {

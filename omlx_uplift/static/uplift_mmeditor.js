@@ -3216,10 +3216,18 @@ async function seApplyBaseEditsToProfiles(edits, vals, targets) {
     const fields = await MM_GLUE.modelSettingsFields();
     const full = window.UpliftModelSpec.buildPayload(vals || seValues, seFormModel);
     const kwargsEdited = edits.has('chat_template_kwargs');
+    // TQ-FAMILY (user 2026-12-04): pushing a turboquant knob without its
+    // master switch can land a dead override - the profile may store
+    // enabled=false from an older base state, and scheme/bits are then
+    // ignored at request time. Carry the master along whenever any family
+    // member is edited, so the applied values actually take effect.
+    const pushKeys = new Set(edits);
+    if ([...edits].some(k => k.startsWith('turboquant_kv_')))
+        pushKeys.add('turboquant_kv_enabled');
     let n = 0;
     for (const p of targets) {
         const ov = JSON.parse(JSON.stringify(p.settings || {}));
-        for (const k of edits) {
+        for (const k of pushKeys) {
             if (k === 'chat_template_kwargs' || k === 'forced_ct_kwargs') continue;
             if (full[k] === undefined) continue;
             if (full[k] === null) { delete ov[k];
