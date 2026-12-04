@@ -17,10 +17,10 @@ const GS_MAP = {
     sse_keepalive_mode: ['server','sse_keepalive_mode'],
     burst_decode_mode: ['server','burst_decode_mode'],
     preserve_mid_system_cache: ['server','preserve_mid_system_cache'],
-    // SYNC-1 (upstream 3c39990): qwen4_gdn_decode_wide_proj left
-    // GlobalSettingsRequest for ModelSettingsRequest (per-model now — see
-    // modelspec.js / uplift_mmeditor.js). Sending it here is dead weight on a
-    // tip server and must never come back.
+    // SYNC-1 (upstream 3c39990, then fully retired by e3d241c7 #5921): the
+    // qwen4_gdn_decode_wide_proj key left GlobalSettingsRequest for the
+    // per-model editor, and the setting is now gone entirely (fused GDN
+    // decode is always on). It must never come back here or there.
     gpu_keep_warm_interval: ['server','gpu_keep_warm_interval'],
     // SYNC-1 run 23 (upstream b85f8db #5085): live-applied idle window.
     gpu_keep_warm_idle_window: ['server','gpu_keep_warm_idle_window'],

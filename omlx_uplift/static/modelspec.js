@@ -101,8 +101,6 @@
         'trust_remote_code', 'index_cache_freq', 'turboquant_kv_enabled',
         'turboquant_kv_scheme', 'turboquant_kv_bits', 'moe_expert_offload_enabled',
         'moe_expert_offload_resident_fraction', 'qwen4_ple_ssd_offload',
-        // SYNC-1 (upstream 3c39990): model-level, not server-level
-        'qwen4_gdn_decode_wide_proj',
         'deepseek_v41_ced_prefill_enabled', 'deepseek_v41_engram_ssd_offload',
         // SYNC-1 run 32 (upstream b43daeb0 #5475): Hy4 Flash Engram offload -
         // family material like its DeepSeek twin.
@@ -168,7 +166,6 @@
         if (on(s.a8_prefill_enabled)) out.push('a8_prefill_enabled');
         if (on(s.moe_expert_offload_enabled)) out.push('moe_expert_offload_enabled');
         if (on(s.qwen4_ple_ssd_offload)) out.push('qwen4_ple_ssd_offload');
-        if (on(s.qwen4_gdn_decode_wide_proj)) out.push('qwen4_gdn_decode_wide_proj');
         if (on(s.deepseek_v41_ced_prefill_enabled)) out.push('deepseek_v41_ced_prefill_enabled');
         if (on(s.deepseek_v41_engram_ssd_offload)) out.push('deepseek_v41_engram_ssd_offload');
         if (on(s.hy4_engram_ssd_offload)) out.push('hy4_engram_ssd_offload');
@@ -186,13 +183,14 @@
     const normType = t => String(t || '').toLowerCase().replace(/-/g, '_');
     const isDiffusion = m => DIFFUSION_CONFIG_MODEL_TYPES.has(normType(m && m.config_model_type));
     // UP-18 (5) + SYNC-1 fire 13 (upstream 18fe1c3 #4946) + run 21
-    // (upstream 1ed39eb #5083): the classic family (dashboard.js
-    // isA8PrefillModel) — routed-expert A8 lives on the exact-match
-    // validated families (qwen4_exp, deepseek_v41, minimax_m3,
-    // minimax_m3_vl), not only the qwen3_5/6/8 prefixes.
+    // (upstream 1ed39eb #5083) + run 48 (upstream e3d241c7 #5921): the
+    // classic family (dashboard.js:3478-3481 isA8PrefillModel) - routed-
+    // expert A8 lives on the exact-match validated families (qwen4_exp,
+    // qwen4_moe, deepseek_v41, minimax_m3, minimax_m3_vl), not only the
+    // qwen3_5/6/8 prefixes.
     const isA8PrefillModel = m => {
         const t = normType(m && m.config_model_type);
-        return ['qwen4_exp', 'deepseek_v41', 'minimax_m3', 'minimax_m3_vl']
+        return ['qwen4_exp', 'qwen4_moe', 'deepseek_v41', 'minimax_m3', 'minimax_m3_vl']
             .includes(t)
             || ['qwen3_5', 'qwen3_6', 'qwen3_8'].some(p => t.startsWith(p));
     };
@@ -333,15 +331,6 @@
             prefill_helper_supported: !!(model && model.prefill_helper_supported === true),
             prefill_helper_node_id: s.prefill_helper_node_id || '',
             prefill_helper_layers: s.prefill_helper_layers ? String(s.prefill_helper_layers) : '',
-            // SYNC-1 (upstream 3c39990): qwen4_gdn_decode_wide_proj moved from
-            // GlobalSettingsRequest to ModelSettingsRequest. Classic computes
-            // the row gate from the /models row's config_model_type
-            // (dashboard.js:2152 — 'qwen4_exp', server clamp routes.py:2833);
-            // mirror it, so on a server that never sends the field the row
-            // simply stays hidden and the key is never PUT (old keg forbids it).
-            qwen4_gdn_decode_wide_proj: s.qwen4_gdn_decode_wide_proj === true,
-            qwen4_gdn_decode_wide_proj_supported:
-                normType(model && model.config_model_type) === 'qwen4_exp',
             deepseek_v41_engram_ssd_offload: (model && model.deepseek_v41_engram_ssd_offload_forced === true) || s.deepseek_v41_engram_ssd_offload === true,
             deepseek_v41_engram_ssd_offload_requested: s.deepseek_v41_engram_ssd_offload === true,
             deepseek_v41_engram_ssd_offload_supported: !!(model && model.deepseek_v41_engram_ssd_offload_supported === true),
@@ -643,14 +632,6 @@
             // sends it only where its row renders (deepseek_v41_ced_prefill_
             // supported), so an untouched model keeps the field UNSET (= on)
             // instead of being saved off. See the conditional below.
-            // SYNC-1 (upstream 3c39990 + tip routes.py:2833): model-level key,
-            // sent ONLY when the row is supported. The running keg may still
-            // be pre-3c39990, whose ModelSettingsRequest has no such field and
-            // extra='forbid' — an unknown key 422s the whole save, so the
-            // safe shape is omission (adaptToServerPayload double-gates it).
-            ...(ms.qwen4_gdn_decode_wide_proj_supported
-                ? { qwen4_gdn_decode_wide_proj: !!ms.qwen4_gdn_decode_wide_proj }
-                : {}),
             deepseek_v41_engram_ssd_offload: ms.deepseek_v41_engram_ssd_offload_forced
                 ? !!ms.deepseek_v41_engram_ssd_offload_requested
                 : !!ms.deepseek_v41_engram_ssd_offload,
@@ -973,9 +954,6 @@
         // entry too — forced values can only make these ON, approximation is
         // conservative for the divergence warning)
         add('qwen4_ple_ssd_offload', !!d.qwen4_ple_ssd_offload);
-        // SYNC-1 (3c39990): model-level now — engine_pool:1118-1122 adds it to
-        // the signature unconditionally next to the PLE offload.
-        add('qwen4_gdn_decode_wide_proj', !!d.qwen4_gdn_decode_wide_proj);
         add('deepseek_v41_engram_ssd_offload', !!d.deepseek_v41_engram_ssd_offload);
         add('deepseek_v41_ced_prefill_enabled', cedPrefillOn(d));
         // SYNC-1 run 34 (upstream 69abd86f #5562): a SpecPrefill draft now
@@ -1056,9 +1034,6 @@
         'moe_expert_offload_enabled', 'moe_expert_offload_resident_fraction',
         'qwen4_ple_ssd_offload', 'deepseek_v41_engram_ssd_offload',
         'deepseek_v41_ced_prefill_enabled',
-        // SYNC-1 (3c39990): model-level + engine_pool signature material → the
-        // editor must badge it RELOAD, exactly like the PLE offload row.
-        'qwen4_gdn_decode_wide_proj',
         // SYNC-1 run 34 (upstream 69abd86f #5562): the whole SpecPrefill
         // family left the static runtime set — a draft attaches in place, so
         // picking one saves live. Changing or clearing a LOADED draft still
@@ -1234,7 +1209,7 @@
        body model is extra='forbid' — the mere key 422s the save. When the
        live schema is known and lacks it, omit (omission = "keep"). The
        payload shape AND the profile-override shape both pass through here. */
-    const POST_TIP_MSR_KEYS = ['qwen4_gdn_decode_wide_proj',
+    const POST_TIP_MSR_KEYS = [
         // SYNC-1 fire 18 (upstream f6897ff #5065): a keg older than the tip has
         // no Prefill Accelerator fields, and its ModelSettingsRequest is
         // extra='forbid' — the pair must be dropped there, never sent as null.

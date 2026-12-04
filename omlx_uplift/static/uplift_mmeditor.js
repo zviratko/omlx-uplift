@@ -1406,22 +1406,10 @@ function renderEditorFields(container) {
             { label: C.tf('modal.model_settings.deepseek_v41_ced_prefill', 'CED Prefill Acceleration (DeepSeek V4.1)'),
               hint: C.tf('modal.model_settings.deepseek_v41_ced_prefill_hint',
                   'Improves prefill speed by approximately 74–79% in tested configurations. Uses the model’s Causal Encoder–Decoder architecture to reduce decoder prefill computation.') }));
-    // SYNC-1 (upstream 3c39990): qwen4_gdn_decode_wide_proj moved from the
-    // SERVER settings to per-model settings — the row left the global page and
-    // lives here now, classic's model-level capability gate (dashboard.js:2152:
-    // config_model_type === 'qwen4_exp'; the server clamps it the same way at
-    // routes.py:2833). A model row without the input (an older keg) leaves the
-    // row hidden AND buildPayload omits the key, so a pre-move server never
-    // sees it. SYNC-1 2026-11-21: labels now reuse classic's own
-    // modal.model_settings keys (translated through the mounted catalog) —
-    // the old uplift.gs.adv.wide_proj copy kept a stale pre-rename name
-    // ('Wide-Proj', '(experimental)') after classic had become 'Qwen4
-    // Extended Fused Decode' with a rewritten hint.
-    if (seValues.qwen4_gdn_decode_wide_proj_supported)
-        g.append(seBind('bool', 'qwen4_gdn_decode_wide_proj',
-            { label: C.tf('modal.model_settings.qwen4_gdn_decode_wide_proj', 'Qwen4 Extended Fused Decode'),
-              hint: C.tf('modal.model_settings.qwen4_gdn_decode_wide_proj_hint',
-                  'Speeds up decode on Qwen4 oQ8e and other GDN layouts, such as some older oQ downloads and community models (up to 1.5 GiB more memory). No effect on current oQ2.5e to oQ6e or fp16 builds, and little effect with Lightning MTP on.') }));
+    // SYNC-1 run 48 (upstream e3d241c7 #5921): the Qwen4 Extended Fused
+    // Decode row is gone - upstream retired the setting (the wide-proj fused
+    // GDN decode is always on), removed it from ModelSettingsRequest and
+    // deleted classic's row and i18n keys. Never re-add it.
     if (S.showsA8Prefill(m, seValues)) {
         // SYNC-1 fire 13 (upstream 18fe1c3 #4946): field family renamed to
         // a8_prefill_* and widened to DeepSeek V4.1 — labels now reuse

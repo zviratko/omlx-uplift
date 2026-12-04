@@ -185,11 +185,11 @@ const GS_LABELS = {
         sse_opts: [['chunk','Chunk'],['comment','Comment'],['off','Off']],
         mid_sys: 'Preserve Mid-System Cache',
         mid_sys_hint: 'Keep cached KV for system prompts placed mid-conversation.',
-        // SYNC-1 (3c39990): no global row uses the wide_proj pair anymore —
-        // the toggle moved to the per-model editor, which since 2026-11-21
-        // reuses classic's own modal.model_settings.qwen4_gdn_decode_wide_proj
-        // keys. The stale uplift.gs.adv.wide_proj[_hint] copies (pre-rename
-        // 'Wide-Proj' / '(experimental)') are deleted from all locales.
+        // SYNC-1 (3c39990 + e3d241c7): no row anywhere uses the wide_proj
+        // pair - the toggle moved to the per-model editor at 3c39990 and
+        // upstream retired the setting entirely at run-48 tip. The stale
+        // uplift.gs.adv.wide_proj[_hint] copies (pre-rename 'Wide-Proj' /
+        // '(experimental)') were deleted from all locales.
         keep_warm: 'GPU Keep-Warm Interval (s)',
         keep_warm_hint: 'Seconds between trivial GPU kernels while a model is loaded but idle, keeping the GPU out of its idle power state (the first command buffer after an idle stall can take seconds on large models). Ticks stop when the Keep GPU Awake After Requests time runs out; 0 disables.',
         // SYNC-1 run 23 (upstream b85f8db #5085 + 75e5f58): classic
@@ -2359,12 +2359,11 @@ const GS_SPEC = [
         k: 'sel', sec: 'server', field: 'sse_keepalive_mode', flat: 'sse_keepalive_mode', opts: 'adv.sse_opts'}},
     {sec: 'adv', lab: 'adv.mid_sys', hint: 'adv.mid_sys_hint', ctl: {
         k: 'tog', sec: 'server', field: 'preserve_mid_system_cache', flat: 'preserve_mid_system_cache'}},
-    // SYNC-1 (upstream 3c39990): the 'adv.wide_proj' row is GONE from this
-    // page — qwen4_gdn_decode_wide_proj moved out of GlobalSettingsRequest
-    // into ModelSettingsRequest, so it is a per-model Advanced row now
-    // (uplift_mmeditor.js, classic _modal_model_settings.html:726-735). The
-    // adv.wide_proj / adv.wide_proj_hint locale keys stay and are reused
-    // there; not sending the global key means "keep" server-side.
+    // SYNC-1 (upstream 3c39990 + e3d241c7 #5921): the 'adv.wide_proj' row is
+    // gone for good. The key moved out of GlobalSettingsRequest into the
+    // per-model editor and upstream then retired the setting entirely (the
+    // fused GDN decode is always on), so no surface carries it and no locale
+    // key remains.
     // SYNC-1: upstream server.gpu_keep_warm_interval (live-applied on save,
     // no restart badge — classic runtime_applied). Not on the classic page;
     // uplift exposes it because users tune it (settings.json carries it).

@@ -632,73 +632,45 @@ test('external_engine: off by default; non-LLM payloads must not carry it', () =
         'buildPayload must strip TYPE_ONLY keys for non-LLM models');
 });
 
-/* ================= SYNC-1: qwen4_gdn_decode_wide_proj global -> model =====
-   Upstream 3c39990 removed it from GlobalSettingsRequest and added it to
-   ModelSettingsRequest (routes.py:365; default False, model_settings.py:344;
-   the server clamps it to config_model_type == 'qwen4_exp' at routes.py:2833,
-   and classic gates the row on the same test — dashboard.js:2152). The
-   RUNNING keg may still be pre-move, so the key is emitted ONLY for a
-   supported model and adaptToServer* strips it whenever the live schema
-   lacks it. */
+/* ============ SYNC-1 run 48: qwen4_gdn_decode_wide_proj RETIRED ==========
+   Upstream e3d241c7 (#5921) removed the setting entirely: the extended fused
+   GDN decode is always on. The field left ModelSettingsRequest (88 -> 87),
+   engine_pool stopped signing it, and classic deleted the modal row plus its
+   two i18n keys in all 12 locales. It had moved GS -> per-model at 3c39990;
+   now every mirror surface must stay empty, on any keg. */
 const qwen4Exp = (over = {}) => base(Object.assign(
     { config_model_type: 'qwen4_exp' }, over));
-test('qwen4_gdn: support flag mirrors classic (config_model_type qwen4_exp)', () => {
-    assert.strictEqual(S.buildState(qwen4Exp(), {}).qwen4_gdn_decode_wide_proj_supported, true);
-    assert.strictEqual(S.buildState(base(), {}).qwen4_gdn_decode_wide_proj_supported, false,
-        'qwen3_5 must not show the row');
-    assert.strictEqual(S.buildState(base({ config_model_type: 'Qwen4-Exp' }), {})
-        .qwen4_gdn_decode_wide_proj_supported, true, 'normalized like classic');
+test('wide_proj: no dead token survives modelspec.js or uplift_mmeditor.js', () => {
+    for (const f of ['modelspec.js', 'uplift_mmeditor.js']) {
+        const src = require('fs').readFileSync(require('path').join(__dirname, '..',
+            'omlx_uplift', 'static', f), 'utf8');
+        assert.ok(!/qwen4_gdn_decode_wide_proj/.test(src),
+            f + ': the retired field name must not appear anywhere');
+    }
 });
-test('qwen4_gdn: payload key ONLY when the row is supported', () => {
-    const off = S.buildPayload(S.buildState(qwen4Exp(), {}), qwen4Exp());
-    assert.strictEqual(off.qwen4_gdn_decode_wide_proj, false);
-    const on = S.buildPayload(S.buildState(qwen4Exp(),
-        { qwen4_gdn_decode_wide_proj: true }), qwen4Exp());
-    assert.strictEqual(on.qwen4_gdn_decode_wide_proj, true);
-    const foreign = S.buildPayload(S.buildState(base(),
-        { qwen4_gdn_decode_wide_proj: true }), base());
-    assert.ok(!('qwen4_gdn_decode_wide_proj' in foreign),
-        'unsupported model: key must be ABSENT (old keg forbids it, 422 else)');
+test('wide_proj: buildState and buildPayload never emit the key', () => {
+    const st = S.buildState(qwen4Exp(), { qwen4_gdn_decode_wide_proj: true });
+    assert.ok(!('qwen4_gdn_decode_wide_proj' in st));
+    assert.ok(!('qwen4_gdn_decode_wide_proj_supported' in st));
+    const p = S.buildPayload(st, qwen4Exp());
+    assert.ok(!('qwen4_gdn_decode_wide_proj' in p),
+        'a qwen4_exp save must not send a key the tip MSR rejects (extra=forbid)');
 });
-test('qwen4_gdn: non-LLM type strips it like the other Advanced rows', () => {
-    const m = qwen4Exp({ model_type: 'embedding' });
-    const p = S.buildPayload(S.buildState(m, { qwen4_gdn_decode_wide_proj: true }), m);
-    assert.ok(!('qwen4_gdn_decode_wide_proj' in p));
-    assert.ok(S.TYPE_ONLY_KEYS.has('qwen4_gdn_decode_wide_proj'));
-});
-test('qwen4_gdn: engine-reload material, so the editor badges RELOAD', () => {
-    // tip engine_pool:1118-1122 adds it to _engine_runtime_signature
-    assert.ok(S.RUNTIME_SETTING_KEYS.has('qwen4_gdn_decode_wide_proj'));
+test('wide_proj: out of the key sets and the runtime replica', () => {
+    assert.ok(!S.TYPE_ONLY_KEYS.has('qwen4_gdn_decode_wide_proj'));
+    assert.ok(!S.RUNTIME_SETTING_KEYS.has('qwen4_gdn_decode_wide_proj'));
+    assert.deepStrictEqual(S.stickyForType({ qwen4_gdn_decode_wide_proj: true }), []);
     const a = S.buildPayload(S.buildState(qwen4Exp(), {}), qwen4Exp());
     const b = S.buildPayload(S.buildState(qwen4Exp(),
         { qwen4_gdn_decode_wide_proj: true }), qwen4Exp());
-    assert.deepStrictEqual(S.runtimeDiff(a, b).map(r => r.key),
-        ['qwen4_gdn_decode_wide_proj']);
+    assert.deepStrictEqual(S.runtimeDiff(a, b), [],
+        'the divergence replica no longer signs the dead key');
     assert.deepStrictEqual(S.runtimeDiff(a, a), [], 'identical values do not diverge');
 });
-test('qwen4_gdn: adaptToServer drops it for a pre-3c39990 keg, keeps otherwise', () => {
-    const oldSchema = new Set(['mtp_adaptive_max_depth', 'dflash_enabled']);
-    const newSchema = new Set([...oldSchema, 'qwen4_gdn_decode_wide_proj']);
-    const body = { temperature: 0.7, qwen4_gdn_decode_wide_proj: true };
-    assert.ok(!('qwen4_gdn_decode_wide_proj' in
-        S.adaptToServerPayload(body, oldSchema)), 'old keg: never PUT the key');
-    assert.strictEqual(S.adaptToServerPayload(body, newSchema), body,
-        'new keg + no dead key: payload passes through by identity');
-    assert.strictEqual(S.adaptToServerPayload(body, null), body,
-        'unknown schema: send as modeled');
-    // profile overrides ride the same gate
-    assert.ok(!('qwen4_gdn_decode_wide_proj' in
-        S.adaptToServerSettings(body, oldSchema)), 'old keg: profile write too');
-    assert.strictEqual(S.adaptToServerSettings(body, newSchema), body);
-});
-test('qwen4_gdn: sticky when a profile flips the model to a non-LLM type', () => {
-    assert.deepStrictEqual(S.stickyForType({ qwen4_gdn_decode_wide_proj: true }),
-        ['qwen4_gdn_decode_wide_proj']);
-});
-test('qwen4_gdn: NOT a global setting anymore (GS_MAP dropped the row)', () => {
+test('wide_proj: NOT a global setting either (GS_MAP and the Server tab clean)', () => {
     const GS = require('../omlx_uplift/static/uplift_gspec.js');
     assert.ok(!('qwen4_gdn_decode_wide_proj' in GS.GS_MAP),
-        'tip GlobalSettingsRequest has no such field — the global save must not send it');
+        'no request model carries the field - the global save must not send it');
     const gsys = require('fs').readFileSync(require('path').join(__dirname, '..',
         'omlx_uplift', 'static', 'uplift_gsys.js'), 'utf8');
     assert.ok(!/field:\s*'qwen4_gdn_decode_wide_proj'/.test(gsys),
@@ -865,6 +837,17 @@ test('f21 (run 21): MiniMax M3/M3.1 join the exact-match A8 family', () => {
         'classic sends !!state on a shown row - an untouched model saves off');
     const sig = S.runtimeSignature({ a8_prefill_enabled: false }, base());
     assert.strictEqual(String(sig.a8_prefill_enabled), 'false');
+});
+test('run 48: qwen4_moe joins the exact-match A8 family', () => {
+    // upstream e3d241c7 #5921 (classic dashboard.js:3478-3481 +
+    // model_settings._A8_EXACT_MODEL_TYPES)
+    assert.ok(S.isA8PrefillModel(base({ config_model_type: 'qwen4_moe' })));
+    assert.ok(S.isA8PrefillModel(base({ config_model_type: 'Qwen4-MoE' })),
+        'dashes/case normalize like every other family name');
+    assert.ok(!S.isA8PrefillModel(base({ config_model_type: 'qwen4_moe_text' })),
+        'exact matches admit nothing else (unvalidated checkpoints)');
+    assert.ok(!S.isA8PrefillModel(base({ config_model_type: 'qwen4' })),
+        'the bare family prefix stays out, as before');
 });
 test('f18: unset deepseek_v41_ced_prefill_enabled reads as ON', () => {
     const v41 = base({ config_model_type: 'deepseek_v41' });
