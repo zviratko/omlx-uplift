@@ -1,16 +1,16 @@
 # Writing an Uplift skin
 
-A skin is a single YAML file that re-themes the whole Uplift dashboard —
-colors, fonts, icons, optional webfonts and arbitrary overlay CSS. No
-Python, no JavaScript, no rebuild, no restart: drop the file in the skins
-directory and the dashboard picks it up on the next refresh.
+A skin is one YAML file that restyles the whole Uplift dashboard: colors,
+fonts, icons, optional webfonts, and custom CSS. You do not need Python,
+JavaScript, a rebuild, or a server restart. Drop the file into your skins
+directory and refresh the dashboard to pick it up.
 
 Skins are *additive*: they never replace the built-in themes, and a broken
 skin never breaks the page (see [Failure posture](#failure-posture)).
 
 ## Where skins live
 
-One scan root per runtime:
+Each runtime scans its own skins directory:
 
 ```
 ~/.omlx/uplift/skins/          # production omlx
@@ -19,23 +19,23 @@ One scan root per runtime:
 
 The directory holds two kinds of entries:
 
-* **Crates you drop in** — `<name>.yml`. Extracted automatically into a
-  working copy `<name>-<mtime>/` on the next scan.
-* **Working copies** — `<name>-<stamp>/` directories. This is the serving
-  source of truth: `skin.yml` (crate verbatim), `overlay.css`, and the
-  extracted `icons/` and `fonts/` files. A working copy is **never
-  overwritten** after creation, so you can hand-edit it and the edits
-  survive every refresh.
+* **Skin files ("crates") you drop in:** `<name>.yml`. Uplift automatically
+  extracts each file into a working copy `<name>-<mtime>/` on the next scan.
+* **Working copies:** `<name>-<stamp>/` directories. Uplift serves your skin
+  from here: `skin.yml` (the original crate), `overlay.css`, and any
+  extracted `icons/` and `fonts/` files. Uplift **never overwrites** a
+  working copy after creating it, so your hand-edits survive every refresh.
 
-Uplift also ships example skins. The server unpacks them at startup into
-hidden `.bundled-<name>-<stamp>/` working copies. **A user crate or working
-copy of the same base name shadows the bundled skin** — the supported way
-to customize an example is to copy its crate into your skins dir and edit
-it. Your own files are never deleted by updates; only superseded
-engine-owned `.bundled-` copies are pruned.
+Uplift also ships example skins and unpacks them at startup into hidden
+`.bundled-<name>-<stamp>/` working copies. **Your own skin file or working
+copy with the same base name overrides the bundled skin.** To customize an
+example, copy its `.yml` file into your skins directory and edit it. Updates
+never delete your own files; Uplift only cleans up outdated `.bundled-`
+copies.
 
-Name rule: `[a-z0-9][a-z0-9-]*` (lowercase, digits, hyphens). The file is
-`<name>.yml`, and the theme picker shows the `label` you choose.
+Name rule: `[a-z0-9][a-z0-9-]*` (lowercase letters, digits, and hyphens).
+Save the file as `<name>.yml`; the theme picker displays the `label` you
+set inside it.
 
 ## The crate format
 
@@ -44,7 +44,7 @@ skin_version: 1
 label: "My Skin"
 
 classic:              # how embedded classic pages (Bench/Chat) are mapped
-  theme: dark         #   light | dark — optional, derived from --bg otherwise
+  theme: dark         #   light | dark - optional, derived from --bg otherwise
   enhanced: false     #   optional
   colors: true        #   optional; false keeps classic's own palette. When
                       #   true (default) classic's ground/ink/border/accent
@@ -57,7 +57,7 @@ classic:              # how embedded classic pages (Bench/Chat) are mapped
                       #   4.5:1 floor on the crate's grounds is dropped.
                       #   See tests/skin-bridge.test.cjs for the crosswalk.
 
-tokens:               # the palette — see the whitelist below
+tokens:               # the palette - see the whitelist below
   bg: "#0b0e13"
   card: "#11151c"
   ink: "#d7dce4"
@@ -72,154 +72,157 @@ icons:                # inline SVG, readable block scalars
 
 fonts:                # optional webfonts; base64 or verbatim text
   OFL.txt: |-
-    <licence text — required when you ship a font file>
+    <licence text - required when you ship a font file>
   myfont-400.woff2: "base64dataBase64data..."
 
 css: |-               # optional overlay CSS, see below
   .card { border-style: double; }
 ```
 
-Unknown top-level keys are ignored (forward compatibility). `css` may also
-be omitted for a pure token skin — tokens alone already re-theme every
-surface on the board.
+Uplift ignores unknown top-level keys for forward compatibility. You can
+also omit `css` for a pure token skin: tokens alone already restyle every
+surface on the dashboard.
 
 ### Tokens
 
-Only whitelisted names compile; anything else is skipped with a warning.
+Uplift compiles only whitelisted token names and skips anything else with a
+warning.
 
 | kind | names |
 |---|---|
 | color (23) | `bg` `card` `row2` `field` `panel` `edge` `ink` `dim` `accent` `chart-1` `chart-2` `grid` `heat` `frame` `red` `good` `warn` `bad` `hdr-ink` `hdr-edge` `hdr-hover` `gs-tab` `gs-tab-ink` |
-| font (2) | `mono` `sans` — CSS font stacks |
-| weight (1) | `hdr-weight` — `normal`, `bold`, or `100`–`900` |
-| size (1) | `radius` — `0px`–`32px`; the ONE corner radius for every rectangular box (message bubbles, inputs, selects, menus). House default is 0 (sharp) |
+| font (2) | `mono` `sans` - CSS font stacks |
+| weight (1) | `hdr-weight` - `normal`, `bold`, or `100`–`900` |
+| size (1) | `radius` - `0px`–`32px`; the single corner radius for every rectangular box (message bubbles, inputs, selects, menus). Default is 0 (sharp). |
 
-Colors accept `#rgb` `#rgba` `#rrggbb` `#rrggbbaa`, `rgb()/rgba()/hsl()/hsla()`
-and named colors. The grounds you will set in almost every skin are
-`bg` (page), `card`, `row2` (alternating rows), `field` (inputs), `panel`,
-`edge` (borders) and the inks `ink` (text) / `dim` (secondary text).
-`good` / `warn` / `bad` / `red` carry status semantics — keep them
-distinguishable from each other, charts and badges depend on it.
+Colors accept `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`,
+`rgb()/rgba()/hsl()/hsla()`, and named CSS colors. In almost every skin you
+will set the backgrounds `bg` (page), `card`, `row2` (alternating rows),
+`field` (inputs), `panel`, and `edge` (borders), plus the text inks `ink`
+(primary) and `dim` (secondary). Keep `good`, `warn`, `bad`, and `red`
+distinct from each other, because charts and status badges rely on them.
 
 ### Icons
 
-Exactly four basenames are wired into CSS variables: `caret`, `close`,
-`logo-dot`, `grip` (as `icons/caret.svg` etc., `--icon-caret`, ...). Any
-*other* file under `icons/` is still served — use that for scene art and
-reference it from your overlay CSS with a **relative** URL:
+Four icon basenames wire directly into CSS variables: `caret`, `close`,
+`logo-dot`, and `grip` (as `icons/caret.svg` -> `--icon-caret`, and so on).
+Uplift still serves any *other* file you place under `icons/`, so you can
+add scene art and reference it from your overlay CSS with a **relative**
+URL:
 
 ```css
 .card::before { background-image: url("res/icons/my-cat.svg"); }
 ```
 
-Relative `res/...` paths are required so the crate works both as a user
-file and as a bundled working copy. A typo in a `res/` path fails
-silently — the icon simply never appears. Double-check spelling.
+Use relative `res/...` paths so your skin works both as a drop-in file and
+as a bundled working copy. A typo in a `res/` path fails silently (the icon
+simply never shows up), so double-check your spelling.
 
 ### Fonts
 
-Files declared under `fonts:` land in the working copy's `fonts/`
-directory and are served at
-`/uplift/api/skins/<dir>/res/fonts/<file>`. Nothing is wired in
-automatically — declare `@font-face` in your overlay CSS and point the
-`mono`/`sans` tokens at the family:
+Files under `fonts:` are extracted into the working copy's `fonts/`
+directory and served at `/uplift/api/skins/<dir>/res/fonts/<file>`. Uplift
+does not wire them in automatically: declare `@font-face` in your overlay
+CSS and point the `mono` or `sans` tokens at that font family:
 
 ```css
 @font-face { font-family: 'My Mono'; font-style: normal; font-weight: 400;
   src: url('res/fonts/myfont-400.woff2') format('woff2'); }
 ```
 
-If you ship a font file, ship its licence text alongside it in the crate
-(`fonts/OFL.txt` for OFL fonts) — a bundled test enforces this.
+Whenever you include a font file, include its licence text alongside it in
+the crate (`fonts/OFL.txt` for OFL fonts). A bundled test enforces this.
 
 ### Overlay CSS
 
-The engine wraps everything you write — but only what you write — in a
-scope selector, so plain selectors are correct:
+Uplift wraps every selector you write (and only what you write) in a scope
+selector, so you can write plain CSS selectors:
 
 ```css
 /* you write */        /* engine serves */
 .card { ... }   -->    :root[data-theme="<dir>"] .card { ... }
 ```
 
-Set `html { color-scheme: dark; }` (or `light`) to match `classic.theme`
-so native scrollbars and form controls follow the skin.
+Set `html { color-scheme: dark; }` (or `light`) to match `classic.theme` so
+native scrollbars and form controls fit your skin.
 
 ## Rules the engine cares about
 
-**Motion.** The dashboard has a global motion switch that sets
-`html[data-motion="off"]`. It only force-kills the base CSS's own animated
-classes, so **every `@keyframes`, `animation` or `transition` in your
-overlay must be gated** behind `:root:not([data-motion="off"])` —
-otherwise the switch lies and your skin keeps moving:
+**Motion.** The dashboard has a global motion toggle that sets
+`html[data-motion="off"]`. That toggle only stops the base CSS's own
+animated classes, so **gate every `@keyframes`, `animation`, or
+`transition` in your overlay** behind `:root:not([data-motion="off"])`.
+Otherwise, your skin keeps moving even when motion is turned off:
 
 ```css
 @keyframes blink { 50% { opacity: .2 } }
 :root:not([data-motion="off"]) .card::before { animation: blink 2s infinite }
 ```
 
-(`@keyframes` bodies may live ungated; the *selectors that apply the
-animation* must be gated. The engine warns in the skin listing when this
-is violated — warnings are advisory, not fatal.)
+You can leave `@keyframes` blocks ungated, as long as the *selectors that
+apply the animation* are gated. Uplift shows an advisory warning in the skin
+listing if you miss one (it will not block the skin from loading).
 
-**Size caps.** Crate ≤ 1 MB, one resource ≤ 512 KB, extracted working
+**Size caps.** Crate ≤ 1 MB, single resource ≤ 512 KB, extracted working
 copy ≤ 8 MB.
 
-**Header text slots.** `.logo::after` is capped at 24 characters with an
-ellipsis by the engine; longer strings go in `.logo .logo-below::after`
-(max-width 260 px, ellipsized — at 9 px mono, ~50 characters fit).
+**Header text slots.** Uplift caps `.logo::after` at 24 characters with an
+ellipsis. Put longer strings in `.logo .logo-below::after` (max-width
+260 px, ellipsized; at 9 px mono, about 50 characters fit).
 
 ## Authoring workflow
 
-1. **Start from an example.** The crates in
-   [`omlx_uplift/skins-example/`](../omlx_uplift/skins-example) in the
-   repo (and unpacked under `.bundled-*` in your skins dir) cover the
-   range: `night-watch.yml` is a minimal light token skin, `shodan.yml`
-   is the full showcase (icons + webfonts + heavy overlay CSS). Copy one
-   and change the label first so you never confuse it with the original.
-2. **Drop it in the skins dir.** `~/.omlx/uplift/skins/myskin.yml`.
-   Refresh the dashboard; *My Skin* appears in the header theme picker,
-   previewed on hover, committed on click.
-3. **Iterate on the working copy or the crate.** Hand-editing
-   `myskin-<mtime>/overlay.css` shows up on refresh without re-extraction
-   (the CSS cache keys on that file's mtime). When happy, fold the edits
-   back into the crate with `omlx-uplift skin compile`:
+1. **Start from an example.** Look at the crates in
+   [`omlx_uplift/skins-example/`](../omlx_uplift/skins-example) in the repo
+   (also unpacked under `.bundled-*` in your skins directory).
+   `night-watch.yml` is a minimal light token skin, while `shodan.yml` shows
+   the full feature set (icons, webfonts, and heavy overlay CSS). Copy one
+   and change its `label` first so you do not mix it up with the original.
+2. **Drop it in your skins directory.** Save it as
+   `~/.omlx/uplift/skins/myskin.yml` and refresh the dashboard. *My Skin*
+   appears in the header theme picker: hover to preview it, click to keep
+   it.
+3. **Iterate on the working copy or the crate.** When you edit
+   `myskin-<mtime>/overlay.css` by hand, a browser refresh picks up your
+   changes right away without re-extracting (the CSS cache tracks that
+   file's mtime). When you are happy with it, pack your edits back into a
+   single YAML crate with `omlx-uplift skin compile`:
 
    ```bash
    omlx-uplift skin compile ~/.omlx/uplift/skins/myskin-1730000000 -o myskin.yml
    ```
 
-   `compile` is deterministic and byte-identical round-trips resources;
-   `omlx-uplift skin decompile myskin.yml` does the reverse (extracts a
-   working copy, never overwriting an existing one).
-4. **Ship it.** A skin is just a file — send people the `.yml`. To bundle
-   a skin into uplift itself, drop the crate into
-   `omlx_uplift/skins-example/` in the repo; it ships as package data and
-   appears on every install at the next server start.
+   `compile` is deterministic and preserves resources byte-for-byte. Run
+   `omlx-uplift skin decompile myskin.yml` to unpack a crate into a working
+   copy (it never overwrites an existing directory).
+4. **Share it.** A skin is just one file: send people your `.yml`. To bundle
+   a skin into Uplift itself, place the crate in
+   `omlx_uplift/skins-example/` in the repo; Uplift ships it as package data
+   and unpacks it on every install at the next server start.
 
 ## Failure posture
 
-Nothing a bad skin does can take the page down:
+A broken skin can never take down the dashboard:
 
-* malformed YAML, a newer `skin_version`, or an oversized crate → the
-  whole skin is skipped, with the reason shown in the picker listing
-  (`stale` / `yml_newer` hints included);
-* one bad token key or value → that token alone is skipped with a warning,
-  the rest of the skin loads;
-* an undecodable resource → skipped individually.
+* Malformed YAML, an unsupported newer `skin_version`, or an oversized crate
+  → Uplift skips the whole skin and shows the reason in the picker listing
+  (including `stale` / `yml_newer` hints).
+* One invalid token key or value → Uplift skips just that token with a
+  warning and loads the rest of the skin.
+* An undecodable resource → Uplift skips that resource on its own.
 
-So a skin that "does nothing" usually means one of: a syntax error in the
-YAML (check the listing for the reason), a typo'd token name (silently
-unstyled — validate against the whitelist), or a typo'd `res/` path.
+If your skin appears to do nothing, check for a YAML syntax error (shown in
+the picker listing), a misspelled token name (ignored unless it is on the
+whitelist), or a typo in a `res/` path.
 
 ## Checklist before shipping
 
-- [ ] `skin_version: 1`, lowercase-hyphen crate name, meaningful `label`
-- [ ] every token key is in the whitelist, every value parses as its kind
-- [ ] `classic.theme` declared and matches `--bg`
-- [ ] every animation/transition gated on `[data-motion]`
-- [ ] all `url('res/...')` references resolve to files the crate ships
-- [ ] fonts ship their licence
-- [ ] overlay sets `color-scheme`
-- [ ] it loads via drop-in and renders sensibly at both wide and ~1000 px
-      windows, with charts, badges and the model editor open
+- [ ] `skin_version: 1`, lowercase-hyphen crate name, and a clear `label`
+- [ ] Every token key is on the whitelist and every value parses for its kind
+- [ ] `classic.theme` is set and matches `--bg`
+- [ ] Every animation and transition is gated on `[data-motion]`
+- [ ] All `url('res/...')` references point to files shipped in the crate
+- [ ] Every font ships with its licence file
+- [ ] Overlay CSS sets `color-scheme`
+- [ ] Tested via drop-in at both wide and ~1000 px windows, with charts,
+      badges, and the model editor open

@@ -13,6 +13,8 @@ users never see.
 
 ## Unreleased
 
+- **Friendlier docs and CLI text.** The README, the guides, `--help`, the man page and the command-line messages now use plain, active wording aimed at people new to Uplift. Commands, flags and error details are unchanged.
+
 ## [3.6] - 2026-12-02
 
 - **Bundled patches follow their upstream PR.** When a bundled patch is published as an upstream pull request, your installed copy switches to that PR at the next update check and keeps its on/off switch and version; later fixes in the PR then arrive as normal updates. A source you changed yourself stays yours.

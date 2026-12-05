@@ -24,7 +24,7 @@ _DONE = {
     "remove": "removed",
     "promote": "now uses the newest stored version",
     "rollback": "rolled back",
-    "approve": "approval recorded",
+    "approve": "approval saved",
     "adopt": "adopted as your own patch (catalog updates stop)",
     "order": "apply priority set",
     "add": "added",
@@ -101,7 +101,7 @@ def action(verb: str, pid: str, out: dict, store=None) -> int:
     st = sys.stdout
     what = _DONE.get(verb, verb)
     if verb == "remove" and out.get("disabled_instead"):
-        what = "disabled (catalog patches are disabled, not removed)"
+        what = "disabled (Uplift turns catalog patches off instead of removing them)"
     if verb == "order" and out.get("order") is not None:
         what += f" to {out['order']} (was {out.get('previous')})"
     if verb in ("add", "update") and out.get("unchanged"):
@@ -116,7 +116,7 @@ def action(verb: str, pid: str, out: dict, store=None) -> int:
     if state == "pending" and store is not None:
         when = _when(store, pid)
         if when:
-            _note(st, f"takes effect at {when}")
+            _note(st, f"takes effect on {when}")
     for key in ("note",):
         if out.get(key) and not (verb == "rebase" and out.get("unchanged")):
             _note(st, out[key])
@@ -126,11 +126,11 @@ def action(verb: str, pid: str, out: dict, store=None) -> int:
         _note(st, f"installed files: {out['tree_bytes']}")
     fsc = out.get("file_set_changed")
     if fsc:
-        _note(st, "file set changed: added %s, dropped %s" % (
+        _note(st, "changed files: added %s, removed %s" % (
             ", ".join(fsc.get("added") or []) or "none",
             ", ".join(fsc.get("dropped") or []) or "none"))
     if verb == "rebase" and not out.get("unchanged"):
-        _note(st, "build it with: omlx-uplift dev upgrade --restart")
+        _note(st, "rebuild to include it: omlx-uplift dev upgrade --restart")
     return 0
 
 
@@ -156,7 +156,7 @@ def check_reports(title: str, payload: dict) -> int:
         print(_paint(st, f"{title} ({t.get('target') or 'omlx'})", "1"),
               file=st)
         if not reps:
-            print("  no patch has an online source to check", file=st)
+            print("  no patches have an online source to check", file=st)
         idw = max([len(k) for k in reps] + [8])
         for pid, r in reps.items():
             if "check" in r:
@@ -166,7 +166,8 @@ def check_reports(title: str, payload: dict) -> int:
                 if r["check"] == "update_available":
                     word = f"UPDATE v{r.get('v')}"
                     extra = ("adopted" if r.get("promoted")
-                             else r.get("reason") or "press Promote")
+                             else r.get("reason")
+                             or "run 'omlx-uplift patch promote'")
                 elif r["check"] == "error":
                     from . import devsrc
                     extra = devsrc.gate_failure_detail(r)
@@ -194,7 +195,8 @@ def check_reports(title: str, payload: dict) -> int:
             print(line.rstrip(), file=st)
         if t.get("kill_switch_active"):
             print(_paint(st, "  kill switch is ON - patches stay off until "
-                         "'omlx-uplift patch enable-all'", "33"), file=st)
+                         "you run 'omlx-uplift patch enable-all'", "33"),
+                  file=st)
     return rc
 
 
@@ -215,7 +217,7 @@ def apply_report(payload: dict) -> int:
             continue
         reps = t.get("reports") or []
         if not reps:
-            print("  nothing to do", file=st)
+            print("  no patches to apply", file=st)
         for r in reps:
             word, code = words.get(r.get("action"),
                                    (str(r.get("action")).upper(), "36"))
@@ -237,14 +239,15 @@ def apply_report(payload: dict) -> int:
 def curated_list(out: dict) -> int:
     st = sys.stdout
     if not out.get("ok"):
-        print(_paint(sys.stderr, "catalog not reachable", "1;31") + " - "
+        print(_paint(sys.stderr, "could not reach the patch catalog", "1;31")
+              + " - "
               + str(out.get("reason") or out.get("tier_errors") or ""),
               file=sys.stderr)
         return 1
     for tier, rows in (out.get("tiers") or {}).items():
         print(_paint(st, f"catalog: {tier}", "1")
-              + _paint(st, "  (installs enabled)" if tier == "default"
-                       else "  (installs switched off)", "90"), file=st)
+              + _paint(st, "  (enabled on install)" if tier == "default"
+                       else "  (off by default)", "90"), file=st)
         if not rows:
             print("  (empty)", file=st)
         idw = max([len(str(e.get("id"))) for e in rows] + [8])
@@ -265,8 +268,8 @@ def curated_list(out: dict) -> int:
             print("  " + _paint(st, "%-9s" % word, code) + "  "
                   + "%-*s" % (idw, e.get("id")) + "  "
                   + _paint(st, desc, "90"), file=st)
-    print(_paint(st, "install or refresh: omlx-uplift patch curated --sync",
-                 "90"), file=st)
+    print(_paint(st, "install or refresh catalog: "
+                 "omlx-uplift patch curated --sync", "90"), file=st)
     return 0
 
 
@@ -297,7 +300,7 @@ def curated_sync(out: dict) -> int:
 def dev_status(cfg: dict, out: dict, active: str | None) -> int:
     st = sys.stdout
     if not out.get("installed"):
-        print(_paint(sys.stderr, "omlx-dev is not set up", "1;31") + " - "
+        print(_paint(sys.stderr, "omlx-dev is not set up yet", "1;31") + " - "
               + str(out.get("reason") or ""), file=sys.stderr)
         print("  set it up with: omlx-uplift dev install", file=sys.stderr)
         return 1
@@ -310,8 +313,8 @@ def dev_status(cfg: dict, out: dict, active: str | None) -> int:
          + (f" (pinned to {short(cfg.get('base_pin'))})"
             if cfg.get("base_pin") else "")),
         ("behind", f"{out.get('behind')} upstream commit(s) not in the build "
-         "branch yet" if out.get("behind") else "0 - branch is on the "
-         "current upstream base"),
+         "branch yet" if out.get("behind") else "0 - up to date with "
+         "upstream"),
         ("patches", f"{out.get('ahead')} on the build branch"),
         ("build", (f"current ({active})" if built and built == tip
                    else f"needs a rebuild - branch tip {short(tip)}, last "
@@ -326,14 +329,14 @@ def dev_status(cfg: dict, out: dict, active: str | None) -> int:
                       + f" {c.get('id')}", file=st)
     drift = out.get("drift") or {}
     if drift.get("drift"):
-        print(_paint(st, "  DRIFT", "1;31") + "  the build branch holds "
-              "changes no stored patch explains:", file=st)
+        print(_paint(st, "  DRIFT", "1;31") + "  the build branch has "
+              "changes that do not match any saved patch:", file=st)
         for key in ("hand", "missing", "changed", "stale_patches"):
             for item in drift.get(key) or []:
                 print(f"           {key}: {item}", file=st)
-        _note(st, "a rebuild re-cuts the branch: omlx-uplift dev install",
-              indent=11)
+        _note(st, "rebuild to reset the branch cleanly: omlx-uplift dev "
+              "install", indent=11)
     if built != tip or out.get("behind"):
-        print(_paint(st, "next: omlx-uplift dev upgrade --restart", "90"),
-              file=st)
+        print(_paint(st, "rebuild and restart: omlx-uplift dev upgrade "
+                     "--restart", "90"), file=st)
     return 0

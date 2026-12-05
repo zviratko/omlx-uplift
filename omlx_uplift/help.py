@@ -3,7 +3,7 @@
 --help on a dashboard tool should be readable in one screen; the long-form
 documentation ships as a real roff man page (man/omlx-uplift.1, installed
 as package data) and is reachable via `omlx-uplift man` on every install
-type — pip placement of data_files varies, so the page travels INSIDE the
+type: pip placement of data_files varies, so the page travels INSIDE the
 package instead of relying on share/man/.
 
 Colors follow the existing rule: tty + no NO_COLOR (see cli._paint).
@@ -18,24 +18,17 @@ import sys
 # CLI-REVIEW (user 2026-11-12): every verb the command accepts is named,
 # no em dashes, no internal nouns; details live in `help <command>`.
 COMMANDS = [
-    ("serve", "run oMLX with Uplift (same arguments as 'omlx serve'; "
-              "--qa = separate test instance)"),
-    ("view", "standalone viewer for an oMLX that cannot load Uplift (DMG)"),
-    ("install", "connect Uplift to an omlx install (needed after every "
-                "'brew upgrade omlx')"),
-    ("uninstall", "disconnect Uplift from an omlx install"),
-    ("patch", "status, check, add, update, update-all, rebase, enable, remove "
-              "and more: manage omlx patches"),
-    ("dev", "install, upgrade, status, kegs, use, rollback and more: the "
-            "omlx-dev build with your patches"),
-    ("env", "list, set, reset: omlx-dev environment variables"),
-    ("skin", "compile, decompile: pack and unpack dashboard skins"),
-    ("doctor", "compare the installed omlx files with the release "
-               "(read-only)"),
-    ("bench-env", "status, create: Python environment for accuracy "
-                  "benchmarks"),
-    ("mteb-env", "status, create: Python environment for embedding "
-                 "benchmarks"),
+    ("serve", "run oMLX with Uplift ('omlx serve' args; --qa for test mode)"),
+    ("view", "open Uplift for an oMLX app (DMG) without Python plugins"),
+    ("install", "connect Uplift to oMLX (re-run after 'brew upgrade omlx')"),
+    ("uninstall", "disconnect Uplift from your oMLX install"),
+    ("patch", "manage oMLX patches (status, add, update-all, enable, ...)"),
+    ("dev", "build and manage omlx-dev (install, upgrade, status, ...)"),
+    ("env", "manage omlx-dev environment variables (list, set, reset)"),
+    ("skin", "pack and unpack dashboard skins (compile, decompile)"),
+    ("doctor", "check installed oMLX files against the release (read-only)"),
+    ("bench-env", "set up the Python env for accuracy benchmarks (status, create)"),
+    ("mteb-env", "set up the Python env for embedding benchmarks (status, create)"),
 ]
 
 _TOP_USAGE = """\
@@ -47,92 +40,90 @@ _P = "  omlx-uplift "
 COMMAND_USAGE = {
     "serve": (_P + "serve [omlx serve args...]\n"
               + _P + "serve --qa [--port N] [--qa-base DIR]\n"
-              "      --qa: separate test instance (base ~/.omlx-qa, port "
-              "8099),\n"
-              "      seeded once from your settings; never touches ~/.omlx"),
-    "view": _P + "view [--api URL] [--port N]",
-    "install": (_P + "install [--python PATH] [--formula NAME] [--yes | "
-                "--keep-skins]\n"
-                "                      [--default-target omlx|dev]"),
+              "      --qa runs a separate test instance in ~/.omlx-qa "
+              "(port 8099),\n"
+              "      copied once from your settings without touching ~/.omlx"),
+    "view": (_P + "view [--api URL] [--port N]\n"
+             "      open the Uplift dashboard against a running oMLX server"),
+    "install": (_P + "install [--python PATH] [--formula NAME]\n"
+                "                      [--yes | --keep-skins] "
+                "[--default-target omlx|dev]"),
     "uninstall": _P + "uninstall [--python PATH]",
     "patch": (
-        "show and check (add --json to any patch command for the raw result):\n"
+        "inspect and apply (add --json to any command for raw output):\n"
         + _P + "patch status [--target omlx|dev|both]\n"
-        + _P + "patch check   [--target ...]   look for new versions\n"
-        + _P + "patch apply   [--target ...]   write enabled patches into the install now\n"
-        + _P + "patch curated [--sync]         the published catalog\n"
+        + _P + "patch check   [--target ...]   check for newer versions\n"
+        + _P + "patch apply   [--target ...]   apply enabled patches now\n"
+        + _P + "patch curated [--sync]         list the curated catalog\n"
         "add and update:\n"
-        + _P + "patch add ID (--pr REPO/N | --url URL | --file FILE) "
-        "[--scope omlx|dev|both]\n"
-        + _P + "patch update ID [--pr REPO/N | --url URL | --file FILE] "
-        "[--approve once|always]\n"
+        + _P + "patch add ID (--pr REPO/N | --url URL | --file FILE)\n"
+        "                     [--scope omlx|dev|both]\n"
+        + _P + "patch update ID [--pr REPO/N | --url URL | --file FILE]\n"
+        "                        [--approve once|always]\n"
         + _P + "patch update-all\n"
-        + _P + "patch rebase ID [--continue]   carry your own build patch "
-        "onto the new base\n"
-        "one patch:\n"
+        + _P + "patch rebase ID [--continue]   rebase your patch on new base\n"
+        "manage one patch:\n"
         + _P + "patch enable|disable ID [--approve once|always]\n"
-        + _P + "patch promote ID [--approve once|always]   use the newest "
-        "stored version\n"
-        + _P + "patch rollback ID [--to-v N]\n"
+        + _P + "patch promote ID [--approve once|always]   use newest version\n"
+        + _P + "patch rollback ID [--to-v N]   switch to an older version\n"
         + _P + "patch approve ID [--approve once|always]\n"
         + _P + "patch order ID N               lower N applies first\n"
-        + _P + "patch adopt ID                 own a catalog patch\n"
+        + _P + "patch adopt ID                 take over a catalog patch\n"
         + _P + "patch remove ID\n"
         "all patches:\n"
-        + _P + "patch disable-all | enable-all   kill switch and its undo\n"
-        "('patches' works as another name for 'patch')"),
+        + _P + "patch disable-all | enable-all   toggle all patches off or on\n"
+        "('patches' also works as a shortcut for 'patch')"),
     "skin": (_P + "skin compile DIR [-o OUT.yml]\n"
              + _P + "skin decompile FILE.yml [-C SKINS-DIR]"),
     "dev": (
         "build:\n"
-        + _P + "dev install [--yes] [--with-custom-kernel] [--with-grammar] "
-        "[--dry-run] [--restart]\n"
-        "      always rebuilds; on a new machine it asks the setup "
-        "questions first\n"
+        + _P + "dev install [--yes] [--with-custom-kernel] [--with-grammar]\n"
+        "                      [--dry-run] [--restart]\n"
+        "      always rebuilds; asks setup questions first on a new machine\n"
         + _P + "dev upgrade [--force] [--restart]\n"
-        "      rebuilds only when upstream or your patches moved\n"
+        "      rebuilds only when upstream oMLX or your patches changed\n"
         + _P + "dev status [--fetch] [--json]\n"
         + _P + "dev patches [--scope omlx|dev|both] [--json]\n"
-        "builds on disk:\n"
-        + _P + "dev kegs [--json]\n"
+        "saved builds:\n"
+        + _P + "dev kegs [--json]              list builds on disk\n"
         + _P + "dev use BUILD [--force] [--restart]\n"
-        + _P + "dev rollback [--restart]       back to the previous build\n"
-        + _P + "dev prune [--keep N]\n"
+        + _P + "dev rollback [--restart]       switch to the previous build\n"
+        + _P + "dev prune [--keep N]           delete older builds\n"
         + _P + "dev stash-keg\n"
         "setup:\n"
-        + _P + "dev setup [--yes] [--src PATH] [--origin URL] "
-        "[--sync-ref REF] [--port N]\n"
-        "      (dev bootstrap and dev configure are other names for it)\n"
-        + _P + "dev reconfigure [--port N] [--base-path P] [--share K,...] "
-        "[--no-share K,...] [--interactive]"),
+        + _P + "dev setup [--yes] [--src PATH] [--origin URL]\n"
+        "                    [--sync-ref REF] [--port N]\n"
+        "      (dev bootstrap and dev configure run the same setup)\n"
+        + _P + "dev reconfigure [--port N] [--base-path P] [--share K,...]\n"
+        "                          [--no-share K,...] [--interactive]"),
     "bench-env": (_P + "bench-env [status] [--json]\n"
                   + _P + "bench-env create [--reinstall]\n"
-                  "      lm-eval environment in ~/.omlx/uplift/bench-env "
+                  "      lm-eval Python env in ~/.omlx/uplift/bench-env "
                   "(no torch)"),
     "mteb-env": (_P + "mteb-env [status] [--json]\n"
                  + _P + "mteb-env create [--reinstall]\n"
-                 "      MTEB environment in ~/.omlx/uplift/mteb-env "
-                 "(carries torch)"),
+                 "      MTEB Python env in ~/.omlx/uplift/mteb-env "
+                 "(includes torch)"),
     "env": (_P + "env [list] [--json]\n"
             + _P + "env set NAME VALUE\n"
             + _P + "env reset NAME\n"
             + _P + "env disable-all | enable-all\n"
-            "      omlx-dev only; values apply at the next omlx-dev start"),
+            "      omlx-dev only; changes apply on the next omlx-dev start"),
     "doctor": (_P + "doctor [--json]\n"
-               "      read-only: every omlx file against the release file "
-               "list;\n"
-               "      files that an applied patch changes are expected"),
+               "      read-only check of installed oMLX files against the "
+               "release;\n"
+               "      files changed by an applied patch are expected"),
 }
 
 _CONFIG_FILES = [
-    ("metrics.sqlite3", "uplift's own metrics database"),
-    ("env.json", "stored experimental env overrides - omlx-dev only (ENV-4)"),
-    ("patches.json", "patch manifest (desired state per patch)"),
-    ("patches/", "stored diffs + byte-exact pre-apply backups"),
-    ("patches.lock", "reconcile lock (startup and CLI share it)"),
+    ("metrics.sqlite3", "Uplift's own metrics database"),
+    ("env.json", "saved env overrides - omlx-dev only (ENV-4)"),
+    ("patches.json", "patch list and desired state per patch"),
+    ("patches/", "saved diffs and byte-exact pre-apply backups"),
+    ("patches.lock", "shared lock for startup and CLI patch updates"),
     ("patches.disabled", "kill switch: boot unpatched when present"),
-    ("dev.json", "omlx-dev config (origin, sync_ref, port, sharing)"),
-    ("dev-src/", "the omlx checkout build patches materialize in"),
+    ("dev.json", "omlx-dev settings (origin, sync_ref, port, sharing)"),
+    ("dev-src/", "oMLX git checkout where build patches are applied"),
 ]
 
 
@@ -148,13 +139,14 @@ def _paint_head(text: str) -> str:
 
 def print_help(cmd: str | None = None) -> int:
     """Slim top-level or per-command help. Colors degrade to plain when
-    stdout is not a tty (pipes, logs) — same rule as the install preview."""
+    stdout is not a tty (pipes, logs) - same rule as the install preview."""
     out = sys.stdout
     if cmd:
         usage = COMMAND_USAGE.get(cmd) or COMMAND_USAGE.get(
             "patch" if cmd == "patches" else "")
         if not usage:
-            print(f"no usage for '{cmd}'", file=sys.stderr)
+            print(f"unknown command '{cmd}' - run 'omlx-uplift --help' to list commands",
+                  file=sys.stderr)
             return 1
         print(_paint_head(f"usage: omlx-uplift {cmd}"))
         print(usage)
@@ -166,7 +158,7 @@ def print_help(cmd: str | None = None) -> int:
     for name, summary in COMMANDS:
         print(f"  {_paint_cmd(name.ljust(width))}  {summary}")
     print()
-    print("more: omlx-uplift help <command>   (usage of one command)")
+    print("more: omlx-uplift help <command>   (usage for one command)")
     print("      omlx-uplift man              (full manual)")
     out.flush()
     return 0
@@ -187,7 +179,8 @@ def show_man() -> int:
     fallback, plain stdout otherwise."""
     path = man_path()
     if not path:
-        print("man page not shipped with this install", file=sys.stderr)
+        print("man page is missing from this install - run 'omlx-uplift --help' instead",
+              file=sys.stderr)
         return 1
     man = _which("man")
     if man and sys.stdout.isatty():

@@ -101,7 +101,7 @@ def patch_preview(store, tree_root: str, keg: str | None) -> list[dict]:
         manifest = store.load()
     except Exception as exc:                       # unreadable manifest
         return [{"id": "(manifest)", "verdict": "failure",
-                 "detail": f"cannot read patch manifest: {exc}",
+                 "detail": f"cannot read patch list (patches.json): {exc}",
                  "reversal": False}]
     for patch in sorted(manifest.get("patches", []),
                         key=lambda p: (p.get("order", 100), p.get("id", ""))):
@@ -115,8 +115,8 @@ def patch_preview(store, tree_root: str, keg: str | None) -> list[dict]:
         if on_dev_tree and _patches_mod.patch_scope(patch) \
                 == _patches_mod.SCOPE_BOTH:
             out.append({"id": pid, "verdict": "applied",
-                        "detail": "rides the uplift-dev branch build "
-                                  "(no runtime overlay on the dev tree)",
+                        "detail": "built into the omlx-dev branch directly "
+                                  "(no runtime patch needed on this install)",
                         "reversal": rev})
             continue
         # PAT-TABLE: preview what THIS keg will actually mount — a pinned
@@ -125,7 +125,7 @@ def patch_preview(store, tree_root: str, keg: str | None) -> list[dict]:
             patch, _patches_mod.version_target(patch, "runtime"))
         if ver is None:
             out.append({"id": pid, "verdict": "failure",
-                        "detail": "no stored desired version",
+                        "detail": "no saved version selected",
                         "reversal": rev})
             continue
         # Fast happy path: applied on THIS keg and recorded files still have
@@ -157,14 +157,14 @@ def patch_preview(store, tree_root: str, keg: str | None) -> list[dict]:
                 data = None
         if data is None:
             out.append({"id": pid, "verdict": "failure",
-                        "detail": "stored diff file missing",
+                        "detail": "saved patch diff file is missing",
                         "reversal": rev})
             continue
         try:
             chk = diffapply.check_diff(data, tree_root, reverse=rev)
         except Exception as exc:
             out.append({"id": pid, "verdict": "failure",
-                        "detail": f"check crashed: {exc}",
+                        "detail": f"patch check failed: {exc}",
                         "reversal": rev})
             continue
         files = chk.get("files", [])
@@ -173,10 +173,10 @@ def patch_preview(store, tree_root: str, keg: str | None) -> list[dict]:
         if fails:
             why = "; ".join(f"{f['path']}: {f['reason']}" for f in fails[:2])
             out.append({"id": pid, "verdict": "failure",
-                        "detail": (f"will NOT reverse (needs_review next "
-                                   f"boot) - {why}" if rev else
-                                   f"will NOT apply (needs_review next "
-                                   f"boot) - {why}"),
+                        "detail": (f"will NOT revert (flagged for review on "
+                                   f"next start) - {why}" if rev else
+                                   f"will NOT apply (flagged for review on "
+                                   f"next start) - {why}"),
                         "reversal": rev})
         elif alrdy:
             if not rev and applied.get("status") == "applied":
@@ -196,7 +196,7 @@ def patch_preview(store, tree_root: str, keg: str | None) -> list[dict]:
                 continue
             out.append({"id": pid,
                         "verdict": "reversed" if rev else "warning",
-                        "detail": ("tree is already at the reverted state - "
+                        "detail": ("install is already reverted - "
                                    "nothing left to undo" if rev else
                                    # UP-50: 'already applied and reverts
                                    # cleanly' read as 'upstream contains
@@ -205,12 +205,11 @@ def patch_preview(store, tree_root: str, keg: str | None) -> list[dict]:
                                    # names the tested surface and the only
                                    # real proof (pristine-mirror reverse
                                    # apply). Behaviour unchanged.
-                                   "content already present in THIS tree "
-                                   "and reverts cleanly - NOT proof "
-                                   "upstream carries it; prove with "
-                                   "`git apply -R --check <id>.diff` on "
-                                   "the pristine omlx mirror before "
-                                   "retiring"),
+                                   "changes are already present in THIS tree "
+                                   "and revert cleanly - not proof upstream "
+                                   "includes them; verify with "
+                                   "`git apply -R --check <id>.diff` on a "
+                                   "pristine omlx checkout before retiring"),
                         "reversal": rev})
         else:
             out.append({"id": pid,
@@ -237,7 +236,7 @@ def print_patch_preview(store, stream=None) -> None:
         store = store or _patches.PatchStore()
         if store.patches_disabled():
             print(_paint(stream, "OMLX-UPLIFT PATCHES: DISABLED (kill-switch "
-                         "sentinel present) - boot will be unpatched", "33"),
+                         "sentinel is on) - oMLX will start unpatched", "33"),
                   file=stream)
             return
         keg = _patches.keg_id(root)
@@ -291,14 +290,14 @@ def _print_patch_status(out: dict, stream=None) -> None:
           + ("   " + ident if ident else ""), file=stream)
     if out.get("kill_switch_active"):
         print(_paint(stream,
-                     "KILL SWITCH ACTIVE - boot runs UNPATCHED "
-                     "(clear with: omlx-uplift patch enable-all)", "1;33"),
+                     "KILL SWITCH ACTIVE - oMLX starts unpatched "
+                     "(re-enable with: omlx-uplift patch enable-all)", "1;33"),
               file=stream)
     if out.get("warning"):
         print(_paint(stream, "WARNING: %s" % out["warning"], "33"),
               file=stream)
     if out.get("load_error"):
-        print(_paint(stream, "STORE LOAD ERROR: %s" % out["load_error"],
+        print(_paint(stream, "PATCH STORE ERROR: %s" % out["load_error"],
                      "31"), file=stream)
     patches = out.get("patches") or []
     if not patches:
@@ -416,8 +415,9 @@ def _example_skins_dir() -> Path:
 def install_example_skins(stream=None, force: str = "ask") -> None:
     """Deprecated no-op (2026-09-25 skins rework)."""
     out = stream or sys.stdout
-    print("bundled skins: no longer installed as .yml - unpacked by the "
-          "server at startup (see omlx-uplift skin / ~/.omlx/uplift/skins)",
+    print("bundled skins: oMLX now unpacks them automatically at startup "
+          "instead of installing .yml files (see 'omlx-uplift skin' or "
+          "~/.omlx/uplift/skins)",
           file=out)
 
 
@@ -467,7 +467,7 @@ def _verify_mount(python: str, *, timeout: int = 120) -> tuple[bool, str]:
                              stderr=subprocess.DEVNULL,
                              start_new_session=True)
     except OSError as exc:
-        return False, f"probe failed: {exc}"
+        return False, f"connection check failed: {exc}"
     try:
         p.wait(timeout=timeout)
     except subprocess.TimeoutExpired:
@@ -475,9 +475,10 @@ def _verify_mount(python: str, *, timeout: int = 120) -> tuple[bool, str]:
             os.killpg(os.getpgid(p.pid), signal.SIGKILL)
         with contextlib.suppress(Exception):
             p.wait(timeout=5)
-        return False, (f"probe timed out after {timeout}s (the server import "
-                       "never finished - the mount itself may be fine; "
-                       "open /uplift/ in the browser to check)")
+        return False, (f"connection check timed out after {timeout}s "
+                       "(importing omlx.server took too long - Uplift may "
+                       "still be connected; open /uplift/ in your browser "
+                       "to check)")
     finally:
         try:
             with open(res_path) as f:
@@ -488,11 +489,11 @@ def _verify_mount(python: str, *, timeout: int = 120) -> tuple[bool, str]:
     if verdict == "1":
         return True, ""
     if verdict == "0":
-        return False, ("omlx.server imported WITHOUT the Uplift mount flag - "
-                       "/uplift/ will 404")
+        return False, ("omlx.server loaded without Uplift attached - "
+                       "/uplift/ will return 404")
     if verdict.startswith("E"):
         return False, verdict[1:]
-    return False, f"probe left no verdict (exit {p.returncode})"
+    return False, f"connection check exited without a result (exit {p.returncode})"
 
 
 def cmd_bench_env(argv=None) -> int:
@@ -519,8 +520,9 @@ def cmd_bench_env(argv=None) -> int:
     ap.add_argument("action", nargs="?", default="status",
                     choices=["status", "create"])
     ap.add_argument("--reinstall", action="store_true",
-                    help="tear down and rebuild an existing venv")
-    ap.add_argument("--json", action="store_true", help="machine-readable status")
+                    help="delete and rebuild an existing Python environment")
+    ap.add_argument("--json", action="store_true",
+                    help="print status as JSON")
     args = ap.parse_args(argv)
 
     from . import mteb_env as _me
@@ -534,7 +536,7 @@ def cmd_bench_env(argv=None) -> int:
         try:
             st = create_fn(reinstall=args.reinstall)
         except Exception as e:
-            print(f"{which}-env create failed: {e}", file=sys.stderr)
+            print(f"could not create {which}-env: {e}", file=sys.stderr)
             return 1
         if args.json:
             print(_json.dumps(st))
@@ -559,10 +561,11 @@ def cmd_bench_env(argv=None) -> int:
               f"requirements now {st['wants']}\n  "
               # ACC-2e: a plain create wipes + rebuilds a stale env; the
               # flag is now only for forcing a rebuild of a 'ready' one
-              f"rebuild: omlx-uplift {which}-env create "
-              f"(full wipe, no orphans)")
+              f"rebuild with: omlx-uplift {which}-env create "
+              f"(wipes and rebuilds cleanly)")
     else:
-        print(f"missing: {st['path']}\n  create: omlx-uplift {which}-env create")
+        print(f"missing: {st['path']}\n  create it with: "
+              f"omlx-uplift {which}-env create")
     return 0 if st["state"] == "ready" else 1
 
 
@@ -574,7 +577,8 @@ def cmd_doctor(argv=None) -> int:
     import json as _json
 
     ap = _Parser(prog="omlx-uplift doctor")
-    ap.add_argument("--json", action="store_true", help="machine-readable")
+    ap.add_argument("--json", action="store_true",
+                    help="print the report as JSON")
     args = ap.parse_args(argv)
 
     from . import treedoctor
@@ -591,21 +595,22 @@ def cmd_doctor(argv=None) -> int:
 
 def cmd_install(argv=None) -> int:
     ap = _Parser(prog="omlx-uplift install")
-    ap.add_argument("--python", help="target interpreter "
-                    "(default: Homebrew oMLX keg if present, else this one)")
+    ap.add_argument("--python", help="target Python interpreter "
+                    "(default: Homebrew oMLX install if found, else this Python)")
     ap.add_argument("--yes", action="store_true",
-                    help="deprecated no-op (bundled skins are unpacked by "
-                    "the server at startup, not installed as .yml)")
+                    help="deprecated no-op (oMLX now unpacks bundled skins "
+                    "automatically at startup)")
     ap.add_argument("--keep-skins", action="store_true",
-                    help="deprecated no-op (see --yes)")
-    ap.add_argument("--formula", help="target a Homebrew formula's keg "
-                    "instead of omlx (e.g. omlx-dev); ignored with --python")
+                    help="deprecated no-op (same as --yes)")
+    ap.add_argument("--formula", help="connect to a different Homebrew "
+                    "formula install (keg) instead of omlx, e.g. omlx-dev; "
+                    "ignored with --python")
     ap.add_argument("--default-target", choices=["omlx", "dev"],
                     dest="default_target", default=None,
-                    help="which install plain 'omlx-uplift patch ...' "
-                         "commands work on by default (persisted in the "
-                         "store; a first interactive install also asks). "
-                         "dev requires an omlx-dev keg to bootstrap first.")
+                    help="choose which install 'omlx-uplift patch ...' "
+                         "targets by default (saved to your config; "
+                         "interactive install also asks once). Using 'dev' "
+                         "requires setting up omlx-dev first.")
     args = ap.parse_args(argv)
     target = args.python or _default_target_python(args.formula)
     # E2E-1 (first-run test 2026-10-22): with no omlx-family keg the old path
@@ -613,13 +618,13 @@ def cmd_install(argv=None) -> int:
     # ModuleNotFoundError. Name the fix instead — this is the exact spot a
     # README-skipping newcomer lands.
     if not target:
-        print("ERROR: no omlx keg found to mount into - uplift rides an "
-              "existing server, it is not one.\n"
-              "  classic lane:  brew install omlx, then re-run this "
-              "command\n"
-              "  dev lane:      omlx-uplift dev install   (one command: "
-              "sets the lane up on a fresh box, builds the keg, mounts "
-              "and proves the Uplift connection)", file=sys.stderr)
+        print("ERROR: no omlx install found. Uplift adds a dashboard to an "
+              "existing oMLX server - it is not a server on its own.\n"
+              "  regular oMLX:  brew install omlx, then re-run 'omlx-uplift "
+              "install'\n"
+              "  dev build:     omlx-uplift dev install   (sets up omlx-dev, "
+              "builds it, and connects Uplift in one command)",
+              file=sys.stderr)
         return 1
     sp = _resolve_site_packages(target)
     # python312-trial guard: uplift's libexec site-packages joins the
@@ -629,12 +634,12 @@ def cmd_install(argv=None) -> int:
     eng = _brewutil.python_minor(str(target))
     ours = (sys.version_info[0], sys.version_info[1])
     if eng and eng != ours:
-        print(f"ERROR: python minor mismatch - this uplift CLI runs on "
-              f"python {ours[0]}.{ours[1]}, the target keg's python is "
-              f"{eng[0]}.{eng[1]}. The .pth mount shares site-packages, "
-              f"so the minors must match.\n"
-              f"  fix: rebuild uplift against the engine (it auto-follows "
-              f"the engine keg's python):\n"
+        print(f"ERROR: Python version mismatch. Uplift uses Python "
+              f"{ours[0]}.{ours[1]}, but your omlx Homebrew install (keg) "
+              f"uses Python {eng[0]}.{eng[1]}, and both need the same minor "
+              f"version.\n"
+              f"  fix: reinstall Uplift so Homebrew builds it against omlx's "
+              f"Python:\n"
               f"    brew uninstall omlx-uplift && "
               f"HOMEBREW_NO_INSTALL_CLEANUP=1 brew install --HEAD "
               f"omlx-uplift && omlx-uplift install",
@@ -643,9 +648,10 @@ def cmd_install(argv=None) -> int:
     pth = sp / PTH_NAME
     body = _pth_content(Path(target) if target else None)
     pth.write_text(body)
-    print(f"installed autopatch: {pth}")
+    print(f"connected Uplift hook: {pth}")
     if "\nimport " in "\n" + body and body.count("\n") > 1:
-        print("  (bootstraps sys.path to this package - keg holds no copy)")
+        print("  (loads Uplift from this package without copying files into "
+              "your Homebrew install)")
     # DEV-9: an omlx-dev keg is a SEPARATE keg — a `brew reinstall/upgrade
     # omlx-dev` wipes its site-packages and the plain install would leave
     # dev unmounted until `dev install` runs. Hook it here too,
@@ -653,15 +659,15 @@ def cmd_install(argv=None) -> int:
     # Skipped when --python/--formula explicitly names another target.
     if not args.python and not args.formula:
         if _mount_into_dev_keg():
-            print("installed autopatch: omlx-dev keg (DEV-9 co-mount)")
+            print("connected Uplift hook: omlx-dev Homebrew install (keg)")
     # mount proof: the .pth alone proves nothing — probe the target env the
     # same way the server will boot (import omlx.server, check the flag).
     ok, detail = _verify_mount(target or sys.executable)
     if ok:
-        print("mount check: OK (omlx.server imports with Uplift mounted)")
+        print("connection check: OK (omlx.server loads with Uplift attached)")
     else:
-        print("WARNING: mount check FAILED - /uplift/ will 404 until this "
-              f"is fixed:\n  {detail}", file=sys.stderr)
+        print("WARNING: connection check FAILED - /uplift/ will return 404 "
+              f"until you fix this:\n  {detail}", file=sys.stderr)
         return 1
     print_patch_preview(None)
     _install_default_target(args)
@@ -692,19 +698,18 @@ def _install_default_target(args) -> None:
             label = _TARGET_LABELS[args.default_target][0]
             if (args.default_target == "dev"
                     and not brewutil.keg_site_packages("omlx-dev")):
-                print("  note: no omlx-dev keg yet - the choice applies "
-                      "after 'omlx-uplift dev bootstrap'")
-            print(f"default CLI target: {label} (change: omlx-uplift "
-                  "install --default-target omlx|dev)")
+                print("  note: no omlx-dev keg installed yet - this choice "
+                      "takes effect after you run 'omlx-uplift dev bootstrap'")
+            print(f"default CLI target: {label} (change anytime with: "
+                  "omlx-uplift install --default-target omlx|dev)")
             return
         if cfg.get("default_target") or not sys.stdin.isatty():
             return   # chosen once before, or scripted: never nag, never hang
         dev_here = bool(brewutil.keg_site_packages("omlx-dev"))
-        print("\nWhich install should omlx-uplift commands work on by "
+        print("\nWhich oMLX install should 'omlx-uplift' commands target by "
               "default?")
-        print("  [1] omlx       omlx server keg - vanilla or omlx-dev "
-              "(runtime overlays only)")
-        print("  [2] omlx-dev   dev keg (build + runtime)"
+        print("  [1] omlx       regular oMLX install (runtime patches only)")
+        print("  [2] omlx-dev   dev build install (build + runtime patches)"
               + ("" if dev_here else " - not installed yet, applies after "
                                      "'omlx-uplift dev bootstrap'"))
         try:
@@ -714,29 +719,29 @@ def _install_default_target(args) -> None:
             return
         choice = {"": "omlx", "1": "omlx", "2": "dev"}.get(ans)
         if choice is None:
-            print("  (not a choice - keeping default: omlx)")
+            print("  (invalid choice - keeping default: omlx)")
             return
         r = patchsource.set_config(store, default_target=choice)
         if r.get("ok") is not False:
             print("default CLI target: " + _TARGET_LABELS[choice][0]
-                  + " (change: omlx-uplift install "
+                  + " (change anytime with: omlx-uplift install "
                   "--default-target omlx|dev)")
     except Exception as exc:                            # noqa: BLE001
-        print(f"note: default-target step skipped ({exc})", file=sys.stderr)
+        print(f"note: skipped default-target prompt ({exc})", file=sys.stderr)
 
 
 def cmd_uninstall(argv=None) -> int:
     ap = _Parser(prog="omlx-uplift uninstall")
-    ap.add_argument("--python", help="target interpreter "
-                    "(default: Homebrew oMLX keg if present, else this one)")
+    ap.add_argument("--python", help="target Python interpreter "
+                    "(default: Homebrew oMLX install if found, else this Python)")
     args = ap.parse_args(argv)
     target = args.python or _default_target_python()
     pth = _resolve_site_packages(target) / PTH_NAME
     if pth.exists():
         pth.unlink()
-        print(f"removed {pth}")
+        print(f"removed Uplift hook: {pth}")
     else:
-        print("nothing to remove")
+        print("Uplift is not connected here - nothing to remove")
     return 0
 
 
@@ -780,7 +785,8 @@ def cmd_serve(argv=None) -> int:
         if "--qa-base" in argv:
             i = argv.index("--qa-base")
             if i + 1 >= len(argv):
-                print("omlx-uplift serve --qa: --qa-base needs a path",
+                print("omlx-uplift serve --qa: --qa-base requires a directory "
+                      "path",
                       file=sys.stderr)
                 return 2
             qa_base = Path(argv[i + 1]).expanduser()
@@ -788,8 +794,8 @@ def cmd_serve(argv=None) -> int:
         qa_base = qa_base.resolve()
         prod_base = Path.home() / ".omlx"
         if qa_base == prod_base.resolve():
-            print("omlx-uplift serve --qa: QA base must not be the "
-                  f"production base ({prod_base})", file=sys.stderr)
+            print("omlx-uplift serve --qa: --qa-base cannot be your "
+                  f"production directory ({prod_base})", file=sys.stderr)
             return 2
         port = 8099
         if "--port" in argv:
@@ -798,17 +804,20 @@ def cmd_serve(argv=None) -> int:
         qa_settings = qa_base / "settings.json"
         if real_settings.is_file() and not qa_settings.exists():
             info = _qa_seed_settings(real_settings, qa_settings, port)
-            print(f"qa: seeded {qa_settings} from {real_settings} "
-                  f"(settings-models={info['models']}, port {info['port']})")
+            print(f"qa: copied settings to {qa_settings} from "
+                  f"{real_settings} (models={info['models']}, "
+                  f"port {info['port']})")
         elif not qa_settings.exists():
-            print(f"omlx-uplift serve --qa: no settings to seed "
-                  f"({real_settings} missing) and no {qa_settings}",
+            print(f"omlx-uplift serve --qa: no settings found at "
+                  f"{real_settings} or {qa_settings} - start oMLX once or "
+                  "pass --qa-base DIR",
                   file=sys.stderr)
             return 2
         os.environ["OMLX_BASE_PATH"] = str(qa_base)
         if "--port" not in argv:
             argv += ["--port", str(port)]
-        print(f"qa: isolated instance - base {qa_base}, port {port}")
+        print(f"qa: starting isolated test server - base {qa_base}, "
+              f"port {port}")
 
     sys.argv = ["omlx", "serve", *argv]
     import omlx.cli as cli
@@ -836,9 +845,11 @@ def cmd_view(argv=None) -> int:
 
     ap = _Parser(
         prog="omlx-uplift view",
-        description="standalone Uplift viewer (for DMG/remote oMLX over HTTP)",
+        description="open the Uplift dashboard for an oMLX app (DMG) or "
+                    "remote oMLX server over HTTP",
     )
-    ap.add_argument("--api", default="", help="oMLX base URL, e.g. http://host:8000")
+    ap.add_argument("--api", default="",
+                    help="running oMLX server URL, e.g. http://host:8000")
     ap.add_argument("--host", default="0.0.0.0")
     ap.add_argument("--port", type=int, default=11436)
     args = ap.parse_args(argv)
@@ -846,9 +857,9 @@ def cmd_view(argv=None) -> int:
     from .viewer import build_viewer_app
 
     app = build_viewer_app(api_base=args.api)
-    print(f"Uplift viewer: http://{args.host}:{args.port}/uplift/")
+    print(f"Uplift dashboard: http://{args.host}:{args.port}/uplift/")
     if args.api:
-        print(f"       upstream API: {args.api}")
+        print(f"  connected to oMLX: {args.api}")
     uvicorn.run(app, host=args.host, port=args.port)
     return 0
 
@@ -898,7 +909,8 @@ def _kill_switch(store, action: str) -> dict:
     except FileNotFoundError:
         pass
     except OSError as exc:
-        return {"ok": False, "reason": f"sentinel still present: {exc}"}
+        return {"ok": False,
+                "reason": f"could not remove kill-switch sentinel: {exc}"}
     return {"ok": True, "sentinel": store.sentinel_path,
             "restored": restored,
             "kill_switch_active": store.patches_disabled()}
@@ -935,9 +947,9 @@ def _patch_add_update(args, store, source, tree_root, build_root,
                                 scope=args.scope, build_root=build_root)
     if not out.get("ok") and out.get("stage") == "classification":
         _verb_out(args, "add", out, store)
-        print("hint: part of this diff exists only in the omlx sources; "
-              "re-run with --scope both (build + running server) or "
-              "--scope dev (build only)", file=sys.stderr)
+        print("hint: part of this diff edits files only present in oMLX "
+              "source code; re-run with --scope both (build + running "
+              "server) or --scope dev (build only)", file=sys.stderr)
         return 3
     return _verb_out(args, "add", out, store)
 
@@ -1006,58 +1018,54 @@ def cmd_patches(argv=None) -> int:
                                        "rollback", "update-all", "curated",
                                        "adopt", "order", "rebase"])
     ap.add_argument("id", nargs="?",
-                    help="patch id (add/update/enable/disable/remove/"
-                         "approve/order)")
+                    help="patch id (used by add, update, enable, disable, "
+                         "remove, approve, order, promote, rollback, adopt, "
+                         "rebase)")
     ap.add_argument("value", nargs="?",
-                    help="order: apply priority 0-9999, LOWER applies first "
-                         "when two enabled patches change the same lines")
+                    help="order: apply priority 0-9999; lower numbers apply "
+                         "first when two enabled patches edit the same lines")
     ap.add_argument("--continue", action="store_true", dest="cont",
-                    help="rebase: finish after you resolved the conflicts "
-                         "in the rebase worktree")
+                    help="rebase: continue after you resolve conflicts in "
+                         "the rebase worktree")
     ap.add_argument("--to-v", type=int, dest="to_v", default=None,
-                    help="rollback: stored version to make desired "
-                         "(default: the one before the current desired)")
+                    help="rollback: version number to switch back to "
+                         "(default: the previous saved version)")
     ap.add_argument("--sync", action="store_true",
-                    help="curated: install the catalog (default tier gets "
-                         "enabled); without the flag only preview")
+                    help="curated: install patches from the catalog "
+                         "(enables the default tier); omit to preview only")
     ap.add_argument("--approve", choices=["once", "always"],
-                    help="accept the desired version's safeguard codes so "
-                         "auto-apply is allowed (enable/update/approve)")
-    ap.add_argument("--pr", help="GitHub PR as repo/N, e.g. jundot/omlx/123")
-    ap.add_argument("--url", help="plain URL of a diff file")
-    ap.add_argument("--file", help="local diff file (upload kind)")
+                    help="approve this version's safety checks so Uplift can "
+                         "apply it automatically (enable/update/approve/"
+                         "promote)")
+    ap.add_argument("--pr",
+                    help="GitHub pull request as repo/N, e.g. jundot/omlx/123")
+    ap.add_argument("--url", help="direct URL to a diff file")
+    ap.add_argument("--file", help="path to a local diff file")
     ap.add_argument("--scope", choices=["omlx", "dev", "both",
                                         "runtime", "build"],
-                    help="patch scope. omlx: lands in the running server "
-                         "at every restart - works on both the vanilla and "
-                         "the omlx-dev install, no rebuild needed; can only "
-                         "change files the installed server already has. "
-                         "dev: applied to the omlx sources just before "
-                         "omlx-dev is compiled - can also reach compiled "
-                         "kernels; takes effect on the next build "
-                         "(--build-root or the dev-src clone gates the "
-                         "full diff). both: both effects - restart lands "
-                         "the runtime half, the next build compiles the "
-                         "rest. Omit to auto-classify (a PR with build-only "
-                         "sections suggests 'both'). 'runtime'/'build' are "
-                         "legacy aliases of omlx/dev.")
-    ap.add_argument("--build-root", help="source checkout used to gate "
-                                         "scope=dev/both (default: a clean "
-                                         "temporary worktree of the next "
-                                         "build's base, made from dev-src)")
+                    help="where this patch applies. 'omlx' patches your "
+                         "running server on each restart (works on both "
+                         "regular oMLX and omlx-dev, no rebuild needed, "
+                         "Python files only). 'dev' patches oMLX source "
+                         "before building omlx-dev (can edit compiled "
+                         "kernels; takes effect on the next build). 'both' "
+                         "does both. Omit to auto-detect. 'runtime' and "
+                         "'build' still work as shortcuts for omlx and dev.")
+    ap.add_argument("--build-root", help="oMLX source checkout used to test "
+                                         "dev/both patches (default: a clean "
+                                         "temporary worktree from dev-src)")
     ap.add_argument("--json", action="store_true",
-                    help="print the raw result as JSON (every verb); "
-                         "without it the result is printed in plain words")
+                    help="print raw JSON output instead of plain text")
     ap.add_argument("--target", choices=["omlx", "dev", "both"],
                     default=None,
-                    help="which install the command works on: omlx (omlx "
-                         "server keg - vanilla or omlx-dev), dev (omlx-dev "
-                         "keg) or both (status/apply/"
-                         "check/update-all run per tree). Default: the "
-                         "choice saved by 'omlx-uplift install "
-                         "--default-target', else omlx. Store-only verbs "
-                         "(enable/disable/promote/rollback/approve/adopt/"
-                         "order/remove, kill switch) ignore it.")
+                    help="which oMLX install to target: omlx (regular "
+                         "Homebrew install), dev (omlx-dev install), or both "
+                         "(runs status/apply/check/update-all on each). "
+                         "Defaults to the choice saved by 'omlx-uplift "
+                         "install --default-target', or omlx. Ignored by "
+                         "store-only commands (enable, disable, promote, "
+                         "rollback, approve, adopt, order, remove, "
+                         "disable-all, enable-all).")
     args = ap.parse_args(argv)
 
     from . import patchsource, patches as _patches, patchsync
@@ -1074,16 +1082,16 @@ def cmd_patches(argv=None) -> int:
         if args.json or not out.get("ok"):
             print(_json.dumps(out, indent=2))
         elif args.action == "disable-all":
-            print("kill switch ON: every patch is off and the next start "
-                  "runs unpatched")
-            print("undo with: omlx-uplift patch enable-all")
+            print("kill switch ON: all patches are off, and oMLX will start "
+                  "unpatched")
+            print("re-enable them with: omlx-uplift patch enable-all")
         else:
             back = out.get("restored") or []
             print("kill switch OFF: " + (
                 "re-enabled " + ", ".join(back) if back
-                else "no patch was switched off by it"))
-            print("patches land at the next server restart or omlx-dev "
-                  "build")
+                else "no patches were turned off by the kill switch"))
+            print("patches take effect on the next server restart or "
+                  "omlx-dev build")
         return 0 if out.get("ok") else 1
 
     want, rows, missing = _patch_targets(store, args.target)
@@ -1108,8 +1116,9 @@ def cmd_patches(argv=None) -> int:
         _missing_target_note(missing, treeless=not rows,
                              base_dir=getattr(store, "base_dir", None))
     if want == "both" and args.action in ("add", "update", "curated"):
-        ap.error("--target both covers status/apply/check/update-all; "
-                 "add/update/curated gate one tree (--target omlx|dev)")
+        ap.error("--target both only works with status, apply, check, and "
+                 "update-all; pass --target omlx or --target dev for "
+                 "add/update/curated")
     root = rows[0][2] if rows else None
     tree_root = rows[0][1] if rows else ""
 
@@ -1117,17 +1126,20 @@ def cmd_patches(argv=None) -> int:
         import re as _re
 
         if not args.id:
-            ap.error(f"{args.action} needs a patch id")
+            ap.error(f"{args.action} requires a patch id")
         given = sum(bool(x) for x in (args.pr, args.url, args.file))
         if args.action == "add" and given != 1:
-            ap.error("add needs exactly one of --pr repo/N, --url, --file")
+            ap.error("add requires exactly one of --pr repo/N, --url URL, "
+                     "or --file FILE")
         if args.action == "update" and given > 1:
-            ap.error("update accepts at most one of --pr repo/N, --url, --file")
+            ap.error("update accepts at most one of --pr repo/N, --url URL, "
+                     "or --file FILE")
         source = None
         if args.pr:
             m = _re.fullmatch(r"([\w.-]+/[\w.-]+)/?(\d+)", args.pr.strip())
             if not m:
-                ap.error("--pr must be repo/N")
+                ap.error("--pr must look like owner/repo/123 "
+                         "(for example: jundot/omlx/123)")
             source = {"kind": "github_pr", "repo": m.group(1),
                       "pr": int(m.group(2))}
         elif args.url:
@@ -1147,7 +1159,7 @@ def cmd_patches(argv=None) -> int:
     if args.action == "rebase":
         # PATCH-REBASE: carry an own build patch onto the next build base
         if not args.id:
-            ap.error("rebase needs a patch id")
+            ap.error("rebase requires a patch id")
         from . import devsrc
         try:
             out = devsrc.rebase_patch(store, args.id, tree_root,
@@ -1158,7 +1170,7 @@ def cmd_patches(argv=None) -> int:
 
     if args.action == "approve":
         if not args.id:
-            ap.error("approve needs a patch id")
+            ap.error("approve requires a patch id")
         out = patchsource.approve(store, args.id,
                                   mode=args.approve or "once")
         return _verb_out(args, "approve", out, store)
@@ -1189,7 +1201,7 @@ def cmd_patches(argv=None) -> int:
     if args.action == "adopt":
         from . import curated
         if not args.id:
-            ap.error("adopt needs a patch id")
+            ap.error("adopt requires a patch id")
         out = curated.adopt(store, args.id)
         return _verb_out(args, "adopt", out, store)
 
@@ -1198,13 +1210,13 @@ def cmd_patches(argv=None) -> int:
         # tree). Lower number applies first among enabled patches at the next
         # restart / build; the engines already sort by (order, id).
         if not args.id:
-            ap.error("order needs <id> <priority>")
+            ap.error("order requires <id> <priority>")
         out = patchsource.set_order(store, args.id, args.value)
         return _verb_out(args, "order", out, store)
 
     if args.action in ("enable", "disable", "remove", "promote", "rollback"):
         if not args.id:
-            ap.error(f"{args.action} needs a patch id")
+            ap.error(f"{args.action} requires a patch id")
         if args.action == "remove":
             # operator verb: a catalog patch is disabled, not
             # forgotten (request_removal keeps the decision durable)
@@ -1234,9 +1246,10 @@ def cmd_patches(argv=None) -> int:
             out["keg_id"] = "no keg tree"
             out["tree_missing"] = missing or ["omlx"]
             out["warning"] = (
-                "no omlx tree found (%s) - store records only, nothing on "
-                "disk was read or changed. Heal a broken link with: "
-                "omlx-uplift dev use <version> (see 'omlx-uplift dev kegs')"
+                "no omlx tree found (%s) - showing saved patch records only; "
+                "nothing on disk was read or changed. Fix a broken link with: "
+                "omlx-uplift dev use <version> (list builds with: "
+                "omlx-uplift dev kegs)"
                 % ", ".join(missing or ["omlx"]))
             if args.json:
                 print(_json.dumps(out, indent=2))
@@ -1353,25 +1366,29 @@ def _repair_advice(t: str) -> None:
     that on 2026-10-29 and 'dev bootstrap' correctly answered 'already
     bootstrapped', leaving no way out of the loop."""
     if t != "dev":
-        print("omlx package tree not found - is omlx installed for "
-              "this python?", file=sys.stderr)
+        print("omlx package tree not found - make sure omlx is installed for "
+              "this Python (run 'brew install omlx' or 'omlx-uplift "
+              "install')", file=sys.stderr)
         return
     kegs = _dev_keg_versions()
-    print("omlx-dev keg tree not found - /opt/homebrew/opt/omlx-dev does not "
-          "resolve to a keg interpreter.", file=sys.stderr)
+    print("omlx-dev Homebrew install (keg) not found - "
+          "/opt/homebrew/opt/omlx-dev does not point to a working Python "
+          "install.", file=sys.stderr)
     if kegs:
-        print("  kegs still in the Cellar: %s" % ", ".join(kegs[-4:]),
+        print("  builds still in Homebrew Cellar: %s" % ", ".join(kegs[-4:]),
               file=sys.stderr)
-        print("  broken link, good keg? heal it: omlx-uplift dev use <version>"
-              "   (list: omlx-uplift dev kegs)", file=sys.stderr)
-        print("  no keg worth keeping? rebuild:  omlx-uplift dev install --yes",
+        print("  to fix a broken link, switch to one: omlx-uplift dev use "
+              "<version>   (list all: omlx-uplift dev kegs)", file=sys.stderr)
+        print("  or rebuild from scratch: omlx-uplift dev install --yes",
               file=sys.stderr)
     else:
-        print("  no omlx-dev keg in the Cellar - build one: omlx-uplift dev "
-              "bootstrap && omlx-uplift install && omlx-uplift dev install",
+        print("  no omlx-dev keg found in Homebrew Cellar - build one with: "
+              "omlx-uplift dev bootstrap && omlx-uplift install && "
+              "omlx-uplift dev install",
               file=sys.stderr)
-    print("  or work the other tree: --target omlx (make it the default with "
-          "install --default-target omlx)", file=sys.stderr)
+    print("  or target your regular install instead: --target omlx (set as "
+          "default with: omlx-uplift install --default-target omlx)",
+          file=sys.stderr)
 
 
 def _missing_target_error(missing, action=None) -> None:
@@ -1389,12 +1406,12 @@ def _missing_target_note(missing, treeless=False, base_dir=None) -> None:
     what = ", ".join(missing or [])
     store_dir = os.path.expanduser("~/.omlx/uplift")
     if treeless:
-        print("note: no omlx install tree found (%s) - answering from the "
-              "store at %s; nothing on disk was read or changed"
+        print("note: no omlx install tree found (%s) - reading saved records "
+              "from %s; nothing on disk was read or changed"
               % (what, base_dir or store_dir), file=sys.stderr)
     else:
-        print("note: target '%s' has no resolvable tree - showing the trees "
-              "that do exist" % what, file=sys.stderr)
+        print("note: target '%s' has no resolvable tree - showing the "
+              "installs that do exist" % what, file=sys.stderr)
 
 
 def _dev11_disable_auto_update(via: str) -> bool:
@@ -1408,7 +1425,8 @@ def _dev11_disable_auto_update(via: str) -> bool:
         return False
     cfg["auto_update"] = False
     devsrc.save_config(cfg)
-    print(f"auto-update (TRACK HEAD) turned OFF ({via})", file=sys.stderr)
+    print(f"automatic rebuilds (TRACK HEAD) turned OFF ({via})",
+          file=sys.stderr)
     return True
 
 
@@ -1418,7 +1436,8 @@ def _warn_link_sync(r: dict) -> None:
     sync edit failed, say so - the NEXT `omlx-uplift dev upgrade` would
     otherwise die in brew's link step with no connection to this run."""
     for p in (r.get("link_sync_problems") or []):
-        print(f"WARNING: brew link state NOT fully synced ({p})",
+        print(f"WARNING: Homebrew link state is not fully synced ({p}) - "
+              "future 'omlx-uplift dev upgrade' runs may fail until fixed",
               file=sys.stderr)
 
 
@@ -1432,13 +1451,13 @@ def cmd_dev_setup(args) -> int:
     does not exist yet: a fresh box needs ONE command (user 2026-11-05)."""
     from . import devsrc
 
-    print("Setting up the omlx-dev lane (the build-patch companion "
-          "install).\n")
+    print("Setting up omlx-dev (your local oMLX build for source/kernel "
+          "patches).\n")
     cfg = devsrc.install_config(src_hint=args.src, yes=args.yes,
                                 origin=args.origin,
                                 sync_ref=args.sync_ref)
     path = devsrc.ensure_clone(cfg)
-    print(f"[1/3] dev-src clone: {path}")
+    print(f"[1/3] source checkout ready: {path}")
     # the formula branch must exist BEFORE any brew build (bare
     # `brew install omlx-dev` clones it by name — a missing branch is a
     # git-128 wall for people who skipped the CLI). Empty branch at the
@@ -1447,28 +1466,28 @@ def cmd_dev_setup(args) -> int:
         devsrc.fetch_sync_ref(cfg)
         seeded = devsrc.ensure_formula_branch(cfg)
     except devsrc.DevsrcError as exc:
-        print(f"[2/3] WARNING: could not seed the "
+        print(f"[2/3] WARNING: could not create the "
               f"{cfg.get('formula_branch') or devsrc.DEV_BRANCH_DEFAULT}"
               f" branch: {exc}", file=sys.stderr)
         seeded = None
     branch = cfg.get("formula_branch") or devsrc.DEV_BRANCH_DEFAULT
     if seeded:
-        print(f"[2/3] formula branch {branch} created at "
+        print(f"[2/3] build branch {branch} created at "
               f"{cfg['sync_ref']} ({seeded[:12]})")
-    print(f"[3/3] config: {devsrc.dev_json_path()}")
+    print(f"[3/3] saved config: {devsrc.dev_json_path()}")
     # port is a user choice, not a constant: ask during the setup
     # questionnaire (dev often REPLACES vanilla and wants its port — the
     # service block injects OMLX_PORT, which overrides whatever
     # port the copied settings.json says). --yes keeps 8001.
     if not args.yes and args.port is None and sys.stdin.isatty():
         vp = devsrc.vanilla_port()
-        ans = input(f"Dev server port "
+        ans = input(f"Port for omlx-dev "
                     f"[{devsrc.RUNTIME_DEFAULTS['port']}] "
-                    f"(vanilla omlx uses {vp}): ").strip()
+                    f"(regular oMLX uses {vp}): ").strip()
         if ans:
             args.port = int(ans) if ans.isdigit() else None
             if args.port is None:
-                print(f"not a number - keeping default "
+                print(f"that is not a number - keeping default port "
                       f"{devsrc.RUNTIME_DEFAULTS['port']}")
     # DEV-4 work item 3: runtime/sharing questionnaire lives in
     # reconfigure (one code path); setup runs it as a quiet
@@ -1492,31 +1511,33 @@ def _auto_bootstrap_for_install(args) -> int:
 
     if not sys.stdin.isatty():
         if not getattr(args, "yes", False):
-            print("omlx-dev is not set up yet, and this is not a terminal: "
-                  "refusing to pick build options silently.\n"
-                  "  questions once:       omlx-uplift dev setup\n"
-                  "  documented defaults:  omlx-uplift dev install --yes\n"
-                  "                        (custom Metal kernels + "
+            print("omlx-dev is not set up yet, and this is not an "
+                  "interactive terminal - refusing to pick build options "
+                  "silently.\n"
+                  "  answer setup questions once:  omlx-uplift dev setup\n"
+                  "  use default build options:    omlx-uplift dev install "
+                  "--yes\n"
+                  "                                (custom Metal kernels + "
                   "xgrammar, port 8001)\n"
-                  "  plain build:          omlx-uplift dev setup --yes, "
-                  "then clear\n"
-                  "                        build_options in "
+                  "  use a plain build instead:    omlx-uplift dev setup "
+                  "--yes, then clear\n"
+                  "                                build_options in "
                   "~/.omlx/uplift/dev.json", file=sys.stderr)
             return 2
-        print("omlx-dev is not set up yet - bootstrapping with the "
-              "documented defaults (--yes): custom Metal kernels + "
-              "xgrammar, port 8001.", file=sys.stderr)
+        print("omlx-dev is not set up yet - setting it up with default "
+              "options (--yes): custom Metal kernels + xgrammar, port 8001.",
+              file=sys.stderr)
     else:
-        print("omlx-dev is not set up yet - a few questions first "
-              "(the same `dev setup` asks):")
+        print("omlx-dev is not set up yet - let's answer a few setup "
+              "questions first (same as 'omlx-uplift dev setup'):")
     rc = cmd_dev_setup(args)
     if rc:
         return rc
     cfg = devsrc.load_config() or {}
     port = devsrc.runtime_config(cfg)["port"]
     if port != devsrc.vanilla_port() and devsrc.port_in_use(port):
-        print(f"ERROR: dev port {port} is already in use by something "
-              "else - choose another: omlx-uplift dev setup --port N",
+        print(f"ERROR: port {port} is already in use - pick another with: "
+              "omlx-uplift dev setup --port N",
               file=sys.stderr)
         return 1
     return 0
@@ -1544,69 +1565,66 @@ def cmd_dev(argv=None) -> int:
                                        "kegs", "stash-keg", "use", "prune",
                                        "rollback", "auto-build"])
     ap.add_argument("name", nargs="?",
-                    help="keg name or sha prefix for 'use' (U19)")
+                    help="build name or commit SHA prefix for 'dev use'")
     ap.add_argument("--keep", type=int, default=None,
-                    help="prune: stashes to keep (default: dev.json "
-                         "keg_stash_keep, else 5)")
+                    help="prune: number of saved builds to keep (default: "
+                         "keg_stash_keep in dev.json, else 5)")
     ap.add_argument("--force", action="store_true",
-                    help="use: activate even with a live dev server / "
-                         "unverified shebang; upgrade: rebuild even if "
-                         "already up to date; install/upgrade: also skip the "
-                         "dependency guard (UP-60) that refuses a build whose "
-                         "tap formula and source pins disagree")
+                    help="use: switch even if omlx-dev is running; upgrade: "
+                         "rebuild even when already up to date; "
+                         "install/upgrade: skip the dependency version check")
     ap.add_argument("--scope", choices=["omlx", "dev", "both",
                                         "runtime", "build"],
-                    help="scope filter for 'dev patches' (DEV-6; default: "
-                         "dev+both)")
+                    help="filter patches by scope for 'dev patches' "
+                         "(default: dev and both)")
     ap.add_argument("--yes", action="store_true",
-                    help="take questionnaire defaults (scripted use)")
-    ap.add_argument("--src", help="existing omlx checkout to detect origin "
-                                  "from (bootstrap)")
-    ap.add_argument("--origin", help="dev-src origin URL (bootstrap, skips Q&A)")
-    ap.add_argument("--sync-ref", help="sync ref to track, e.g. origin/main")
+                    help="accept default answers without prompting")
+    ap.add_argument("--src", help="existing oMLX git checkout to copy the "
+                                  "origin URL from (setup)")
+    ap.add_argument("--origin",
+                    help="git remote URL for omlx-dev source (setup; skips "
+                         "prompt)")
+    ap.add_argument("--sync-ref",
+                    help="git ref to track for upstream updates, e.g. "
+                         "origin/main")
     ap.add_argument("--fetch", action="store_true",
-                    help="status: fetch the sync ref first")
+                    help="status: fetch the latest upstream ref before "
+                         "checking")
     ap.add_argument("--with-custom-kernel", action="store_true",
-                    help="install: build custom kernels (needs Xcode + "
-                         "Metal toolchain component). Overrides and "
-                         "re-saves the dev.json build_options answer; "
-                         "without flags the saved answer is used, else "
-                         "the existing omlx-dev/omlx receipt")
+                    help="install: build custom Metal kernels (requires "
+                         "Xcode + Metal toolchain). Saved to dev.json for "
+                         "future builds.")
     ap.add_argument("--with-grammar", action="store_true",
-                    help="install: install xgrammar (sticky like "
-                         "--with-custom-kernel)")
+                    help="install: include xgrammar support (saved to "
+                         "dev.json for future builds)")
     ap.add_argument("--with-python312", action="store_true",
-                    help="install: EXPERIMENT - build the engine venv on "
-                         "python 3.12 instead of the upstream-pinned 3.11 "
-                         "(inside upstream's supported range; 3.13+ is "
-                         "impossible for the engine: mlx-audio[all] -> "
-                         "misaki requires python <3.13). The deployed "
-                         "uplift keg is carried over automatically when "
-                         "this moves the minor; omit the flag (with the "
-                         "other wanted flags) to go back to 3.11")
+                    help="install: experimental - build omlx-dev with Python "
+                         "3.12 instead of 3.11 (Python 3.13+ is unsupported "
+                         "by mlx-audio). Uplift follows the Python version "
+                         "automatically; omit this flag to return to 3.11.")
     ap.add_argument("--dry-run", action="store_true",
-                    help="install: materialize check + print the brew "
-                         "command, build nothing")
+                    help="install: check patches and print the brew command "
+                         "without building")
     ap.add_argument("--restart", action="store_true",
-                    help="install/upgrade: restart the omlx-dev service "
-                         "after a rebuild (a skipped upgrade does not "
-                         "restart: the running server is already current); "
-                         "use/rollback: restart it on the chosen build")
+                    help="install/upgrade: restart omlx-dev after a rebuild "
+                         "(no restart if nothing rebuilt); use/rollback: "
+                         "restart omlx-dev on the chosen build")
     ap.add_argument("--port", type=int,
-                    help="reconfigure: dev server port (default 8001)")
-    ap.add_argument("--base-path", help="reconfigure: dev data root "
-                    "(default ~/.omlx-dev)")
+                    help="reconfigure: port for omlx-dev (default: 8001)")
+    ap.add_argument("--base-path", help="reconfigure: data directory for "
+                    "omlx-dev (default: ~/.omlx-dev)")
     ap.add_argument("--share", action="append", default=[],
-                    help="reconfigure: share with vanilla ~/.omlx "
-                         "(repeatable or comma-list): models, "
+                    help="reconfigure: share data with regular ~/.omlx "
+                         "(repeatable or comma-separated): models, "
                          "model_settings, model_profiles")
     ap.add_argument("--no-share", action="append", default=[],
-                    help="reconfigure: keep private (repeatable or "
-                         "comma-list)")
+                    help="reconfigure: keep private from ~/.omlx "
+                         "(repeatable or comma-separated)")
     ap.add_argument("--interactive", action="store_true",
-                    help="reconfigure: ask the sharing questionnaire")
+                    help="reconfigure: walk through the sharing questions "
+                         "interactively")
     ap.add_argument("--json", action="store_true",
-                    help="status/patches/kegs: print the raw result as JSON")
+                    help="status/patches/kegs: print raw JSON output")
     args = ap.parse_args(argv)
 
     from . import devsrc, patchsource
@@ -1655,15 +1673,15 @@ def cmd_dev(argv=None) -> int:
             except FileNotFoundError as exc:
                 print(str(exc), file=sys.stderr)
                 return 1
-            print(f"stashed {r['name']} -> {r['path']} ({r['method']})")
+            print(f"saved build copy {r['name']} -> {r['path']} ({r['method']})")
             return 0
         if args.action == "kegs":
             rows = kegstash.list_builds()
             act = kegstash.active_keg()
             if not rows:
-                print("no kegs to switch between - every 'dev install' "
-                      "build keeps its own Cellar directory "
-                      "(KEG-VERSIONED); legacy stash entries show here too")
+                print("no saved builds found yet - each 'omlx-uplift dev "
+                      "install' keeps its own build in the Homebrew Cellar "
+                      "so you can switch back later")
                 return 0
             if args.json:
                 for m in rows:
@@ -1689,7 +1707,7 @@ def cmd_dev(argv=None) -> int:
                     mark += "  (old stash copy)"
                 print(f"  {str(m.get('name')):<{namew}}  {when:<16}  "
                       f"{size / 2**30:>6.1f} GiB{mark}")
-            print(_paint(sys.stdout, "switch with: omlx-uplift dev use "
+            print(_paint(sys.stdout, "switch to a build: omlx-uplift dev use "
                          "<build> --restart", "90"))
             return 0
         if args.action == "prune":
@@ -1698,8 +1716,8 @@ def cmd_dev(argv=None) -> int:
             removed = kegstash.prune(keep=args.keep)
             removed += kegstash.prune_cellar(keep=args.keep)
             kept = args.keep if args.keep is not None else kegstash.stash_keep()
-            print(f"kept the newest {kept} builds; removed: "
-                  + (", ".join(removed) if removed else "nothing"))
+            print(f"kept the newest {kept} build(s); removed: "
+                  + (", ".join(removed) if removed else "none"))
             return 0
         # use
         if not args.name:
@@ -1717,14 +1735,16 @@ def cmd_dev(argv=None) -> int:
         _dev11_disable_auto_update("dev use")
         print(f"omlx-dev now uses build {r['name']}")
         if not r["pth"]:
-            print("WARNING: Uplift is not connected to this build - run: "
-                  "omlx-uplift install --formula omlx-dev", file=sys.stderr)
-        print("automatic rebuilds are off (you chose a build by hand)")
+            print("WARNING: Uplift is not connected to this build - connect "
+                  "it with: omlx-uplift install --formula omlx-dev",
+                  file=sys.stderr)
+        print("automatic rebuilds are now off (you chose a specific build)")
         _warn_link_sync(r)
         if args.restart:
             return _dev_restart()
-        print("the running server keeps the old build until a restart: "
-              "brew services restart omlx-dev (or add --restart)")
+        print("the running server still uses the old build until you "
+              "restart: brew services restart omlx-dev (or re-run with "
+              "--restart)")
         return 0
 
     if args.action == "rollback":
@@ -1741,8 +1761,8 @@ def cmd_dev(argv=None) -> int:
         rows = [m for m in rows
                 if (m.get("cellar_name") or m.get("name")) != act]
         if not rows:
-            print("nothing to roll back to - no previous keg other than "
-                  "the active one (see: omlx-uplift dev kegs)",
+            print("nothing to roll back to - there is no older build besides "
+                  "the active one (list builds with: omlx-uplift dev kegs)",
                   file=sys.stderr)
             return 1
         target = rows[0]
@@ -1761,26 +1781,29 @@ def cmd_dev(argv=None) -> int:
             dcfg = devsrc.load_config()
             if dcfg and dcfg.pop("base_pin", None) is not None:
                 devsrc.save_config(dcfg)
-                print("base pin cleared - tracking HEAD again (manual)",
+                print("base commit pin cleared - tracking upstream HEAD "
+                      "again (manual rebuilds)",
                       file=sys.stderr)
         except Exception as exc:  # rollback itself succeeded — stay advisory
             # LOG-SILENT-1: used to pass silently, so a stale base_pin hid
             # inside a 'successful' rollback and the next boot refused to
             # auto-build with no paper trail.
-            print(f"WARNING: base pin NOT cleared ({exc}) - run: "
-                  "omlx-uplift dev auto-build off/on or edit dev.json",
+            print(f"WARNING: could not clear base commit pin ({exc}) - "
+                  "remove base_pin in dev.json",
                   file=sys.stderr)
         print(f"rolled back: omlx-dev now uses build {r['name']}")
         if not r["pth"]:
-            print("WARNING: Uplift is not connected to this build - run: "
-                  "omlx-uplift install --formula omlx-dev", file=sys.stderr)
+            print("WARNING: Uplift is not connected to this build - connect "
+                  "it with: omlx-uplift install --formula omlx-dev",
+                  file=sys.stderr)
         print("automatic rebuilds: " + ("off" if off else
-                                         "unchanged (no omlx-dev setup file)"))
+                                         "unchanged (no dev.json found)"))
         _warn_link_sync(r)
         if args.restart:
             return _dev_restart()
-        print("the running server keeps the old build until a restart: "
-              "brew services restart omlx-dev (or add --restart)")
+        print("the running server still uses the old build until you "
+              "restart: brew services restart omlx-dev (or re-run with "
+              "--restart)")
         return 0
 
     if args.action == "auto-build":
@@ -1800,7 +1823,7 @@ def cmd_dev(argv=None) -> int:
         cfg = devsrc.load_config()
         if not cfg:
             miss = {"installed": False,
-                    "reason": "omlx-dev is not set up on this machine - run "
+                    "reason": "omlx-dev is not set up on this machine - run: "
                               "omlx-uplift dev install"}
             if args.json:
                 print(_json.dumps(miss, indent=2))
@@ -1811,7 +1834,8 @@ def cmd_dev(argv=None) -> int:
             try:
                 devsrc.fetch_sync_ref(cfg)
             except devsrc.DevsrcError as exc:
-                print(f"fetch failed: {exc}", file=sys.stderr)
+                print(f"could not fetch upstream updates: {exc}",
+                      file=sys.stderr)
         out = devsrc.status(cfg, patchsource.enabled_build_patches(
             _patches_store()), residue_patches=patchsource.build_residue_pool(
             _patches_store(), patchsource.enabled_build_patches(
@@ -1826,7 +1850,7 @@ def cmd_dev(argv=None) -> int:
             act = f"unknown ({exc})"
         return cliview.dev_status(cfg, out, act)
 
-    print(f"dev {args.action} lands with the later DEV ticket",
+    print(f"dev {args.action} is not implemented yet",
           file=sys.stderr)
     return 2
 
@@ -1860,9 +1884,9 @@ def _coexistence_warnings() -> None:
     port clash from ~/.omlx/settings.json."""
     state = _service_state("omlx")
     if state in ("started", "running"):
-        print("WARNING: the vanilla omlx service is running. Running omlx "
-              "AND omlx-dev at once is usually unwanted (shared mutable "
-              "state). To switch over:\n"
+        print("WARNING: regular oMLX is currently running. Running oMLX and "
+              "omlx-dev at the same time can cause conflicts if they share "
+              "settings. To switch over:\n"
               "  brew services stop omlx\n"
               "  brew services start omlx-dev", file=sys.stderr)
     # port clash: dev port vs vanilla settings.json port — ONE reader
@@ -1874,9 +1898,9 @@ def _coexistence_warnings() -> None:
     dev_port = cfg.get("port", 8001)
     vanilla_port = devsrc.vanilla_port()
     if int(dev_port) == int(vanilla_port):
-        print(f"WARNING: dev port {dev_port} equals the vanilla omlx port - "
-              "the two servers would fight. Change it: omlx-uplift dev "
-              "reconfigure", file=sys.stderr)
+        print(f"WARNING: omlx-dev port {dev_port} matches your regular oMLX "
+              "port - both servers cannot listen on the same port. Change it "
+              "with: omlx-uplift dev reconfigure --port N", file=sys.stderr)
 
 
 def _share_answers(args, cfg: dict, devsrc) -> dict:
@@ -1895,23 +1919,24 @@ def _share_answers(args, cfg: dict, devsrc) -> dict:
     off = _collect(getattr(args, "no_share", None))
     unknown = (on | off) - set(names)
     for name in sorted(unknown):
-        print(f"WARNING: unknown share knob {name!r} (choose from: "
+        print(f"WARNING: unknown share option {name!r} (choose from: "
               f"{', '.join(names)})", file=sys.stderr)
     if getattr(args, "interactive", False):
-        print("What should omlx-dev SHARE with the vanilla ~/.omlx? "
-              "(shared = symlink, live state stays single; private = a "
-              "copy seeded once, dev server drifts)")
+        print("What should omlx-dev share with regular ~/.omlx? "
+              "(shared = symlink so both stay in sync; private = one-time "
+              "copy that omlx-dev can change on its own)")
         for name in names:
             rec = "Y" if devsrc.SHARE_DEFAULTS[name] else "n"
             if name == "models":
-                hint = ("recommended yes - big, mostly immutable")
+                hint = ("recommended yes - models are large and rarely change")
             elif name == "settings":
-                hint = ("yes if dev REPLACES vanilla (copies auth/api keys; "
-                        "the dev port comes from dev.json, not this file); "
-                        "no if BOTH servers will run (admin saves clobber)")
+                hint = ("yes if omlx-dev replaces regular oMLX (keeps "
+                        "auth/API keys; dev.json still controls the dev "
+                        "port); no if both servers will run so saves do not "
+                        "overwrite each other")
             else:
-                hint = ("recommended no while BOTH servers run - mutable, "
-                        "concurrent writes race")
+                hint = ("recommended no if both servers will run - concurrent "
+                        "writes can conflict")
             ans = devsrc.ask(f"  share {name}? [{rec}] ({hint}): ").strip().lower()
             share[name] = (ans.startswith("y") if ans
                            else devsrc.SHARE_DEFAULTS[name])
@@ -1934,7 +1959,8 @@ def cmd_dev_reconfigure(args, cfg: dict | None = None,
     if cfg is None:
         cfg = devsrc.load_config()
         if not cfg:
-            print("dev.json missing - run: omlx-uplift dev bootstrap",
+            print("omlx-dev is not configured yet (dev.json missing) - run: "
+                  "omlx-uplift dev bootstrap",
                   file=sys.stderr)
             return 2
 
@@ -1942,15 +1968,17 @@ def cmd_dev_reconfigure(args, cfg: dict | None = None,
     if getattr(args, "port", None):
         port = int(args.port)
         if not 1 <= port <= 65535:
-            print(f"invalid port {port}", file=sys.stderr)
+            print(f"invalid port {port} - choose a number between 1 and 65535",
+                  file=sys.stderr)
             return 2
         vp = devsrc.vanilla_port()
         if port == vp:
-            print(f"WARNING: dev port {port} equals the vanilla omlx port "
-                  f"({vp}) - the two servers would fight over it.",
+            print(f"WARNING: omlx-dev port {port} matches your regular oMLX "
+                  f"port ({vp}) - both servers cannot listen on the same "
+                  "port.",
                   file=sys.stderr)
         if port != vp and devsrc.port_in_use(port):
-            print(f"port {port} is already in use by something else",
+            print(f"port {port} is already in use - pick another port",
                   file=sys.stderr)
             return 1
         cfg["port"] = port
@@ -1967,7 +1995,7 @@ def cmd_dev_reconfigure(args, cfg: dict | None = None,
     if changed:
         devsrc.save_config(cfg)
         if not quiet:
-            print(f"config written: {devsrc.dev_json_path()}")
+            print(f"saved config: {devsrc.dev_json_path()}")
 
     actions = devsrc.realize_share(cfg)
     for a in actions:
@@ -1980,13 +2008,12 @@ def cmd_dev_reconfigure(args, cfg: dict | None = None,
     # service restart only when it's actually running (never start it here)
     if _service_state("omlx-dev") in ("started", "running") and changed:
         subprocess.run(["brew", "services", "restart", "omlx-dev"])
-        print(f"omlx-dev service restarted (port {rt['port']}, base "
+        print(f"restarted omlx-dev (port {rt['port']}, data dir "
               f"{rt['base_path']})")
     elif changed and not quiet:
-        print("NOTE: after the next `brew services start/restart omlx-dev` "
-              f"the service runs on port {rt['port']} with base path "
-              f"{rt['base_path']} (brew regenerates the launchd plist from "
-              "the formula's service block at start time).")
+        print("NOTE: on the next 'brew services start/restart omlx-dev', "
+              f"omlx-dev will use port {rt['port']} and data dir "
+              f"{rt['base_path']}.")
     if not quiet:
         _coexistence_warnings()
         print(_json.dumps({"port": rt["port"], "base_path": rt["base_path"],
@@ -2005,7 +2032,8 @@ def _patch_failure_prompt(pid: str, reason: str, tried: list) -> str:
     summary says so. Answering with the patch id disables it properly."""
     print()
     print(_paint(sys.stdout, "PATCH FAILED", "1;31")
-          + f"  {pid}: no stored version applies onto this base", flush=True)
+          + f"  {pid}: no stored version applies to this oMLX version",
+          flush=True)
     print(f"  tried: {', '.join('v' + str(t) for t in tried)}")
     for line in (reason or "").splitlines()[:6]:
         print(f"    {line}")
@@ -2017,9 +2045,9 @@ def _patch_failure_prompt(pid: str, reason: str, tried: list) -> str:
     if hint:
         print("  fix: " + hint)
     print("  [1] continue this build WITHOUT " + pid
-          + "  (older/newer patch versions missing)")
-    print("  [2] stop and keep the current dev build"
-          + "  (until a newer patch version ships)")
+          + "  (skip this patch for now)")
+    print("  [2] cancel and keep your current omlx-dev build"
+          + "  (wait for an updated patch)")
     try:
         ans = input("choice [2]: ").strip().lower()
     except (EOFError, KeyboardInterrupt):
@@ -2041,13 +2069,15 @@ def _dev_restart() -> int:
                         f"gui/{os.getuid()}/sh.brew.omlx-dev"],
                        capture_output=True, text=True)
     if r.returncode == 0:
-        print("omlx-dev restarted - the board now runs the current keg",
+        print("omlx-dev restarted - now running the active build",
               flush=True)
         return 0
     last = (r.stderr or r.stdout or "").strip().splitlines()
-    print(f"kickstart failed: {last[-1] if last else r.returncode}",
+    print("could not restart omlx-dev via launchctl: "
+          f"{last[-1] if last else r.returncode}",
           file=sys.stderr)
-    print("is the service installed? try: brew services restart omlx-dev",
+    print("make sure the service is installed, or run: "
+          "brew services restart omlx-dev",
           file=sys.stderr)
     return r.returncode or 1
 
@@ -2136,14 +2166,14 @@ def cmd_dev_install(args) -> int:
         elif getattr(args, "restart", False):
             # (user 2026-10-20) no rebuild -> nothing new to load -> the
             # running server is already right; do NOT bounce it.
-            print("no restart - nothing was rebuilt", flush=True)
+            print("skipped restart - nothing needed a rebuild", flush=True)
         if res.stage == 'ok':
             # VERY LAST: the one command that matters now (brew's own
             # 'after an upgrade' caveat is skipped — the build runs
             # with --quiet)
-            print("\nTo restart omlx-dev now run:\n"
+            print("\nRestart omlx-dev to load the new build:\n"
                   "  brew services restart omlx-dev"
-                  "\n(or re-run with --restart)", flush=True)
+                  "\n(or pass --restart next time)", flush=True)
     return res.returncode
 
 
@@ -2163,22 +2193,22 @@ def _dev_patch_table(commits: list[dict], upstreamed: dict,
     style = {  # verdict -> (word, colour, extra)
         "APPLIED": ("APPLIED", "32", "commit {sha}"),
         "UPSTREAMED": ("UPSTREAMED", "31",
-                       "PR merged upstream - no commit, patch no longer "
-                       "needed (disabled candidates: re-enable or remove)"),
+                       "PR merged upstream - no commit needed "
+                       "(disable or remove to clean up)"),
         # an enabled build patch that dropped out BEFORE materialize: the
         # drift check proved the base carries it (user report 2026-10-19 —
         # this patch used to vanish from the table without a word)
         "OBSOLETE": ("UPSTREAMED", "31",
-                     "upstream now carries the patch - marked obsolete, not "
-                     "rebuilt into this branch (disable/remove to retire it)"),
+                     "upstream now includes this patch - marked obsolete and "
+                     "skipped (disable or remove to clean up)"),
         "ALREADY PRESENT": ("SKIPPED", "33",
-                            "the current sources already carry it 1:1 - "
+                            "already present in the current source - "
                             "no commit needed"),
         "DISABLED": ("DISABLED", "35", "not in this build"),
         # VER-1: built, but not the version you asked for
         "FALLBACK": ("FALLBACK", "33",
-                     "wanted v{from} does not apply onto this base - built "
-                     "v{v} (nearest tested version)"),
+                     "v{from} did not apply to this base - built with "
+                     "v{v} instead (nearest tested version)"),
         # VER-1: the resolver chose 'continue without it'
         "RESOLVER SKIP": ("SKIPPED", "31",
                           "no stored version applies - built WITHOUT this "
@@ -2256,10 +2286,10 @@ def _dev_next_steps(cfg: dict, fresh: bool) -> None:
         return
     rt = devsrc.runtime_config(cfg)
     print("\nNext steps:\n"
-          "  build with patches:  omlx-uplift dev install\n"
-          "  then start the dev server:  brew services start omlx-dev\n"
-          f"  dashboard: http://127.0.0.1:{rt['port']}/uplift/  "
-          f"(data root {rt['base_path']})")
+          "  build omlx-dev with patches:  omlx-uplift dev install\n"
+          "  start the dev server:         brew services start omlx-dev\n"
+          f"  open the dashboard:           http://127.0.0.1:{rt['port']}/uplift/  "
+          f"(data dir: {rt['base_path']})")
 
 
 def cmd_env(argv=None) -> int:
@@ -2282,12 +2312,14 @@ def cmd_env(argv=None) -> int:
 
     ap = _Parser(
         prog="omlx-uplift env",
-        description="show/set omlx-dev environment overrides")
+        description="view and change omlx-dev environment variable overrides")
     ap.add_argument("action", nargs="?", default="list",
                     choices=["list", "set", "reset", "disable-all", "enable-all"])
-    ap.add_argument("name", nargs="?", help="variable name (set/reset)")
-    ap.add_argument("value", nargs="?", help="value (set)")
-    ap.add_argument("--json", action="store_true", help="machine-readable list")
+    ap.add_argument("name", nargs="?",
+                    help="environment variable name (used with set/reset)")
+    ap.add_argument("value", nargs="?", help="new value to save (used with set)")
+    ap.add_argument("--json", action="store_true",
+                    help="print overrides as JSON")
     args = ap.parse_args(argv)
 
     from . import env_tunables as et
@@ -2296,15 +2328,16 @@ def cmd_env(argv=None) -> int:
 
     if args.action == "disable-all":
         et.set_seeding_enabled(False, path)
-        print(f"seeding disabled: {path}")
-        print("stored values are kept but will NOT be applied at dev startup.")
-        print("restart omlx-dev to drop them from the running server: "
+        print(f"env overrides paused: {path}")
+        print("saved values stay on disk, but omlx-dev will not load them at "
+              "startup.")
+        print("restart omlx-dev to clear them from the running server: "
               "brew services restart omlx-dev")
         return 0
     if args.action == "enable-all":
         et.set_seeding_enabled(True, path)
-        print(f"seeding enabled: {path}")
-        print("restart omlx-dev to apply: brew services restart omlx-dev")
+        print(f"env overrides resumed: {path}")
+        print("restart omlx-dev to apply them: brew services restart omlx-dev")
         return 0
 
     if args.action == "set":
@@ -2314,11 +2347,12 @@ def cmd_env(argv=None) -> int:
         if args.name not in et.ALLOWED:
             why = et.not_editable_reason(args.name)
             if why is None:
-                print(f"env set: unknown tunable {args.name!r} - not documented "
-                      f"in the catalog; this is not a free-form env editor",
+                print(f"env set: unknown tunable {args.name!r} - only "
+                      f"documented oMLX settings can be edited here "
+                      f"(not a free-form env editor)",
                       file=sys.stderr)
             else:
-                print(f"env set: {args.name} is not editable: {why}",
+                print(f"env set: {args.name} cannot be edited: {why}",
                       file=sys.stderr)
             return 2
         try:
@@ -2327,8 +2361,8 @@ def cmd_env(argv=None) -> int:
             print(f"env set: {exc}", file=sys.stderr)
             return 2
         if value == "":
-            print(f"env set: {args.name}: empty value resets instead - "
-                  f"use 'omlx-uplift env reset {args.name}'", file=sys.stderr)
+            print(f"env set: {args.name}: to clear a value, run "
+                  f"'omlx-uplift env reset {args.name}'", file=sys.stderr)
             return 2
         data = et.load_overrides(path)
         from datetime import datetime as _dt, timezone as _tz
@@ -2336,9 +2370,9 @@ def cmd_env(argv=None) -> int:
                            "set_at": _dt.now(_tz.utc).isoformat(timespec="seconds")}
         et.save_overrides(data, path)
         effect = et.ALLOWED[args.name]["effect"]
-        print(f"stored {args.name}={value} -> {path}")
-        print("takes effect at the next omlx-dev start "
-              f"(this knob is {effect}).")
+        print(f"saved {args.name}={value} -> {path}")
+        print("takes effect on the next omlx-dev start "
+              f"(scope: {effect}).")
         return 0
 
     if args.action == "reset":
@@ -2352,7 +2386,7 @@ def cmd_env(argv=None) -> int:
         data.pop(args.name)
         et.save_overrides(data, path)
         print(f"removed {args.name} from {path}")
-        print("oMLX falls back to its stock default at the next omlx-dev start.")
+        print("oMLX will use its default value on the next omlx-dev start.")
         return 0
 
     # -- list -----------------------------------------------------------------
@@ -2362,12 +2396,12 @@ def cmd_env(argv=None) -> int:
         print(_json.dumps({"path": str(path), "enabled": doc[et.DOC_ENABLED_KEY],
                            "vars": stored}, indent=2, sort_keys=True))
         return 0
-    print(f"store: {path}")
+    print(f"env file: {path}")
     print(f"seeding at dev startup: {'ON' if doc[et.DOC_ENABLED_KEY] else 'OFF'}")
     if not stored:
-        print("no overrides stored.")
-        print(f"{len(et.ALLOWED)} variables are editable "
-              f"({len(et.CATALOG) - len(et.ALLOWED)} more are documented only).")
+        print("no overrides stored yet.")
+        print(f"{len(et.ALLOWED)} variables can be edited "
+              f"({len(et.CATALOG) - len(et.ALLOWED)} more are read-only).")
         print("set one with: omlx-uplift env set NAME VALUE")
         return 0
     print()
@@ -2386,8 +2420,8 @@ def cmd_env(argv=None) -> int:
         note = spec.get("effect", "?")
         print(f"  {name:<{width}}  {val:<22} [{note}]")
     print()
-    print(f"{len(stored)} override(s). Values apply when omlx-dev starts; "
-          f"a variable already set in the launch environment wins over them.")
+    print(f"{len(stored)} override(s) saved. They apply when omlx-dev starts; "
+          f"variables already set in your launch environment take priority.")
     return 0
 
 
@@ -2403,11 +2437,14 @@ def cmd_skin(argv=None) -> int:
     """
     ap = _Parser(prog="omlx-uplift skin")
     ap.add_argument("action", choices=["compile", "decompile"])
-    ap.add_argument("path", help="skin dir (compile) or crate .yml (decompile)")
+    ap.add_argument("path",
+                    help="skin folder (compile) or skin .yml file (decompile)")
     ap.add_argument("-o", "--out", default=None,
-                    help="output .yml path (compile; default: stdout)")
+                    help="output .yml file path (compile; default: print to "
+                         "stdout)")
     ap.add_argument("-C", "--skins-dir", dest="skins_dir", default=None,
-                    help="skins root for decompile (default: ~/.omlx/uplift/skins)")
+                    help="destination folder for decompile (default: "
+                         "~/.omlx/uplift/skins)")
     args = ap.parse_args(argv)
 
     from pathlib import Path as _P
@@ -2421,7 +2458,7 @@ def cmd_skin(argv=None) -> int:
             return 1
         if args.out:
             _P(args.out).write_text(text, encoding="utf-8")
-            print(f"wrote {args.out}")
+            print(f"wrote skin file: {args.out}")
         else:
             sys.stdout.write(text)
         return 0
@@ -2432,7 +2469,7 @@ def cmd_skin(argv=None) -> int:
     except (ValueError, OSError) as exc:
         print(f"skin decompile: {exc}", file=sys.stderr)
         return 1
-    print(f"extracted {dir_name}")
+    print(f"unpacked skin: {dir_name}")
     return 0
 
 

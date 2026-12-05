@@ -6,94 +6,106 @@
 .Os
 .Sh NAME
 .Nm omlx-uplift
-.Nd Uplift dashboard, metrics and patch carrier for oMLX
+.Nd dashboard, metrics, and patch manager for oMLX
 .Sh SYNOPSIS
 .Nm
 .Ar command
 .Op Ar args
 .Sh DESCRIPTION
-Uplift is a pure add-on package for
-.Em oMLX :
-it never modifies vanilla omlx files in place (patches are the explicit
-exception, see
+Uplift adds a modern dashboard, detailed metrics, and a safe patch manager to
+.Em oMLX .
+It leaves your original oMLX files untouched unless you explicitly apply a
+patch (see
 .Sx PATCHES ) .
-The classic dashboard at
+The built-in dashboard at
 .Pa /admin/
-stays byte-identical; Uplift serves its own UI at
+stays untouched; Uplift serves its own UI at
 .Pa /uplift/ .
 .Pp
-Uplift mounts itself into omlx's python with exactly ONE file: a
+Uplift connects to oMLX's Python environment with a single
 .Pa .pth
-drop-in that bootstraps
+file that adds Uplift's venv to
 .Va sys.path
-to Uplift's own venv and imports the autopatch hook.
-The omlx keg never holds package copies and its own files are never edited,
-so
+and loads its startup hook.
+Your Homebrew oMLX package (keg) stays free of extra files, so
 .Ic brew
 upgrade omlx
-stays byte-clean.
+runs cleanly.
 .Sh COMMANDS
 .Bl -tag -width Ds
 .It Xo Ic serve
 .Op Ar oMLX\ serve\ args ...
 .Xc
-Run oMLX + Uplift.
-A thin wrapper: delegates ALL argument handling and startup to omlx's own
-serve command (zero logic duplication); the .pth autopatch mounts Uplift
-when omlx.server is imported.
-Falls back to an explicit mount if the .pth is not installed.
+Start oMLX with Uplift attached.
+Uplift passes every argument straight to oMLX's own serve command, and the
+.Pa .pth
+hook attaches Uplift as soon as omlx.server loads.
+If the
+.Pa .pth
+file is not installed yet, Uplift attaches itself directly.
+Pass
+.Fl -qa
+to run a separate test instance in
+.Pa ~/.omlx-qa
+(port 8099), copied once from your settings without touching
+.Pa ~/.omlx .
 .It Xo Ic view
 .Op Fl -api Ar URL
 .Op Fl -port Ar N
 .Xc
-Standalone viewer for installs that cannot load Python (the DMG):
-serves the same UI and talks plain HTTP to a running omlx.
+Open the Uplift dashboard for an oMLX app (such as the DMG) that cannot load
+Python plugins.
+It serves the same UI and talks to your running oMLX server over plain HTTP.
 .It Xo Ic install
 .Op Fl -python Ar PATH
 .Op Fl -yes | -keep-skins
 .Op Fl -formula Ar NAME
 .Op Fl -default-target Ar omlx|dev
 .Xc
-Drop the autopatch .pth into a target environment's site-packages
-(default target: the Homebrew omlx keg;
+Connect Uplift to your oMLX install by placing the startup
+.Pa .pth
+file in its Python site-packages directory.
+By default this targets the Homebrew oMLX install; pass
 .Fl -formula
-picks another, e.g.
-.Em omlx-dev ) .
-A manual step for tricky venvs;
-.Em required
-after every fresh install and after every
+to pick another formula such as
+.Em omlx-dev .
+Run this after a fresh install,
+.Em after every
 .Ic brew
-upgrade omlx .
-The first interactive install also asks which install plain
+upgrade omlx ,
+or whenever you want to connect a custom venv.
+On your first interactive run, Uplift also asks which install plain
 .Ic patch
-commands should work on by default;
+commands should target by default; pass
 .Fl -default-target
-sets that choice directly (see
+to set that choice without a prompt (see
 .Sx PATCHES ) .
 .Pp
-Prints a colour per-patch preview first
+First, Uplift prints a colour dry-run preview
 .Dq OMLX-UPLIFT PATCHES TO APPLY: Aq ids
-then SUCCESS / APPLIED / WARNING / FAILURE per patch (dry-run only, no
-writes).
-Bundled skins are no longer copied by this command: the crates ship in
-the keg and the server unpacks working copies into
+showing SUCCESS, APPLIED, WARNING, or FAILURE for each patch without changing
+any files.
+Uplift no longer copies bundled skins during install: skins ship inside the
+package, and the server unpacks working copies into
 .Pa ~/.omlx/uplift/skins/
-(respectively
+(or
 .Pa ~/.omlx-dev/uplift/skins/ )
-at every start, pruning the engine copies its update superseded.
+on every start while cleaning up outdated copies.
 .Fl -yes
 and
 .Fl -keep-skins
-are accepted no-ops.
-Ends with a MOUNT CHECK: imports omlx.server in a probe subprocess and
-verifies the Uplift mount flag — exit 1 plus the failing import
-lines when
+are accepted as no-ops.
+Finally, Uplift runs a MOUNT CHECK that imports omlx.server in a subprocess to
+confirm the dashboard loads cleanly; if
 .Pa /uplift/
-would 404 after the next start.
+would return 404 on the next start, it exits with status 1 and prints the
+failing import lines.
 .It Xo Ic uninstall
 .Op Fl -python Ar PATH
 .Xc
-Remove the .pth again.
+Disconnect Uplift from your oMLX install by removing the
+.Pa .pth
+file.
 .It Xo Ic patch
 .Ic status Op Fl -json | apply | check | disable-all
 .Op Fl -target Ar omlx|dev|both
@@ -108,45 +120,46 @@ Remove the .pth again.
 .Op Fl -file Ar F | Fl -pr Ar repo/N | Fl -url Ar URL
 .Op Fl -approve Ar once|always
 .Xc
-Re-fetch a stored patch (or re-point it), gate and store the result, then
-adopt it: the newest version becomes desired and the patch enables.
-Without an explicit source the stored
+Re-fetch a saved patch (or point it at a new source), check and save the new
+version, then switch to it and enable the patch.
+Without a source flag, Uplift re-checks the saved
 .Ic github_pr / Ic url
-is re-checked; an
+source; an
 .Ic upload
 has no URL and needs
 .Fl -file .
-Newly held safeguard codes block the adoption until
+If the update triggers new safeguard warnings, Uplift saves the new version
+but waits for
 .Fl -approve
-covers them (the bytes stay stored).
+before switching to it.
 .It Xo Ic patch
 .Ic update-all
 .Xc
-The same update over every re-fetchable source, enabled and disabled
-patches alike; upload sources are skipped with a note and one failing
-gate never stops the rest.
+Run the same update across every re-fetchable patch, whether enabled or
+disabled.
+Uplift skips uploaded patches with a note, and a check failure on one patch
+never stops the rest.
 .It Xo Ic patch
 .Ic rebase Ar id
 .Op Fl -continue
 .Xc
-Carry your own build patch (an upload, scope dev or both) onto the base the
-next
+Rebase your own build patch (an upload with scope dev or both) onto the base
+that the next
 .Ic dev install
-uses.
-A detached worktree of the base is made under
+will use.
+Uplift creates a temporary worktree of the new base under
 .Pa ~/.omlx/uplift/rebase/ ,
-the desired version is merged in with
+merges your patch with
 .Ql git apply --3way ,
-and a clean result goes through the normal strict gate and is stored and
-promoted as the next version.
-When files conflict the command stops and names them; edit them in that
-worktree and run it again with
+and checks, saves, and activates a clean result as the next version.
+If files conflict, Uplift stops and lists them; edit those files in the
+worktree and run the command again with
 .Fl -continue .
-Catalog patches and PR or URL sources are refused with the command that
-updates them instead.
-A failed build patch prints the matching command in the
-.Ic dev install
-prompt.
+Catalog, PR, and URL patches are rejected with the update command to use
+instead.
+When a build patch fails during
+.Ic dev install ,
+Uplift prints the matching rebase command for you.
 .It Xo Ic patch
 .Ic enable | disable Ar id
 .Op Fl -approve Ar once|always
@@ -154,19 +167,18 @@ prompt.
 .It Xo Ic patch
 .Ic disable-all | enable-all
 .Xc
-The boot kill switch and its twin.
+Turn all patches off at boot, or restore them.
 .Ic disable-all
-writes the sentinel and turns every patch off, recording in
+writes the kill-switch file and disables every patch while recording in
 .Va enabled_before_kill
-which flags
+which patches
 .Em it
-switched;
+turned off.
 .Ic enable-all
-removes the sentinel and restores exactly that footprint, so a patch you had
-disabled by hand stays off.
-Both write only the manifest and the sentinel \(em no tree bytes \(em so they
-still work when this python cannot see an omlx package, which is exactly the
-situation they exist for.
+removes that file and re-enables only those patches, leaving any patch you
+turned off by hand disabled.
+Both commands edit only Uplift's own files, never your oMLX install, so they
+still work even when this Python cannot see oMLX.
 .It Xo Ic patch
 .Ic approve Ar id
 .Op Fl -approve Ar once|always
@@ -179,71 +191,71 @@ situation they exist for.
 .Ic rollback Ar id
 .Op Fl -to-v Ar N
 .Xc
-Point
+Switch
 .Va desired_version
-at an earlier stored version (the one before the current desired, or
-.Fl -to-v
-to name it).
-The patch becomes
+to an earlier saved version (the previous one by default, or a specific one
+with
+.Fl -to-v ) .
+Uplift marks the patch
 .Em pending
-and re-enables, so the older bytes land on the next restart \(em the CLI
-twin of the dashboard's
+and enables it so the older version applies on the next restart.
+This is the CLI counterpart to the dashboard's
 .Dq Roll back
-button, and the way to undo a promote that turned out worse.
-Nothing is fetched and no file is touched until that restart.
+button, useful when a newer version causes trouble.
+Uplift fetches nothing and changes no oMLX files until that restart.
 .It Xo Ic patch
 .Ic order Ar id Ar N
 .Xc
-Set the patch's apply priority
+Set a patch's apply order
 .Va N
-(0\(en9999, default 100; lower applies first).
-When two enabled patches change the same lines, the first in
+(0\(en9999, default 100; lower numbers apply first).
+When two enabled patches edit the same lines, the first in
 .Po priority , name Pc
-order lands and the other reports the collision \(em this verb chooses the
-winner instead of leaving it to the patch id.
-Manifest-only; it takes effect at the next restart (runtime scope) or
-Build (dev scope).
+order wins and the other reports a conflict, so this command lets you choose
+the winner instead of relying on the patch name.
+This only updates Uplift's patch list; it takes effect on the next restart
+(runtime scope) or rebuild (dev scope).
 .It Ic patch Ic remove Ar id
-Out-of-band patch-carrier recovery when the dashboard is unreachable:
-the same engine the .pth startup reconcile uses, no re-exec.
-Every patch verb prints its result in plain words, one line per patch;
+Manage patches from the CLI even when the dashboard is unreachable, using the
+same engine as startup patch apply without re-execing.
+Every patch command prints plain-text results, one line per patch; pass
 .Fl -json
-prints the raw result instead.
-The command is singular
-.Ic patch ;
-legacy
+for raw JSON output.
+The main command is
+.Ic patch ,
+and
 .Ic patches
-is accepted as an alias for compatibility.
+works as a shortcut for compatibility.
 .It Xo Ic kernel
 .Ic list | rebuild Ar name
 .Op Fl -src Ar PATH
 .Xc
-Rebuild ONE bundled native kernel in the live keg after a patch touched
-kernel code (needs an omlx source checkout containing
+Rebuild one bundled native kernel inside your live oMLX install after a patch
+edits kernel code (requires an oMLX source checkout containing
 .Pa csrc/ ) .
 .It Xo Ic skin
 .Ic compile Ar dir
 .Op Fl o Ar out.yml
 .Xc
-Pack a skin working dir
+Pack an unpacked skin directory
 .Pa ~/.omlx/uplift/skins/name-mtime/
-back into a canonical single-file crate
+back into a single deterministic
 .Pa .yml
-(deterministic).
+skin file.
 .It Xo Ic skin
 .Ic decompile Ar yml
 .Op Fl C Ar skins-dir
 .Xc
-Extract a skin crate into
+Unpack a skin file into
 .Aq name - Ns Aq mtime Ns / .
-Never overwrites an existing directory — that one may carry hand edits.
+Uplift never overwrites an existing directory so your hand edits stay safe.
 .It Xo Ic dev
 .Ic install | setup | bootstrap | configure | status | patches | upgrade | reconfigure
 .Xc
-Manage the
+Build and manage the
 .Em omlx-dev
 companion install (see
-.Sx DEV PATCHES AND OMLX-DEV .
+.Sx DEV PATCHES AND OMLX-DEV ) .
 .Bl -tag -width Ds
 .It Ic dev
 .Ic setup
@@ -252,119 +264,125 @@ companion install (see
 .Op Fl -origin Ar URL
 .Op Fl -sync-ref Ar REF
 .Op Fl -port Ar N
-Questionnaire, dev-src clone,
+Run the interactive setup questionnaire, clone
+.Pa dev-src ,
+write
 .Pa dev.json ,
-and creation of the (initially empty)
+and create the (initially empty)
 .Em uplift-dev
 formula branch at the sync-ref tip.
-Aliases:
+Other names for the same setup:
 .Ic dev
 .Ic bootstrap ,
 .Ic dev
 .Ic configure .
-Re-runnable: existing lane values are the defaults and reconfiguring asks
-first, so a second run repairs or adjusts, never silently resets.
+You can re-run setup safely: Uplift uses your existing settings as defaults and
+asks before changing them, so a second run repairs or updates your setup
+without silently resetting it.
 .Ic dev
 .Ic install
-runs this itself on a box without
+runs setup automatically on a machine without
 .Pa dev.json
-(questions on a terminal, documented defaults with
+(asking questions in a terminal, or using documented defaults with
 .Fl -yes ) ,
-so a fresh machine needs one command.
-The branch must exist before any build: bare
+so a fresh machine only needs one command.
+The branch must exist before any build because
 .Ic "brew install omlx-dev"
 clones it by name.
-Origin detection order: an explicit
+Uplift picks the git origin in this order: an explicit
 .Fl -src
-checkout, else the head URL of the installed omlx formula as written in
-its tap, else canonical jundot/omlx.
-A checkout in your home directory is never guessed at.
+checkout, then the head URL from the installed omlx formula, and finally
+canonical jundot/omlx.
+It never guesses at random checkouts in your home directory.
 .It Ic dev
 .Ic status
 .Op Fl -fetch
 .Op Fl -json
-The build branch in plain words: upstream base, commits behind, the
-patches on the branch, and whether the running build is current.
+Show your build branch in plain text: the upstream base, how many commits
+behind it is, which patches are on the branch, and whether the running build is
+up to date.
+Pass
 .Fl -json
-prints the raw state.
+for raw JSON output.
 .It Ic dev
 .Ic patches
 .Op Fl -scope Ar omlx|dev|both
-The shared manifest from the dev point of view
-.Pq dev No and Ic both No patches by default ,
+Show the shared patch list from the dev point of view
+.Pq dev No and Ic both No patches by default ;
+pass
 .Fl -scope
-narrows the filter .
-Exactly one patch store exists
-.Pq Pa ~/.omlx/uplift ,
-overridable with
-.Ev UPLIFT_HOME ;
-the omlx-dev service shares it .
+to narrow the filter .
+Both installs share one patch store at
+.Pa ~/.omlx/uplift
+(overridable with
+.Ev UPLIFT_HOME ) .
 .It Ic dev
 .Ic install
 .Op Fl -with-custom-kernel
 .Op Fl -with-grammar
 .Op Fl -dry-run
 .Op Fl -restart
-Materialize enabled build patches as one commit per patch on the
+Apply every enabled build patch as its own commit on the
 .Em uplift-dev
-branch, re-gate them against the new base, then build the
+branch, re-check each patch against the new base, and rebuild the
 .Em omlx-dev
-formula from that tip: always a full rebuild.
-Each build installs a fresh per-build versioned keg beside the live one,
-which switches over when the build finishes.
-On a box without
-.Pa dev.json
-the lane is set up first (see the
-.Ic setup
-verb).
-The build closes by mounting the Uplift
+formula from that tip.
+This always runs a full rebuild.
+Each build installs a new versioned package beside the live one and switches
+over once the build finishes.
+On a machine without
+.Pa dev.json ,
+Uplift runs setup first (see
+.Ic setup ) .
+At the end of the build, Uplift connects its
 .Pq .pth
-into the new keg and proving the mount the way the server boots it, so
-this single command leaves a working dashboard; no separate
+hook into the new install and verifies the dashboard loads cleanly, so you do
+not need to run a separate
 .Ic "omlx-uplift install"
-is needed on the dev lane.
-Kernel/grammar flags default to the saved setup answer, else the flags
-recorded in your existing build receipt; a scripted first setup
+for omlx-dev.
+Kernel and grammar flags default to your saved setup answers, or to the flags
+in your last build receipt; a non-interactive setup with
 .Fl -yes
-stores the documented defaults (custom Metal kernels + xgrammar).
+enables both custom Metal kernels and xgrammar.
 .Ic dev
 .Ic upgrade
-runs the same pipeline but rebuilds only when the synced omlx tip or the
-patch set has moved; if the current keg already matches the cut tip it
-reports up to date and builds nothing.
+runs the same pipeline but rebuilds only when the synced oMLX tip or your patch
+set has changed; if the current build already matches, it reports up to date
+and skips the build.
 Pass
 .Fl -force
 to rebuild anyway.
-Both verbs accept
+Both commands accept
 .Fl -restart
-to kickstart the
+to restart the
 .Em omlx-dev
-service after an actual rebuild; an upgrade that skips the rebuild
-leaves the running server alone.
+service after a rebuild; an upgrade that skips the build leaves the running
+server alone.
 .It Ic dev
 .Ic kegs
 .Op Fl -json
-Every omlx-dev build on disk, newest first, with build time and size.
-The running build is marked; a build without a finished install receipt
-reads
+List every omlx-dev build saved on disk, newest first, with its build time and
+size.
+Uplift marks the active build and labels any build without a finished install
+receipt as
 .Dq unfinished .
 .It Ic dev
 .Ic use Ar build
 .Op Fl -force
 .Op Fl -restart
-Switch omlx-dev to another build on disk and switch automatic rebuilds
-off.
+Switch omlx-dev to another saved build on disk and turn automatic rebuilds off.
+Pass
 .Fl -restart
-restarts the service on that build.
+to restart the service on that build.
 .It Ic dev
 .Ic rollback
 .Op Fl -restart
-The same switch to the newest build that is not the running one; it also
-clears a base pin.
+Switch back to the newest saved build that is not currently running, and clear
+any pinned base commit.
 .It Ic dev
 .Ic prune
 .Op Fl -keep Ar N
-Delete old builds and keep the newest
+Delete older saved builds and keep the newest
 .Ar N .
 .It Ic dev
 .Ic reconfigure
@@ -373,21 +391,23 @@ Delete old builds and keep the newest
 .Op Fl -share Ar knob Ns ,...
 .Op Fl -no-share Ar knob Ns ,...
 .Op Fl -interactive
-Port diversion, dev data root, and per-knob sharing with vanilla
+Change the omlx-dev port, data directory, and which folders it shares with
+standard
 .Pa ~/.omlx
 (
 .Em models , settings , model_settings , model_profiles ) .
 .Em settings
-(shared or copied once) carries auth and API keys: choose it when
+(shared or copied once) holds your auth and API keys: turn it on when
 omlx-dev
 .Ic replaces
-vanilla — the dev port comes from
+standard oMLX.
+The dev port always comes from
 .Pa dev.json
 (service environment
 .Dv OMLX_PORT ) ,
-never from the copied file.
-Mutable state (usage database, cluster) must stay private while both
-servers run — a shared live write race.
+never from the copied settings file.
+Keep live state (usage database, cluster) private while both servers run so
+they do not race on the same files.
 .El
 .It Xo Ic bench-env
 .Op Ar action
@@ -395,42 +415,43 @@ servers run — a shared live write race.
 .Xc
 .Bl -tag -width Ds -compact
 .It Ic bench-env Op Ic status Fl -json
-Report the pinned lm-evaluation-harness venv used by the harness accuracy
-engine:
+Check the pinned lm-evaluation-harness Python environment used for accuracy
+benchmarks:
 .Ic missing ,
 .Ic ready ,
 or
 .Ic stale
-(requirements changed since the venv was built; exit status 1).
+(requirements changed since the environment was built; exits with status 1).
 .It Ic bench-env Ic create Op Fl -reinstall
-Build the venv under
+Build the Python environment under
 .Pa ~/.omlx/uplift/bench-env
 from the shipped
 .Pa bench_env_requirements.txt
-pin (70 packages, torch-free by hard rule). Takes about a minute on a
-warm wheel cache.
-The omlx and uplift kegs are never touched.
+pin (70 packages, torch-free by rule).
+It takes about a minute with a warm wheel cache and never touches your oMLX or
+Uplift installs.
 .It Xo Ic mteb-env
 .Op Ar action
 .Op Fl -json
 .Xc
 .Bl -tag -width Ds -compact
 .It Ic mteb-env Op Ic status Fl -json
-Report the pinned MTEB venv used by the embeddings and rerankers bench:
+Check the pinned MTEB Python environment used for embedding and reranker
+benchmarks:
 .Ic missing ,
 .Ic ready ,
 or
 .Ic stale
-(requirements changed since the venv was built; exit status 1).
+(requirements changed since the environment was built; exits with status 1).
 .It Ic mteb-env Ic create Op Fl -reinstall
-Build the venv under
+Build the Python environment under
 .Pa ~/.omlx/uplift/mteb-env
 from the shipped
 .Pa mteb_env_requirements.txt
 pin.
-MTEB requires torch, so this venv carries it; it stays a subprocess
-interpreter and the omlx and uplift kegs are never touched.
-Takes a few minutes on a warm wheel cache.
+MTEB requires torch, so this environment includes it; it runs in a separate
+subprocess and never touches your oMLX or Uplift installs.
+It takes a few minutes with a warm wheel cache.
 .El
 .El
 .It Xo Ic env
@@ -444,316 +465,313 @@ Takes a few minutes on a warm wheel cache.
 .Ic reset Ar name
 .Xc
 .It Ic env Ic disable-all | enable-all
-Manage the environment overrides Uplift stores for the
-.Em omlx-dev
-instance — the same surface as the dashboard's
+Manage the environment variables Uplift saves for
+.Em omlx-dev .
+This matches the dashboard's
 .Dq Environment variables
-button, editable on
+dialog and applies to
 .Em omlx-dev
 only.
-The store is
+Uplift stores these values in
 .Pa ~/.omlx-dev/uplift/env.json
-(it follows the
+(following the
 .Dv base_path
-entry of
-.Pa dev.json ,
-so the CLI reaches across from its own keg; the vanilla
+setting in
+.Pa dev.json ;
+the standard
 .Em omlx
-service never reads or seeds that file).
+service never reads or writes that file).
 .Ic list
-shows the stored overrides and whether startup seeding is on;
+shows your saved overrides and whether startup loading is enabled;
 .Ic set
-validates
+checks
 .Ar value
-against the documented type and range for
+against the expected type and range for
 .Ar name
-and refuses a name vanilla owns or one no live code path reads;
+and rejects variables that standard oMLX owns or that no code path reads;
 .Ic reset
-drops one override so oMLX returns to its stock default;
+removes one override so oMLX falls back to its default;
 .Ic disable-all
-turns seeding off as a whole
+pauses loading all overrides
 .Em without
-deleting the stored values, and
+deleting them, and
 .Ic enable-all
-restores it.
-No subcommand restarts a server — a stored value lands the next time
+turns loading back on.
+None of these commands restart the server: changes take effect the next time
 .Em omlx-dev
-starts, and a variable already present in the launch environment keeps
-winning until it is removed there.
+starts, and any variable already set in the launch environment still wins until
+you remove it there.
 .It Xo Ic doctor
 .Op Fl -json
 .Xc
-Read-only census of the installed omlx tree against the wheel
+Run a read-only check comparing your installed oMLX files against the wheel
 .Pa RECORD
-manifest .
-Every file that differs without an applied uplift patch to explain it is
-reported as drift ; exit status 1 .
-Custom-kernel binaries and patch-owned files are excepted .
-Repair by reinstalling the omlx formula ; the tool never writes to the
-tree .
+manifest.
+Uplift reports any unexpected difference not explained by an applied patch and
+exits with status 1.
+Custom-kernel binaries and patch-owned files are allowed.
+To repair unexpected changes, reinstall the omlx formula;
+.Ic doctor
+never modifies files.
 .It Xo Ic help
 .Op Ar command
 .Xc
-Slim help (this list, one line per command); with a command name, its
-usage.
+Show the short command list (one line per command), or usage details for a
+single command.
 .It Ic man
-Render this man page.
+Open this manual page.
 .El
 .Sh "CONFIG FILES"
-All under the single uplift data dir
+Uplift keeps its own data in one folder,
 .Pa ~/.omlx/uplift/
-(overridable with
+(override with
 .Ev UPLIFT_HOME ;
 .Ic OMLX_BASE_PATH
 does
 .Em not
-move it, so the vanilla and omlx-dev servers share one patch store):
+move it, so standard oMLX and omlx-dev share one patch store):
 .Bl -tag -width Ds
 .It Pa metrics.sqlite3
-UPLIFT'S OWN metrics database.
-The collector writes sub-hour-resolution time series and per-request rows
-here.
-Vanilla omlx's
+Uplift's own metrics database.
+Uplift writes sub-hour time series and per-request rows here.
+It opens oMLX's
 .Pa ~/.omlx/usage.sqlite3
-(hourly rollups) is opened strictly READ-ONLY and never written by Uplift.
+(hourly rollups) strictly read-only and never writes to it.
 .It Pa env.json
-Uplift-stored experimental environment overrides, edited in the
-dashboard's
+Saved experimental environment overrides, edited in the dashboard's
 .Dq Environment variables
-modal or with
+dialog or with
 .Ic omlx-uplift
 .Ic env .
 .Em Exception
-to the rule above: this file is per-instance, not shared — omlx-dev keeps
+to the shared-folder rule above: this file is per-instance, so omlx-dev keeps
 its own at
 .Pa ~/.omlx-dev/uplift/env.json .
-Seeding it into the process environment at interpreter startup happens on
+Uplift loads these values at startup on
 .Em omlx-dev
-only (ENV-4); the vanilla
+only (ENV-4); the standard
 .Em omlx
-service neither reads nor writes it.
-A genuine launch-time environment variable (launchd plist, shell, CLI)
-ALWAYS wins; stored values fill only the gaps.
-Effect class per knob is shown in the UI: immediate / restart model /
+service never reads or writes this file.
+Any variable already set in the launch environment (launchd plist, shell, or
+CLI) always wins; saved values only fill in the gaps.
+The UI shows when each variable takes effect: immediate, restart model, or
 restart server.
-The ENV-1 name
+If an older ENV-1
 .Pa env_overrides.json
-(a flat map) is still read once and adopted when
-.Pa env.json
-does not exist.
+file exists without
+.Pa env.json ,
+Uplift reads and adopts it once.
 .It Pa patches.json
-Patch manifest: declarative desired state for every patch carrier
-(state machine: pending -> applied -> update_available / needs_review /
-failed / disabled / obsolete).
-Stored diffs, backups and this manifest live entirely uplift-side.
+Patch list and desired state for each patch
+(states: pending -> applied -> update_available / needs_review / failed /
+disabled / obsolete).
+Saved diffs, backups, and this file live entirely inside Uplift's data folder.
 .It Pa patches/
-Stored diff files and byte-exact pre-apply backups.
+Saved diff files and byte-exact backups taken before applying each patch.
 .It Pa patches.lock
-Reconcile lock (startup and CLI share it).
+Lock file shared by server startup and CLI patch commands.
 .It Pa patches.disabled
-Kill-switch sentinel: when present, startup only verifies patches and
-boots omlx unpatched.
+Kill-switch file: when present, Uplift skips applying patches and boots oMLX
+unpatched.
 .Ic omlx-uplift
 patch disable-all
 creates it;
 .Ic patch
 .Ic enable-all
 (or the dashboard toggle)
-removes it and restores the flags the switch recorded.
+removes it and restores the patches that were enabled before.
 .It Pa kernel-backups/
-Byte-exact originals behind
+Byte-exact backups saved by
 .Ic kernel
 rebuild .
 .It Pa dev.json
 .Em omlx-dev
-config: origin, sync_ref, formula branch, port, base path, share map,
+settings: git origin, sync_ref, formula branch, port, base path, share map, and
 built_sha.
-Server truth by design — the only server-backed piece of the settings
-surface; the dashboard reads and writes it through
+This is the only server-backed settings file; the dashboard reads and updates
+it through
 .Pa /uplift/api/dev/* .
 .It Pa dev-src/
-The omlx checkout that build patches materialize in
-(Em uplift-dev
+The oMLX git checkout where build patches are applied (on the
+.Em uplift-dev
 branch;
 .Ic brew
 clones from here).
 .El
 .Pp
-Browser-side settings (theme, layout, locale) are client-side only: they
-live in localStorage, never in these files.
+Browser preferences (theme, layout, locale) stay in your browser's
+localStorage, never in these files.
 .Sh PATCHES
-You upload unified diffs; Uplift applies them to the live omlx package tree
-with a strict applier and keeps byte-exact backups for restore.
+Upload or add unified diffs, and Uplift applies them to your oMLX install with
+strict checking while keeping byte-exact backups so you can restore the
+originals at any time.
 .Pp
-At every server start, BEFORE omlx.server is imported, the .pth hook runs
-a reconcile: applied+unchanged patches are skipped (fast verify), enabled
-patches whose target still matches are (re)applied in order, failures turn
-into needs_review (WARNING badge) and boot continues UNPATCHED for that
-one patch only.
-If any file changed on disk, the process re-execs itself ONCE before
-engines start, so patched code is served right away.
+At every server start, before omlx.server loads, the
+.Pa .pth
+hook checks your patches: applied and unchanged patches pass quickly, enabled
+patches whose target still matches apply in order, and any failure switches
+just that patch to needs_review (WARNING badge) while oMLX boots unpatched for
+that patch.
+If any file changed on disk, the process restarts itself once before engines
+start so your patched code runs right away.
 .Pp
-Hard limits: the whole reconcile is time-boxed to 60 s (the rest defers to
-the next start), at most one re-exec per boot, and every error path boots
-omlx unpatched — a broken patch can never prevent the server from
-starting.
+Safety limits: startup patch sync is capped at 60 s (remaining work defers to
+the next start), runs at most one restart per boot, and always falls back to
+booting unpatched on error so a broken patch can never stop oMLX from starting.
 .Pp
-Guard rails: diffs touching compiled kernel sources
+Safeguards: diffs that touch compiled kernel sources
 .Po omlx/custom_kernels/ Pc
-or resolving outside the keg are HELD until you approve per reason code;
+or paths outside your oMLX install are held until you approve each reason code;
+use
 .Ic omlx-uplift
 kernel rebuild
-handles the compiled-artifact side.
+to rebuild compiled kernels.
 .Pp
-Two installs can share one patch store: the vanilla
+Both your standard
 .Em omlx
-keg and the
+install and your
 .Em omlx-dev
-keg.
-Tree-facing verbs take
+install can share one patch store.
+Commands that inspect or update installed files accept
 .Fl -target Ar omlx|dev|both
-to select which one they read or act on
+to choose which install to act on
 .Po
 .Em dev
-resolves through the
+targets the
 .Pa opt omlx-dev
-keg, so it needs a bootstrapped dev install
-.Pc ;
+install, so it requires a set-up dev install
+.Pc .
+Passing
 .Fl -target both
-runs status / apply / check / update-all once per tree, and
+runs status, apply, check, or update-all once per install, and
 .Ic status
-headers are colour-coded per target with the concrete keg named.
-Without the flag the choice persisted by
+headers are colour-coded with the exact package path.
+Without the flag, Uplift uses the default set by
 .Ic "install --default-target"
-applies, else
-.Em omlx .
-Store-only verbs
+(or
+.Em omlx
+if unset).
+Commands that only update your saved patch list
 .Po enable , disable , promote , rollback , approve , adopt , order ,
 remove ,
 kill switch
 .Pc
-act on the shared manifest and ignore the target.
+ignore the target flag.
 .Sh "DEV PATCHES AND OMLX-DEV"
-Patch scopes (manifest
+Each patch has a
 .Va scope :
-omlx ,
-dev
-or
-.Ic both ) :
-omlx applies the runtime overlay to any board's keg
-(vanilla and omlx-dev alike, no rebuild needed);
-dev materializes the full diff (tests included) on the
+omlx, dev, or
+.Ic both .
+An omlx-scope patch applies at runtime to any install (standard oMLX or
+omlx-dev) with no rebuild needed.
+A dev-scope patch applies the full diff (including tests) to the
 .Em uplift-dev
-branch and never touches a keg;
+branch and never edits a standard oMLX install.
+A patch with scope
 .Ic both
-does both (the keg gets the pruned overlay).
-Legacy
+does both.
+Older
 .Dq runtime Ns / Ns No build
-values normalize to omlx/dev.
-Dev-scope patches never touch a vanilla keg.
-Uplift stacks them as one commit per patch on the
+scope names map automatically to omlx and dev.
+Dev-scope patches never touch a standard oMLX install: Uplift commits each one
+onto the
 .Em uplift-dev
-branch of the
+branch in
 .Pa dev-src
-checkout, then rebuilds the separate
+and rebuilds the separate
 .Em omlx-dev
 formula from that tip.
-Rebuild required after every change
-( Ic dev
-install ,
-the dashboard's
+Rebuild after any dev-patch change using
+.Ic dev
+install, the dashboard's
 .Dq Rebuild omlx-dev
-/
+or
 .Dq Rebuild & restart
 buttons, or
-.Pa POST /uplift/api/dev/build ) ;
-after a successful build the dashboard shows
+.Pa POST /uplift/api/dev/build .
+After a build finishes, the dashboard shows
 .Dv RESTART NEEDED
-until the service reloads the new keg
-( Ic dev
+until the service reloads the new build (via the
+.Ic dev
 restart endpoint or
 .Ic brew
 services restart omlx-dev ) .
-Enabled build patches are re-gated against every new base BEFORE the
-reinstall; failures are marked needs_review and listed in the build
-result, never silently skipped.
+Uplift re-checks every enabled build patch against the new base before
+rebuilding; any failing patch is marked needs_review and reported in the build
+output rather than silently skipped.
 .Pp
-omlx-dev coexists with vanilla: separate port (default 8001, via
+omlx-dev runs alongside standard oMLX on its own port (default 8001, via
 .Dv OMLX_PORT ) ,
-separate data root (default
+its own data folder (default
 .Pa ~/.omlx-dev ,
 via
 .Dv OMLX_BASE_PATH ) ,
-separate service.
-Neither keg is a prerequisite of the other (DEC-1): with only omlx-dev
-installed,
+and its own service.
+You do not need both installed (DEC-1): if you only have omlx-dev,
 .Ic "omlx-uplift install"
-mounts into the dev keg automatically, and patch commands resolve the
-server tree there.
-Shareable knobs (models directory, model settings, model profiles) are a
-per-knob symlink decision; refusing to hide real dev-side data behind a
-symlink is deliberate.
-Works only after
-.Em omlx-dev
-has been set up
-( Ic dev
-setup ;
+connects to omlx-dev automatically and patch commands target it.
+Shared folders (models, model settings, model profiles) are opt-in symlinks;
+Uplift refuses to hide existing dev-side data behind a symlink.
+Run
+.Ic dev
+setup first (or let
 .Ic dev
 .Ic install
-runs it on a fresh box ) .
+run it for you on a fresh machine).
 .Sh "OMLX UPGRADE WORKFLOW"
-Any omlx keg upgrade replaces the keg and silently unmounts Uplift (the .pth
-dies with the old keg).
-Until you re-mount, the server boots WITHOUT the dashboard.
-Sequence (classic keg; on the dev lane replace
-.Ic omlx
-with
+Each Homebrew oMLX upgrade installs a fresh package (keg) and drops the old
+.Pa .pth
+file, so oMLX boots without Uplift until you reconnect it.
+For standard oMLX, run these three steps (for omlx-dev, use
 .Ic "omlx-uplift dev install"
-and the service label accordingly):
+and the omlx-dev service label instead):
 .Bd -literal -offset indent
 brew upgrade omlx
 omlx-uplift install          # BEFORE the restart, or first boot loses Uplift
 launchctl kickstart -k gui/$(id -u)/sh.brew.omlx
 .Ed
 .Pp
-At that first patched boot every enabled omlx-scope patch is re-applied
-against the NEW keg: diffs whose context still matches apply
-automatically; diffs broken by upstream drift go to needs_review and need
-a re-based upload in the UI (Settings -> Patches, or
+On the next start, Uplift re-applies every enabled omlx-scope patch against the
+new install: patches whose context still matches apply automatically, while
+patches broken by upstream changes move to needs_review so you can update or
+rebase them in the dashboard (Settings -> Patches) or with
 .Ic omlx-uplift
-patches status ) .
+patches status .
 .Pp
-Your data survives untouched:
+Your Uplift data stays safe because
 .Pa ~/.omlx/uplift/
-is outside the keg.
+lives outside the Homebrew package.
+Upgrading Uplift itself with
 .Ic brew
 upgrade omlx-uplift
-needs no remount: the .pth points at the stable
+needs no reconnect because the
+.Pa .pth
+file points at the stable
 .Pa opt/
 symlink.
 .Sh ENVIRONMENT
 .Bl -tag -width Ds
 .It Ev NO_COLOR
-When set, CLI output is uncoloured (also: non-tty stdout).
+When set, disables ANSI colours in CLI output (non-tty stdout is also plain).
 .It Ev OMLX_BASE_PATH
-Relocates the omlx data directory (models, usage database, and the omlx-dev
-data root).
-The uplift patch store is deliberately NOT relocated by it — see
-.Ev UPLIFT_HOME .
+Changes the oMLX data directory (models, usage database, and the omlx-dev data
+root).
+It intentionally does not move the Uplift patch store: use
+.Ev UPLIFT_HOME
+for that.
 .It Ev UPLIFT_HOME
-Relocates the single uplift data dir (default
+Changes the single Uplift data directory (default
 .Pa ~/.omlx/uplift ) .
 .It Ev OMLX_PORT / OMLX_DEV_PORT
 Server ports (omlx-dev defaults to 8001 via its launchd environment).
 .El
 .Sh "EXIT STATUS"
-Exit status 0 means success; 1 means a usage error, a failed
-mount check, or a refused/failed operation.
+Exit status 0 means success; 1 means a usage error, a failed mount check, or a
+refused or failed operation.
 .Sh "SEE ALSO"
 The dashboard at
 .Pa /uplift/
-(Settings -> Patches for the full patch surface, including the omlx-dev
-section),
+(Settings -> Patches for the full patch view, including the omlx-dev section),
 and the tap formulae
 .Em zviratko/uplift/omlx-uplift
 and

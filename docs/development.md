@@ -1,6 +1,6 @@
 # Development
 
-Tests live in `tests/` (pytest + node:test). CI (`.github/workflows/tests.yml`) runs both suites on every push to `main` as an alien-box fresh-checkout smoke - but `omlx` is not on PyPI and is Apple-Silicon-bound, so the runner cannot install it: the ~13 tests that exercise omlx internals SKIP there (conftest.py, reason printed per test). The full run needs the macOS dev box and the keg interpreter (the only python with fastapi + omlx):
+Tests live in `tests/` (`pytest` for Python and `node:test` for JavaScript). CI (`.github/workflows/tests.yml`) runs both test suites on every push to `main` from a clean checkout. Because `omlx` is not on PyPI and requires Apple Silicon, the CI runner cannot install it, so the ~13 tests that exercise oMLX internals skip there (`conftest.py` prints the reason for each). To run the full suite, use an Apple Silicon macOS machine and the Python inside your Homebrew `omlx` package ("keg"), which is the only interpreter that has both `fastapi` and `omlx`:
 
 ```bash
 # one-time helper libs (system python3 lacks pytest); the interpreter is
@@ -18,4 +18,4 @@ for f in omlx_uplift/static/*.js; do node --check "$f"; done \
 #  trust the glob form; scripts/nightly-tests.sh loops for the same reason)
 ```
 
-`PYTHONPATH` must put the clone BEFORE the deployed keg copy, otherwise tests silently exercise the installed package (confirm with `python -c "import omlx_uplift; print(omlx_uplift.__file__)"`).
+Make sure `PYTHONPATH` lists your local clone BEFORE the installed package copy, otherwise tests silently run against the installed version instead of your edits. Confirm which copy Python loads with `python -c "import omlx_uplift; print(omlx_uplift.__file__)"`.
