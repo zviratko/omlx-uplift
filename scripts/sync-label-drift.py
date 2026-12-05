@@ -54,14 +54,20 @@ RUN = 5               # shared normalized word-run length that flags a mirror
 
 # uplift literal -> why it is NOT a stale mirror (triaged 2026-11-21)
 ALLOW = {
-    "PENDING RESTART — {n} saved setting(s) apply the next time the model reloads":
+    "The installed files changed (likely an update or reinstall), so this "
+    "enabled patch is NOT in the running code. Restart the server to apply "
+    "it again.":
+        "uplift's own NEEDS RE-APPLY patch hint (settled copy pattern); the "
+        "generic action phrase collides with classic's settings "
+        "restart_notice - coincidence of phrasing, not a copy",
+    "PENDING RESTART - {n} saved setting(s) apply the next time the model reloads":
         'uplift\'s own pending-restart banner (CHANGES rail); the 5-word run "the next time the model" collides with classic\'s NEW splash max_concurrent_hint - coincidence of phrasing, not a copy',
     "Maximum RAM used by encoded snapshots waiting to be written to SSD. "
     "When the buffer is full, cache writes pause until space is available. "
     "A size without a unit is read as MB.":
         "classic hint verbatim + uplift unit sentence (owner report: the "
         "engine reads a bare number as bytes; uplift stamps MB)",
-    "A custom benchmark is already running in this server.":
+    "A custom benchmark is already running on this server.":
         "uplift's own bench panel; classic's string names classic's "
         "throughput bench",
     "API requests cannot override this value":

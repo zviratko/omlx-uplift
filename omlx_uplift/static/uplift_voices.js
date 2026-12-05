@@ -144,8 +144,7 @@ function voiceErrText(e) {
     const nm = String((e && e.name) || D.errText(e) || e);
     return /TimeoutError/.test(nm)
         ? tf('uplift.voices.timeout',
-            'the server did not answer in {n}s — model load may be stuck; '
-            + 'request abandoned (restart the server to clear it)',
+            'the server did not answer in {n}s - model load may be stuck; request canceled (restart the server to clear it)',
             { n: VOICE_TIMEOUT_S })
         : D.errText(e);
 }
@@ -535,8 +534,7 @@ function voiceForm(models, sttSelf) {
             + 'the transcript, or upload a new reference clip.')
         : mode === 'saveas'
         ? tf('uplift.voices.saveas_hint',
-            'Saving creates a NEW voice with the same reference clip — '
-            + 'nothing stored is modified.')
+            'Saving creates a NEW voice using the same reference clip - your existing voice stays unchanged.')
         : tf('uplift.voices.add_hint',
             'Upload a short reference clip (a few seconds of clean speech) '
             + 'and type exactly what it says. The TTS model copies that '
@@ -579,7 +577,7 @@ function voiceForm(models, sttSelf) {
     const refT = document.createElement('textarea');
     refT.rows = 2;
     refT.placeholder = tf('uplift.voices.ref_text_ph',
-        'Transcript of the reference clip — exactly what is said in it.');
+        'Transcript of the reference clip - type exactly what is said.');
     if (src) { nameI.value = src.name; modelS.value = src.model;
                refT.value = src.ref_text || ''; }
     if (saveAs) nameI.value = saveAs.name + ' 2';   // a copy, not a clash
@@ -608,8 +606,7 @@ function voiceForm(models, sttSelf) {
     trB.type = 'button'; trB.className = 'se-btn';
     trB.textContent = tf('uplift.voices.transcribe', 'AUTO-TRANSCRIBE');
     trB.title = tf('uplift.voices.transcribe_title',
-        'Transcribe the selected clip with a local speech-to-text model; '
-        + 'check the result — the transcript must match the clip exactly.');
+        'Transcribe the selected clip with a local speech-to-text model. Review the result so the transcript matches the clip exactly.');
     fileI.onchange = async () => {
         file = fileI.files && fileI.files[0]; b64 = '';
         if (!file) return;
@@ -640,7 +637,7 @@ function voiceForm(models, sttSelf) {
             if (!txt) throw new Error(tf('uplift.voices.transcribe_empty',
                 'the model heard no speech'));
             refT.value = txt;
-            D.toast(tf('uplift.voices.transcribed', 'Transcript filled — review it') );
+            D.toast(tf('uplift.voices.transcribed', 'Transcript filled - review it') );
         } catch (e) { D.toast(D.errText(e), 'error'); }
         trB.textContent = old;
         trB.disabled = !b64 || !sttS.value;
@@ -678,12 +675,11 @@ function voiceForm(models, sttSelf) {
     const langVal = () => (langS.value || '').trim().toLowerCase();
     const spkS = document.createElement('select');
     spkS.title = tf('uplift.voices.speaker_title',
-        'Preset speaker of this CustomVoice model — no reference clip needed. '
-        + 'Each speaker is strongest in its native language.');
+        'Preset speaker for this CustomVoice model - no reference clip needed. Each speaker sounds best in its native language.');
     const instrT = document.createElement('textarea');
     instrT.rows = 2;
     instrT.placeholder = tf('uplift.voices.instruct_ph',
-        'e.g. Very happy. — tone, emotion, speaking rate in plain words');
+        'e.g. Very happy. - tone, emotion, speaking rate in plain words');
     instrT.title = tf('uplift.voices.instruct_title',
         'Style instruction (Qwen3-TTS CustomVoice/VoiceDesign): natural-language '
         + 'control over tone, emotion and speaking rate. Empty = neutral.');
@@ -745,13 +741,10 @@ function voiceForm(models, sttSelf) {
             // control that fails silently on click, never a fake one either).
             recB.disabled = true;
             recB.title = tf('uplift.voices.record_insecure',
-                'The browser only allows microphone capture on https or '
-                + 'localhost — open the dashboard through a localhost tunnel, '
-                + 'or upload a saved audio file.');
+                'Your browser only allows microphone recording on https or localhost. Open the dashboard through a localhost tunnel, or upload a saved audio file.');
         } else {
             recB.title = tf('uplift.voices.record_title',
-                'Record a reference clip right here — read the suggested text '
-                + 'aloud for 10-30 s in a quiet room.');
+                'Record a reference clip right here: read the suggested text aloud for 10-30 s in a quiet room.');
             recB.onclick = () => (recState === 'recording' ? recStop() : recStart());
         }
         const recSecs = () => Math.max(0, (Date.now() - recT0) / 1000);
@@ -833,7 +826,7 @@ function voiceForm(models, sttSelf) {
                     file = null; b64 = '';
                     trB.disabled = !b64 || !sttS.value;
                     D.toast(tf('uplift.voices.record_short',
-                        'Only {n} s recorded — too short for a good clone')
+                        'Only {n} s recorded - too short for a good clone')
                         .replace('{n}', String(Math.round(heard))), 'error');
                     recPlay.hidden = recClear.hidden = true;
                     recBlob = null;
@@ -853,7 +846,7 @@ function voiceForm(models, sttSelf) {
                     refT.value = promptFor(langS.value, currentUiLang());
                 recPlay.hidden = false; recClear.hidden = false;
                 D.toast(tf('uplift.voices.record_done',
-                    'Clip recorded — check the transcript before saving'));
+                    'Clip recorded - check the transcript before saving'));
             } catch (e) {
                 file = null; b64 = ''; recBlob = null;
                 trB.disabled = !b64 || !sttS.value;
@@ -978,7 +971,7 @@ function voiceForm(models, sttSelf) {
         langF.hidden = false;
         if (c.type === 'custom_voice' && (c.speakers || []).length) {
             fillSel(spkS, c.speakers,
-                tf('uplift.voices.spk_clone', '— clone from the reference clip —'));
+                tf('uplift.voices.spk_clone', '- clone from the reference clip -'));
             spkS.value = (src && src.speaker) || '';
             spkF.hidden = false;
         } else spkF.hidden = true;
@@ -1244,9 +1237,7 @@ function sayRow(v, repaint, opt) {
         c.textContent = tf('uplift.voices.say_not_downloaded',
                            'NOT DOWNLOADED');
         c.title = tf('uplift.voices.say_not_downloaded_hint',
-                     'Not on this Mac yet — download it in System '
-                     + 'Settings under Accessibility > Spoken Content > '
-                     + 'Voices.');
+                     'Not on this Mac yet. Download it in System Settings > Accessibility > Spoken Content > Voices.');
         lab.append(' ', c);
         row.append(lab);
         return row;
@@ -1260,8 +1251,7 @@ function sayRow(v, repaint, opt) {
         c.className = 'vc-chip vc-chip-def';
         c.textContent = tf('uplift.voices.say_default_chip', 'macOS DEFAULT');
         c.title = tf('uplift.voices.say_default_hint',
-            'The voice macOS already uses for {locale} — a preferred mark '
-            + 'for this language replaces it.').replace('{locale}', v.locale);
+            'The default macOS voice for {locale} - marking a preferred voice for this language replaces it.').replace('{locale}', v.locale);
         lab.append(' ', c);
     }
     if (marked) {
@@ -1278,7 +1268,7 @@ function sayRow(v, repaint, opt) {
         c.className = 'vc-chip';
         c.textContent = tf('uplift.voices.say_additional', 'DOWNLOADED');
         c.title = tf('uplift.voices.say_additional_hint',
-                     'Installed on this Mac beyond the factory set — downloaded via System Settings.');
+                     'Installed on this Mac beyond the default set - downloaded via System Settings.');
         lab.append(' ', c);
     }
     const act = document.createElement('div');
@@ -1456,8 +1446,7 @@ function _sayRows(rowsBox, voices) {
                           : ready + '/' + list.length;
         if (ready !== list.length) {
             cnt.title = tf('uplift.voices.say_count_hint',
-                           '{n} speakable now, {t} offered for download '
-                           + 'by this macOS').replace('{n}', ready)
+                           '{n} ready now, {t} available to download in macOS').replace('{n}', ready)
                                    .replace('{t}', list.length);
         }
         const paint = (open) => {
@@ -1515,12 +1504,7 @@ async function sayPanel(host) {
     const hint = document.createElement('div');
     hint.className = 'mk-desc';
     hint.textContent = tf('uplift.voices.say_hint',
-        'Every voice this macOS offers. Installed voices speak instantly '
-        + '— no model to load; greyed rows need a download first in System '
-        + 'Settings under Accessibility > Spoken Content > Voices. The '
-        + 'button on a voice marks it preferred for its language; requests '
-        + 'can also name a voice (say:<voice>) or a language '
-        + '(say:<locale>) explicitly.');
+        'Every voice available on macOS. Installed voices speak instantly with no model to load; greyed-out rows need to be downloaded in System Settings > Accessibility > Spoken Content > Voices. Mark a voice as preferred for its language, or request a specific voice (say:<voice>) or language (say:<locale>) directly.');
     box.append(title, hint);
     host.append(box);
     // TTS-3: same shared loader the tts card uses — one GET per visit even
@@ -1549,8 +1533,7 @@ async function sayPanel(host) {
         const sys = document.createElement('div');
         sys.className = 'mk-desc vc-say-sys';
         sys.textContent = tf('uplift.voices.say_system_default',
-            'macOS default: {voice} ({locale}) — a preferred mark for '
-            + 'this language overrides it too')
+            'macOS default: {voice} ({locale}) - marking a preferred voice for this language overrides it too')
             .replace('{voice}', _sayData.system_voice || '?')
             .replace('{locale}', _sayData.system_language);
         box.append(sys);
@@ -1569,8 +1552,7 @@ async function sayPanel(host) {
     const limHint = document.createElement('div');
     limHint.className = 'mk-desc';
     limHint.textContent = tf('uplift.voices.say_limits_hint',
-        'A long reply is spoken in pieces and stitched back into one file, so '
-        + 'the server holds a piece rather than the whole answer.');
+        'Uplift speaks long replies in pieces and stitches them into one file, so the server only holds one piece at a time.');
     const fields = {};
     // [store key, label key, label fallback, hint key, hint fallback,
     //  value, min, max, step]  - keys spelled out, never built by suffixing:
@@ -1846,7 +1828,7 @@ async function _ttsRows(rowsBox, models) {
              'Overrides of macOS defaults: {n}').replace('{n}',
              String(picked.length))
         : tf('uplift.voices.tts_mac_stat_none',
-             'No overrides — every language speaks with its macOS default');
+             'No overrides - every language uses its macOS default');
     head.append(lab, stat);
     const kids = [];
     const repaintMac = async () => {
@@ -1896,8 +1878,7 @@ async function ttsPanel(host, models) {
         // say) — a visible macOS card already contradicts the sentence
         const none = document.createElement('div');
         D.emptyMsg(none, tf('uplift.voices.tts_none',
-            'No TTS model installed — download one in the model manager '
-            + 'first.'));
+            'No TTS model installed - download one in the model manager first.'));
         box.append(none);
     }
 }
@@ -2009,7 +1990,7 @@ async function renderVoices() {
     } else {
         const none = document.createElement('div');
         D.emptyMsg(none, tf('uplift.voices.none',
-            'No voices yet — add a reference clip above.'));
+            'No voices yet - add a reference clip above.'));
         list.append(none);
     }
     host.append(list);

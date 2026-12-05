@@ -57,8 +57,7 @@ function MTEB(kind) {
             // U86: the first Run click builds the env server-side (the
             // panel streams its progress) — no terminal round-trip
             n.textContent = t('uplift.bench.mteb_env_missing',
-                'MTEB environment not installed yet — the first Run '
-                + 'creates it automatically (2-5 min for the download).');
+                'MTEB is not installed yet. Your first Run sets it up automatically (the download takes 2-5 min).');
             return n;
         },
 

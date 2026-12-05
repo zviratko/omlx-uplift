@@ -368,8 +368,7 @@ function sttTranscribe(wavBlob, opts) {
         // the server may stay stuck, the button must not lie)
         try { controller.abort(); } catch (e) {}
         settle(new Error(tf2('uplift.voices.timeout',
-            'the server did not answer in {n}s — model load may be stuck; '
-            + 'request abandoned (restart the server to clear it)')
+            'the server did not answer in {n}s - model load may be stuck; request canceled (restart the server to clear it)')
             .replace('{n}', String(Math.round(STT_TIMEOUT_MS / 1000)))));
     }, STT_TIMEOUT_MS);
     fetch('/v1/audio/transcriptions', {   // domkit-exempt: SSE + multipart
@@ -869,7 +868,7 @@ function rtSlowDemote(s) {
     rtHaltSocket(s);
     rtCommit(s);
     rtFallback(s, tf2('uplift.chat.stt_slow',
-        'Realtime transcription is too slow — switched to segmented capture.'));
+        'Realtime transcription is too slow - switched to segmented capture.'));
 }
 function rtFinish(s, text) {
     clearTimeout(s.doneTimer); s.doneTimer = 0;
@@ -973,7 +972,7 @@ function rtFallback(s, detail) {
         s.told = true;
         var d = D();
         if (d) d.toast(tf2('uplift.chat.stt_segmented',
-            'Realtime listening unavailable — capturing in segments instead.')
+            'Realtime listening unavailable - capturing in segments instead.')
             + (detail ? ' (' + detail + ')' : ''), 'error');
     }
     rtChip();

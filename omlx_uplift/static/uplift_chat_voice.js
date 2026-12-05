@@ -311,10 +311,10 @@ function speakToast(res, pushed, dropMark, playMark) {
     if (!d) return;
     var drops = res.dropped.length - (dropMark || 0);
     if (drops > 0) d.toast(t('uplift.chat.speak_dropped',
-        '{n} audio chunks were skipped').replace('{n}', String(drops)), 'error');
+        'Skipped {n} audio chunks').replace('{n}', String(drops)), 'error');
     else if (pushed && (res.played - (playMark || 0)) <= 0)
         d.toast(t('uplift.chat.speak_failed',
-            'No audio could be played for this reply.'), 'error');
+            'Could not play audio for this reply.'), 'error');
 }
 
 function VOI() { return W() && W().Uplift && W().Uplift.voices; }
@@ -810,7 +810,7 @@ function sayFeed(plan, q) {
 function sayToastNoAudio() {
     var d = D();
     if (d) d.toast(t('uplift.chat.speak_failed',
-        'No audio could be played for this reply.'), 'error');
+        'Could not play audio for this reply.'), 'error');
 }
 function sayTake(q, plan) {
     if (_speakQ && _speakQ !== q) speakCancel();

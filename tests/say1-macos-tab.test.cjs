@@ -318,7 +318,7 @@ test('catalog rows: greyed, no buttons, NOT DOWNLOADED, split counts', async () 
     const counts = heads.map(n => n.children[2].textContent);
     assert.deepEqual(counts, ['1', '4/5', '1'], counts);
     const enHead = heads[1];
-    assert.ok(enHead.children[2].title.includes('speakable now'),
+    assert.ok(enHead.children[2].title.includes('ready now'),
               'the split count explains itself');
 });
 

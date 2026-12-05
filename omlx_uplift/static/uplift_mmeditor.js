@@ -297,7 +297,7 @@ function seUpdateSaveBtn() {
             'Saves the base model and every profile tab with unsaved changes in one go (base first)')
         : (runtimeDirty || pending
             ? C.tf('uplift.se.save_split_title',
-                'SAVE stores everything now; settings that rebuild the engine apply when you press RESTART MODEL.')
+                'SAVE writes settings that apply live. The rest need a model reload - use RESTART MODEL.')
             : '');
     b.disabled = shown === 0;
     if (rb) {
@@ -306,7 +306,7 @@ function seUpdateSaveBtn() {
         // additionally loads the engine with them now
         rb.textContent = (loaded ? '▶ RESTART MODEL (' : '▶ LOAD MODEL (') + awaitingReload + ')';
         rb.title = C.tf('uplift.se.restart_title',
-            'Applies the stored settings by reloading the model now');
+            'Some queued settings take effect only after you reload the model');
     }
     seUpdateRailBadges();   // SPL-RAIL: badges re-derive from state
     renderEdChanges();
@@ -898,7 +898,7 @@ function seTypeNote(container) {
             const warn = document.createElement('div');
             warn.className = 'se-typenote-sticky';
             warn.textContent = C.tf('uplift.se.typenote.sticky',
-                'Stored settings from the hidden families are NOT cleared by the type gate and keep their listed effect: {keys}.')
+                'Changing the type does NOT clear saved settings from hidden sections; they keep their listed effect: {keys}.')
                 .replace('{keys}', sticky.join(', '));
             note.append(warn);
         }
@@ -964,7 +964,7 @@ function seTagInheritedRows() {
             tag.textContent = C.tf('uplift.se.reqdivergence.equal',
                 '(= base)');
             tag.title = C.tf('uplift.se.reqdivergence.equal.title',
-                'The profile stores this value itself; it only matches the base right now. A base change makes it stale — the REQUEST DIVERGENCE banner names it.');
+                'This profile stores its own copy of this value, so it only matches the base right now. Editing the base makes it out of date, and the REQUEST DIVERGENCE banner will flag it.');
             row.querySelector('span:first-child').append(' ', tag);
         } else if (!eq && tag) tag.remove();
     }
@@ -2419,8 +2419,7 @@ async function seTtsAttach(panel) {
     const note = document.createElement('div');
     note.className = 'se-typenote';
     note.textContent = C.tf('uplift.voices.tts_section_note',
-        'Used by every reading and voice output this dashboard produces with '
-        + 'this model, unless the voice or the request says otherwise.');
+        'Applies to all read-aloud and voice output from this model, unless a voice or request overrides it.');
     body.append(note);
     box.append(h, body);
     const touch = () => seUpdateSaveBtn();
@@ -2460,7 +2459,7 @@ async function seTtsAttach(panel) {
         const ta = document.createElement('textarea');
         ta.rows = 2;
         ta.placeholder = C.tf('uplift.voices.instruct_ph',
-            "e.g. Very happy. — tone, emotion, speaking rate in plain words");
+            'e.g. Very happy. - tone, emotion, speaking rate in plain words');
         ta.value = vals.instructions = cur.instructions || '';
         ta.oninput = () => { vals.instructions = ta.value; touch(); };
         seTtsField(body, C.tf('uplift.voices.instruct', 'Instruct'), ta);
@@ -2547,7 +2546,7 @@ function openGrammarPop(srcTa, btn) {
     panel.className = 'modal nasa grammar-pop';
     const head = document.createElement('div');
     head.className = 'editor-head';
-    head.textContent = C.tf('uplift.ui.guided_grammar', 'GUIDED GRAMMAR — ') + seModel;
+    head.textContent = C.tf('uplift.ui.guided_grammar', 'GUIDED GRAMMAR - ') + seModel;
     const ta = document.createElement('textarea');
     ta.value = srcTa.value;
     ta.spellcheck = false;
@@ -3125,7 +3124,7 @@ function renderReqDivergenceBanner() {
         : C.tf('uplift.se.divergence.many', 'profiles ') + names;
     const expl = document.createElement('span');
     expl.textContent = C.tf('uplift.se.reqdivergence.expl',
-        ': request-time values stored there differ from the base model\'s current ones. A profile is a snapshot — it keeps its own value; the change shown reflects the base settings as queued right now.');
+        ': request-time values here differ from the base model. A profile keeps its own snapshot; the change shown reflects the base settings queued right now.');
     const show = document.createElement('button');
     show.type = 'button'; show.className = 'se-btn se-div-show';
     show.textContent = C.tf('uplift.se.divergence.show', '(show)');
@@ -3151,15 +3150,15 @@ function seDivergenceSyncBtn(diverging, panel, isReq) {
                            if (timer) { clearTimeout(timer); timer = null; } };
     btn.textContent = label();
     btn.title = C.tf('uplift.se.divergence.sync.title',
-        'Reset the diverging load-time settings of these profiles to the base model\'s current values (they inherit them again). Each profile\'s other overrides stay as they are. RESETS ALL DIVERGING VALUES, not just your current base edits — for a single edited key use APPLY BASE EDITS instead.');
+        'Reset differing load-time settings on these profiles to match the base model so they inherit from it again. Other overrides stay untouched. RESETS ALL DIFFERING VALUES, not just your current edits - to push only one edited value, use APPLY BASE EDITS.');
     if (isReq) btn.title = C.tf('uplift.se.reqdivergence.sync.title',
-        'Drop the diverging request-time values from these profiles so they truly inherit the base model again. Each profile\'s other settings stay as they are; base edits still pending in the editor are NOT saved by this. RESETS ALL DIVERGING VALUES, not just your current base edits.');
+        'Clear differing request-time values from these profiles so they inherit the base model again. Other profile settings stay untouched, and pending base edits are NOT saved. RESETS ALL DIFFERING VALUES, not just your current edits - to push only one edited value, use APPLY BASE EDITS.');
     btn.onclick = async () => {
         if (!armed) {
             armed = true;
             btn.classList.add('restart');
             btn.textContent = C.tf('uplift.se.divergence.sync.confirm',
-                'CONFIRM — sync ') + diverging.map(d => d.api_name || d.display_name).join(', ');
+                'CONFIRM - sync ') + diverging.map(d => d.api_name || d.display_name).join(', ');
             timer = setTimeout(disarm, 6000);
             return;
         }
@@ -3173,7 +3172,7 @@ function seDivergenceSyncBtn(diverging, panel, isReq) {
                 isReq ? 'Base request-time settings synced to '
                       : 'Base load-time settings synced to ') + n + ' profile(s): ' + names);
             else MM_GLUE.toast(C.tf('uplift.se.divergence.sync.none',
-                'Nothing to sync — profiles already match the base'));
+                'Nothing to sync - profiles already match the base'));
         } catch (err) {
             MM_GLUE.toast(C.tf('uplift.toast.action_failed',
                 { action: 'sync profiles', msg: D.errText(err) }));
@@ -3304,7 +3303,7 @@ function seDivergenceEditApplyBtn(panel) {
         btn.type = 'button'; btn.className = 'se-btn se-div-show';
         btn.textContent = C.tf('uplift.se.editsync.apply', 'APPLY BASE EDITS \u2192 PROFILES');
         btn.title = C.tf('uplift.se.editsync.apply.title',
-            'Push ONLY the values you just edited on the base model into the ticked profiles as explicit overrides. Every other profile setting stays exactly as it is — divergence survives.')
+            'Push ONLY the values you just edited on the base model into the checked profiles as overrides. Every other profile setting stays as it is, including existing differences.')
             + ' [' + keyList + ']';
         btn.onclick = openPicker;
         return btn;
@@ -3326,7 +3325,7 @@ function seDivergenceEditApplyBtn(panel) {
         const ok = document.createElement('button');
         ok.type = 'button'; ok.className = 'se-btn restart';
         ok.textContent = C.tf('uplift.se.editsync.confirm',
-            'CONFIRM \u2014 apply these base values to the ticked profiles');
+            'CONFIRM - apply these base values to the checked profiles');
         ok.title = C.tf('uplift.se.editsync.keys', 'Keys: ') + keyList;
         const cancel = document.createElement('button');
         cancel.type = 'button'; cancel.className = 'se-btn se-div-show';
@@ -3334,7 +3333,7 @@ function seDivergenceEditApplyBtn(panel) {
         ok.onclick = async () => {
             const names = boxes.filter(c => c.checked).map(c => c.value);
             if (!names.length) { MM_GLUE.toast(C.tf('uplift.se.editsync.none',
-                'tick at least one profile')); return; }
+                'check at least one profile')); return; }
             ok.disabled = true; cancel.disabled = true;
             const targets = (MM_DATA.profiles || []).filter(p => names.includes(p.name));
             try {
@@ -4407,7 +4406,7 @@ function seMarkPendingRows() {
     host.textContent = '';
     const line = document.createElement('div');
     line.textContent = C.tf('uplift.se.pending.banner',
-        'PENDING RESTART — {n} saved setting(s) apply the next time the model reloads').replace('{n}', keys.length);
+        'PENDING RESTART - {n} saved setting(s) apply the next time the model reloads').replace('{n}', keys.length);
     const discard = document.createElement('button');
     discard.type = 'button';
     discard.className = 'se-btn tiny';

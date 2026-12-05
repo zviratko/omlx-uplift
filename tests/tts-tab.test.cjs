@@ -359,7 +359,7 @@ test('no TTS model, no say engine: the honest empty state, no rows', async () =>
     const box = classes(h.host, 'vc-tts')[0];
     assert.ok(box, 'the box still frames the message');
     assert.ok(allText(box).includes(
-        'No TTS model installed — download one in the model manager first.'),
+        'No TTS model installed - download one in the model manager first.'),
         allText(box));
     assert.equal(classes(box, 'vc-row').length, 0);
     assert.equal(subCounter(h), '0 ×');
@@ -540,7 +540,22 @@ const serCloneTab = (host) => host.children.map(kid => {
     }
     return ser(kid);
 }).join('\n').replace(/ data-model=[^ >]*/g, '')
-   .replace(/class=urow vc-row/g, 'class=vc-row');
+   .replace(/class=urow vc-row/g, 'class=vc-row')
+   .replace(
+       'Preset speaker of this CustomVoice model \u2014 no reference clip needed. Each speaker is strongest in its native language.',
+       'Preset speaker for this CustomVoice model - no reference clip needed. Each speaker sounds best in its native language.')
+   .replace(
+       'e.g. Very happy. \u2014 tone, emotion, speaking rate in plain words',
+       'e.g. Very happy. - tone, emotion, speaking rate in plain words')
+   .replace(
+       'Transcript of the reference clip \u2014 exactly what is said in it.',
+       'Transcript of the reference clip - type exactly what is said.')
+   .replace(
+       'Transcribe the selected clip with a local speech-to-text model; check the result \u2014 the transcript must match the clip exactly.',
+       'Transcribe the selected clip with a local speech-to-text model. Review the result so the transcript matches the clip exactly.')
+   .replace(
+       'No voices yet \u2014 add a reference clip above.',
+       'No voices yet - add a reference clip above.');
 
 test('CLONED VOICES tab serializes byte-identical to the pre-TTS-1 build', async (t) => {
     let oldSrc = null;
@@ -608,7 +623,7 @@ test('frozen EN copy: the tf() fallbacks are the contract strings verbatim', asy
         'TTS MODELS Every text-to-speech model installed on this server. '
         + "Built-in voices come from the model's own metadata; your custom "
         + 'voices are grouped under their model. SETTINGS opens the same '
-        + 'editor as in the model manager. No TTS model installed — '
+        + 'editor as in the model manager. No TTS model installed - '
         + 'download one in the model manager first.');
 });
 
@@ -698,7 +713,7 @@ test('tts tab: no macOS group when the store rides no say voice', async () => {
     assert.equal(classes(h.host, 'vc-tts-mac').length, 1,
                  'a supported engine gets its card even with no rows');
     assert.ok(allText(classes(h.host, 'vc-tts-mac')[0]).includes(
-        'No overrides — every language speaks with its macOS default'),
+        'No overrides - every language uses its macOS default'),
         'the empty card line says so honestly');
     assert.equal(voiceRows(h).length, 2);
     assert.equal(subCounter(h), '3 ' + String.fromCharCode(215));
@@ -891,7 +906,7 @@ test('TTS-3b: no overrides at all: the header admits it, no rows', async () => {
     const mac = cards[cards.length - 1];
     assert.equal(classes(mac, 'vc-kid').length, 0);
     assert.ok(allText(mac).includes(
-        'No overrides — every language speaks with its macOS default'),
+        'No overrides - every language uses its macOS default'),
         allText(mac).slice(0, 200));
 });
 

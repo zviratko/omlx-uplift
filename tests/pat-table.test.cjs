@@ -437,8 +437,8 @@ test('status stays clean while tracking latest; pins are NAMED', async () => {
     assert.ok(!/pinned/i.test(clean), 'a latest-tracking row carries no pin note');
     assert.match(clean, /APPLIED/);
     const t = allText(entry(sb, 'held'));
-    assert.match(t, /DEV v1 pinned/, 'the pinned surface is named, version and all');
-    assert.ok(!/VANILLA v\d pinned/.test(t),
+    assert.match(t, /DEV: pinned v1/, 'the pinned surface is named, version and all');
+    assert.ok(!/VANILLA: pinned v\d/.test(t),
               'only the pinned surface is annotated');
 });
 
@@ -567,11 +567,11 @@ test('table header carries the sub-actions, help marks, and no MANAGE title', ()
     // wired, a leftover title would double up as a slow browser tooltip.
     const enHelp = {
         'pt-help-dev': ['uplift.patches.col_dev_help',
-            'Checked patches are compiled into the omlx-dev app — '
-            + 'they take effect at the next Build.'],
+            'Checked patches compile into the omlx-dev app and '
+            + 'take effect on the next Build.'],
         'pt-help-vanilla': ['uplift.patches.col_vanilla_help',
-            'Checked patches are applied to the code the server runs — '
-            + 'they take effect at the next server restart.'],
+            'Checked patches apply to the running server code and '
+            + 'take effect on the next server restart.'],
     };
     const enCat = JSON.parse(fs.readFileSync(
         path.join(STATIC_DIR, '..', 'locales', 'en.json'), 'utf8'));

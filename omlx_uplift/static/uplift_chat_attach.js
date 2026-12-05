@@ -160,7 +160,7 @@ function attPreviewFile(row, name) {
 // view must show SOMETHING or the row vanishes and every ordinal shifts.
 function attViewText(m) {
     var names = (m && m.att || []).map(function (a) { return a.n; });
-    return t('uplift.chat.attachments_sent', '\uD83D\uDCCE {files}')
+    return t('uplift.chat.attachments_sent', '📎 {files}')
         .replace('{files}', names.join(', '));
 }
 // one-turn lightbox for chip previews (image kinds only; documents stay

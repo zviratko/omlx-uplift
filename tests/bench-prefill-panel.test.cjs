@@ -32,14 +32,14 @@ const EN = {
     'uplift.bench.prefill.stagger': 'Stagger between starts (s)',
     'uplift.bench.prefill.generation': 'Generation tokens',
     'uplift.bench.prefill.run': 'Start custom benchmark',
-    'uplift.bench.prefill.hint': 'Custom prompt sizes, request counts and start '
-        + 'timing, measured outside the standard benchmark. The run ignores '
-        + 'the server\'s concurrency limit while it is in flight and restores '
-        + 'it when it ends. It refuses to start while another benchmark holds '
-        + 'the engine; a benchmark started from the classic admin page during '
-        + 'a custom benchmark is not blocked, and both results would be wrong.',
+    'uplift.bench.prefill.hint': 'Test custom prompt sizes, request counts, '
+        + 'and start timing outside the standard benchmark. The run '
+        + 'temporarily ignores the server\'s concurrency limit and restores '
+        + 'it afterward. It will not start while another benchmark is '
+        + 'active; starting one from the classic admin page during a custom '
+        + 'run is not blocked and will skew both results.',
     'uplift.bench.prefill.local_only': 'Local models only: this benchmark '
-        + 'measures the engine running in this server, not a remote endpoint.',
+        + 'measures the engine running on this server, not a remote endpoint.',
     'uplift.bench.prefill.tokens_ph': 'at least 1,024',
     'uplift.bench.prefill.summary': 'Benchmark result',
     'uplift.bench.prefill.per_request': 'Per request',
@@ -65,7 +65,7 @@ const EN = {
         + 'number of at least 1.',
     'uplift.bench.prefill.preparing': 'Preparing benchmark\u2026',
     'uplift.bench.prefill.panel_busy': 'The standard benchmark is running in this panel.',
-    'uplift.bench.prefill.already_running': 'A custom benchmark is already running in this server.',
+    'uplift.bench.prefill.already_running': 'A custom benchmark is already running on this server.',
     'uplift.bench.prefill.req_lines': 'Request activity',
     'uplift.bench.prefill.req_queued': 'Queued',
     'uplift.bench.prefill.req_submitted': 'Submitted',

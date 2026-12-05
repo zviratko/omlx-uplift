@@ -450,7 +450,7 @@ async function renderHelperModels() {
     const cliNote = document.createElement('p');
     cliNote.className = 'native-stub-note';
     cliNote.textContent = C.tf('uplift.helper.launch_hint',
-        'Ready-to-paste commands (classic parity): env-prefix form points Claude Code at this server; the launch form loads the assistant with its assigned model.');
+        'Ready-to-paste commands: use the env-prefix form to point Claude Code at this server, or the launch form to start the assistant with its assigned model.');
     cliNote.dataset.i18n = 'uplift.helper.launch_hint';
     cliNote.dataset.en = cliNote.textContent;             // U59 repair
     cliCard.append(cliHead, cliDl, cliNote, cliRows);

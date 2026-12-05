@@ -187,7 +187,7 @@ test('target menu: pinned row leads with the check, not duplicated below', async
     const listed = items(pop, 'pt-target-item');
     // follow + pinned + 15 log rows + expander (19 rest - 15 shown = 4)
     assert.equal(listed.length, 18, String(listed.length));
-    assert.ok(listed[0].textContent.startsWith('follow upstream HEAD'),
+    assert.ok(listed[0].textContent.startsWith('follow latest upstream'),
               'pinned -> follow row is NOT checked');
     assert.ok(listed[1].textContent.includes('pinned source version') &&
               listed[1].textContent.startsWith('✓'), listed[1].textContent);

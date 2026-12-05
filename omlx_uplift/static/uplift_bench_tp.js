@@ -216,29 +216,14 @@ var PF = {
         if (!hint) return;
         if (extOn) {
             hint.textContent = t('uplift.bench.prefill.local_only',
-                'Local models only: this benchmark measures the engine '
-                + 'running in this server, not a remote endpoint.');
+                'Local models only: this benchmark measures the engine running on this server, not a remote endpoint.');
             hint.dataset.i18n = 'uplift.bench.prefill.local_only';
-            hint.dataset.en = 'Local models only: this benchmark measures '
-                + 'the engine running in this server, not a remote endpoint.';
+            hint.dataset.en = 'Local models only: this benchmark measures the engine running on this server, not a remote endpoint.';
         } else {
             hint.textContent = t('uplift.bench.prefill.hint',
-                'Custom prompt sizes, request counts and start timing, '
-                + 'measured outside the standard benchmark. The run ignores '
-                + 'the server\'s concurrency limit while it is in flight and '
-                + 'restores it when it ends. It refuses to start while '
-                + 'another benchmark holds the engine; a benchmark started '
-                + 'from the classic admin page during a custom benchmark is '
-                + 'not blocked, and both results would be wrong.');
+                'Test custom prompt sizes, request counts, and start timing outside the standard benchmark. The run temporarily ignores the server\'s concurrency limit and restores it afterward. It will not start while another benchmark is active; starting one from the classic admin page during a custom run is not blocked and will skew both results.');
             hint.dataset.i18n = 'uplift.bench.prefill.hint';
-            hint.dataset.en = 'Custom prompt sizes, request counts and start '
-                + 'timing, measured outside the standard benchmark. The run '
-                + 'ignores the server\'s concurrency limit while it is in '
-                + 'flight and restores it when it ends. It refuses to start '
-                + 'while another benchmark holds the engine; a benchmark '
-                + 'started from the classic admin page during a custom '
-                + 'benchmark is not blocked, and both results would be '
-                + 'wrong.';
+            hint.dataset.en = 'Test custom prompt sizes, request counts, and start timing outside the standard benchmark. The run temporarily ignores the server\'s concurrency limit and restores it afterward. It will not start while another benchmark is active; starting one from the classic admin page during a custom run is not blocked and will skew both results.';
         }
     },
 
@@ -590,7 +575,7 @@ var PF = {
             this.setButtons();
             this.stream(a.bench_id);
             this.status(t('uplift.bench.prefill.already_running',
-                'A custom benchmark is already running in this server.')
+                'A custom benchmark is already running on this server.')
                 + ' (' + a.model_id + ')');
         } catch (e) { /* idle is fine */ }
     },
@@ -740,13 +725,9 @@ var TP = {
             'uplift.bench.tp.no_ssd_cache', 'SSD cache off for this run');
         var HINTS = [
             ['uplift.bench.tp.no_hot_cache_hint',
-             'Sets the in-memory Hot Cache limit to 0 while this benchmark '
-             + 'runs, then restores your setting. Loaded models are reloaded '
-             + 'at run start and finish.'],
+             'Sets the in-memory Hot Cache limit to 0 during this benchmark, then restores your setting. Loaded models reload when the run starts and finishes.'],
             ['uplift.bench.tp.no_ssd_cache_hint',
-             'Enables Hot Cache Only (no SSD reads, writes or background '
-             + 'writer) while this benchmark runs, then restores your '
-             + 'setting. Loaded models are reloaded at run start and finish.'],
+             'Turns on Hot Cache Only (no SSD reads, writes, or background writer) during this benchmark, then restores your setting. Loaded models reload when the run starts and finishes.'],
         ];
         var LOCAL_TIP = ['uplift.bench.tp.cache_off_local',
                          'Applies to local models only.'];
@@ -800,7 +781,7 @@ var TP = {
             extRow,
             check('bench-tp-upload', t('uplift.bench.upload_results', 'Upload results to community leaderboard'), false),
             el('p', 'native-stub-note', t('uplift.bench.upload_hint',
-                'Off by default: a native run never posts to omlx.ai unless you check this.')),
+                'Off by default: Uplift never posts results to omlx.ai unless you check this.')),
             batchHint]);
         row3.append(labeled(t('bench.config.batch_tests', 'Continuous Batching Tests'), bsBox));
 

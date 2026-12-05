@@ -1630,7 +1630,7 @@ function initDownloader() {
         }
         if (!list.length) {
             D.emptyMsg(host, DL.tab === 'search'
-                ? C.tf('uplift.dl.no_results', 'No results — try another query.')
+                ? C.tf('uplift.dl.no_results', 'No results - try another query.')
                 : DL.provider === 'ms'
                     ? C.tf('models.browse.no_trending', 'No trending models found for your system.')
                     : C.tf('uplift.dl.hf_unavailable',
@@ -1718,7 +1718,7 @@ function initDownloader() {
                     { n: rows.length, provider: prov })];
             if (DL._invalid || DL.rec._invalid)
                 bits.push(C.tf('uplift.dl.token_rejected',
-                    'HF token rejected — listed anonymously'));
+                    'HF token rejected - listing anonymously'));
             sub.textContent = bits.join(' · ');
         }
         // pager

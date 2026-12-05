@@ -109,7 +109,7 @@ function msgActionsEl(idx, role, editedLabel, editedKey, paramsText) {
         box.appendChild(chip);
     }
     if (editedLabel) {
-        // U74: 'Edited' / 'Edited — used on next reply' badge — first in
+        // U74: 'Edited' / 'Edited - used on next reply' badge — first in
         // the track so it reads as the row's state, not a button
         var sp = el('span', 'chat-native-edited', editedLabel);
         // the KEY rides in, never a substring probe of the translated text
@@ -1183,7 +1183,7 @@ function attachMessageActions(dc) {
         // UP-43: attachment chips under the bubble (names+kind only — the
         // store row never carries bytes). Idempotent per content signature.
         attChipsRender(holder, ms[storeIdx]);
-        // U74: Edited / 'Edited — used on next reply' mark. Claim rule:
+        // U74: Edited / 'Edited - used on next reply' mark. Claim rule:
         // the LAST visible row conditions the next reply, and the claim
         // holds only while that row is an edited ASSISTANT turn (the next
         // user message will read it as context). Everything older is just
@@ -1193,7 +1193,7 @@ function attachMessageActions(dc) {
         if (ms[storeIdx].edited) {
             if (claim === 'next' && storeIdx === lastVisibleIdx) {
                 wantKey = 'uplift.chat.edited_next_reply';
-                want = tf2(wantKey, 'Edited \u2014 used on next reply');
+                want = tf2(wantKey, 'Edited - used on next reply');
             } else {
                 wantKey = 'uplift.chat.edited';
                 want = tf2(wantKey, 'Edited');

@@ -141,7 +141,7 @@ function renderDev() {
     bits.push(ptMsg('uplift.patches.dev_branch', 'source {b} at {t}')
         .replace('{b}', d.branch || '—').replace('{t}', dvSha(d.tip)));
     if (typeof d.ahead === 'number')
-        bits.push(ptMsg('uplift.patches.dev_ahead', '{n} commits over base')
+        bits.push(ptMsg('uplift.patches.dev_ahead', 'ahead of base by {n}')
             .replace('{n}', d.ahead));
     if (typeof d.behind === 'number' && d.behind > 0)
         bits.push(ptMsg('uplift.patches.dev_behind', 'behind {ref} by {n}')
@@ -153,7 +153,7 @@ function renderDev() {
         // patch warning: the patches did not drift, omlx-dev just is not
         // built from the newest fetched sources yet (user 2026-10-18).
         bits.push(ptMsg('uplift.patches.dev_base_stale',
-            'built from older sources — next Build/upgrade refreshes them'));
+            'Built from older sources - the next Build or upgrade refreshes them'));
     // BUILD-ZONE honesty: the server says WHAT it measured and WHAT it
     // means (d.build_reason) — shown as its own line, not a hover-only
     // tooltip (user: "have explanation what it means"). Server-authored
@@ -175,21 +175,21 @@ function renderDev() {
             const rb = ptChip(ptMsg('uplift.patches.dev_needs_rebuild',
                 'NEEDS REBUILD'), 'pt-st-warn',
                 d.build_reason || ptMsg('uplift.patches.dev_stale_hint',
-                    'the enabled patches changed since the last build — press Build to apply'));
+                    'Enabled patches changed since the last build - press Build to apply them'));
             rb.dataset.st = 'rebuild';
             state.append(rb);
         } else if (d.build_ahead) {
             state.append(ptChip(ptMsg('uplift.patches.dev_cleanup_build',
                 'OLD CONTENT'), 'pt-st-dim',
                 d.build_reason || ptMsg('uplift.patches.dev_cleanup_build_hint',
-                    'the build still carries patch content that left the build set — press Build to drop it (nothing is missing)')));
+                    'This build still includes a patch you disabled or removed - press Build to drop it (nothing is missing)')));
         }
     }
     if (d.restart_needed)
         state.append(ptChip(ptMsg('uplift.patches.dev_restart_needed',
             'RESTART NEEDED'), 'pt-st-warn',
             ptMsg('uplift.patches.dev_restart_hint',
-                'the running omlx-dev service started before the last build — restart to load it')));
+                'omlx-dev started before the latest build - restart to load the new build')));
     // U87 M20: the build sources disagreeing with the enabled patches IS a
     // needed rebuild - one status word, and never a second identical chip
     if (d.drift && d.drift.drift
@@ -386,8 +386,7 @@ function renderDev() {
             row.append(ptChip(ptMsg('uplift.patches.dev_share_mismatch',
                 'OUT OF SYNC'), 'pt-st-warn',
                 ptMsg('uplift.patches.dev_share_mismatch_hint',
-                    'the file on disk does not match the setting. Run '
-                    + 'omlx-uplift dev reconfigure')));
+                    'The file on disk does not match this setting. Run omlx-uplift dev reconfigure.')));
         isoGrid.append(row);
     }
     if (isoGrid.children.length) shareBox.append(isoGrid);
@@ -442,9 +441,9 @@ function dvTargetMenu(btn, d) {
                 DV_DATA = r.status || DV_DATA;
                 PG.toast(pick
                     ? ptMsg('uplift.patches.dev_base_set',
-                        'Base pinned — rebuild to apply')
+                        'Base pinned - rebuild to apply')
                     : ptMsg('uplift.patches.dev_base_cleared',
-                        'Back to following the sync ref'), 5000);
+                        'Following latest upstream source again'), 5000);
                 renderDev();
             } catch (e) {
                 PG.toast(ptMsg('uplift.patches.dev_base_fail',
@@ -454,7 +453,7 @@ function dvTargetMenu(btn, d) {
         return it;
     };
     pop.append(mk(ptMsg('uplift.patches.dev_base_follow',
-        'follow upstream HEAD') + ' (' + dvSha(d.base) + ')',
+        'follow latest upstream') + ' (' + dvSha(d.base) + ')',
         !pinned, ''));
     if (pinned) pop.append(mk(`${dvSha(pinned)} — `
         + ptMsg('uplift.patches.dev_base_pinned', 'pinned source version'),
@@ -528,9 +527,9 @@ function dvRenderBase(d) {
     const pinned = d.base_pin || '';
     btn.title = pinned
         ? `${dvSha(pinned)} — ` + ptMsg('uplift.patches.dev_base_pinned_note',
-            'pinned — the next Build uses exactly this source version')
+            'Pinned - the next Build uses this exact source version')
         : ptMsg('uplift.patches.dev_base_follow',
-            'follow upstream HEAD') + ' (' + dvSha(d.base) + ')';
+            'follow latest upstream') + ' (' + dvSha(d.base) + ')';
     btn.disabled = !!(d.build && d.build.running);
     if (btn.dataset.wired !== '1') {
         btn.dataset.wired = '1';
@@ -558,10 +557,10 @@ function dvRenderAuto(d, pinned) {
             'unavailable while the base is pinned');
     } else if (d.update_available) {
         note.textContent = ptMsg('uplift.patches.dev_auto_pending',
-            'HEAD moved — omlx-dev will rebuild on the next restart');
+            'Upstream source updated - omlx-dev will rebuild on the next restart');
     } else if (d.auto_update) {
         note.textContent = ptMsg('uplift.patches.dev_auto_on',
-            'auto-rebuild on restart when HEAD moves');
+            'auto-rebuild on restart when upstream updates');
     } else {
         note.textContent = '';
     }
@@ -593,7 +592,7 @@ function dvStartBootstrap() {
                 clearInterval(DV_BOOT_POLL);
                 if (DV_DATA && DV_DATA.installed)
                     PG.toast(ptMsg('uplift.patches.dev_boot_done',
-                        'omlx-dev bootstrapped — add build patches and rebuild'), 6000);
+                        'omlx-dev is ready - add build patches and rebuild'), 6000);
             }
         }, 4000);
     }).catch(e => {
@@ -638,7 +637,7 @@ async function dvStartBuild(restartAfter) {
             renderDev();
             PG.toast(DV_DATA && DV_DATA.build && DV_DATA.build.result
                 ? ptMsg('uplift.patches.dev_build_failed_btn',
-                        'omlx-dev build FAILED — see build log')
+                        'omlx-dev build FAILED - see build log')
                 : ptMsg('uplift.patches.dev_build_done_btn',
                         'omlx-dev build finished'), 6000);
             // RESTART WATCH: 'Rebuild & restart' restarts the service the moment
@@ -708,7 +707,7 @@ function dvWatchRestart() {
 
     box.style.width = 'min(480px, 92vw)';
     const WAITING = ptMsg('uplift.ui.server_restarting_dashboard_reconnecting',
-        'Server restarting — dashboard reconnecting…');
+        'Server restarting - dashboard reconnecting…');
     line.textContent = WAITING;
 
     const t0 = Date.now();
@@ -736,7 +735,7 @@ function dvWatchRestart() {
         if (answered && sawDown) {
             stop(); done = true;
             line.textContent = ptMsg('uplift.patches.dev_restart_back',
-                'Server is back — reloading…');
+                'Server is back - reloading…');
             setTimeout(() => location.reload(), 400);
             return;
         }
@@ -750,9 +749,7 @@ function dvWatchRestart() {
         }
         line.textContent = (answered && !sawDown && secs > 25)
             ? ptMsg('uplift.patches.dev_restart_held',
-                'Still answering — the restart has not started yet. This dialog '
-                + 'stays open and reloads as soon as the service drops and '
-                + 'comes back.')
+                'Still answering - the restart has not started yet. This dialog stays open and reloads as soon as the service restarts.')
             : WAITING + ' (' + secs + 's)';
     };
     timer = setInterval(tick, 1500);

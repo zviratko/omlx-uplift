@@ -2027,7 +2027,7 @@ async function refreshPowerChips() {
         if (cp) {
             if (pw) {
                 cp.textContent = pw.primary.toFixed(1) + ' W';
-                cp.title = C.tf('uplift.chip.power_mean', 'Package power — 60 s mean') +
+                cp.title = C.tf('uplift.chip.power_mean', 'Package power - 60 s mean') +
                            `: ${pw.mean60.toFixed(1)} W`;
                 cp.hidden = false;
             } else cp.hidden = true;
@@ -2037,7 +2037,7 @@ async function refreshPowerChips() {
         if (tc) {
             if (tm) {
                 tc.textContent = Math.round(tm.primary) + ' °C';
-                tc.title = C.tf('uplift.chip.temp_max', 'Max CPU/GPU temp — 60 s max') +
+                tc.title = C.tf('uplift.chip.temp_max', 'Max CPU/GPU temp - 60 s max') +
                            `: ${Math.round(tm.max60)} °C`;
                 tc.classList.toggle('chip-hot', Math.round(tm.primary) >= 85);
                 tc.hidden = false;

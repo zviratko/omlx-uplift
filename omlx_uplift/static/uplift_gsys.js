@@ -498,18 +498,18 @@ async function gsRestartServer(forced) {
         if (d.ok === false && !d.supervised) {
             gsForceArmed = true;
             GLUE.toast(C.tf('uplift.toast.restart_no_supervisor',
-                'No supervisor detected — press FORCE RESTART if something else respawns omlx.'), 6000);
+                'No service manager detected - press FORCE RESTART if something else restarts omlx.'), 6000);
         } else {
             gsRestartPending = false;   // restart requested; button goes back to SAVE
             gsForceArmed = false;
             try { sessionStorage.setItem('uplift.gs.restartPending', ''); } catch (_) {}
-            GLUE.toast(C.tf('uplift.toast.restart_requested', 'Restart requested — server respawns in ~5 s'));
+            GLUE.toast(C.tf('uplift.toast.restart_requested', 'Restart requested - server restarts in ~5 s'));
             // UP-19 (4): classic polls /health down-then-up before declaring
             // success, so a slow supervisor cannot fake an instant OK.
             gsRestartWatch();
         }
         $('banner').classList.add('show');
-        $('banner-text').textContent = C.tf('uplift.ui.server_restarting_dashboard_reconnecting', 'Server restarting — dashboard reconnecting…');
+        $('banner-text').textContent = C.tf('uplift.ui.server_restarting_dashboard_reconnecting', 'Server restarting - dashboard reconnecting…');
     } catch (e) {
         gsForceArmed = !!forced;   // a failed FORCE stays armed for retry; a failed plain restart falls back to RESTART SERVER
         GLUE.toast(C.t('uplift.toast.restart_failed', {msg: D.errText(e)}));
@@ -648,7 +648,7 @@ function gsBadge() {
     const bang = document.createElement('span');
     bang.className = 'rqmark'; bang.textContent = '!';
     b.append(bang, document.createTextNode(' ' + GS_LABELS.badge));
-    b.title = C.tf('uplift.ui.applied_after_omlx_restart', 'Applied after oMLX restart');
+    b.title = C.tf('uplift.ui.applied_after_omlx_restart', 'Applies after oMLX restarts');
     return b;
 }
 
@@ -670,7 +670,7 @@ function gsRow(sec, labelTxt, hint, control, opts) {
         // permanent red ! on fields whose change needs a server restart
         const m = document.createElement('span');
         m.className = 'rqmark'; m.textContent = '!';
-        m.title = C.tf('uplift.ui.applied_after_omlx_restart', 'Applied after oMLX restart');
+        m.title = C.tf('uplift.ui.applied_after_omlx_restart', 'Applies after oMLX restarts');
         lab.append(m);
     }
     if (hint) {
@@ -1465,7 +1465,7 @@ function envRow(a) {
     if (a.default) hint += ' \u00b7 ' + C.tf('uplift.env.stock_default', 'stock default') + ': ' + a.default;
     if (a.name in ENV_SHADOW) {
         hint += ' \u26a0 ' + C.tf('uplift.env.shadow_warn',
-            'environment variable already set — it takes precedence until removed from the launch environment')
+            'already set in your launch environment - that value takes priority until you unset it there')
             + ' (' + ENV_SHADOW[a.name] + ')';
     }
     const cur = ENV_VALUES[a.name] != null ? ENV_VALUES[a.name] : '';
@@ -1502,7 +1502,7 @@ function envRow(a) {
     chip.className = 'rqchip env-badge';
     chip.textContent = C.tf('uplift.env.badge', 'EXPERIMENTAL');
     chip.title = C.tf('uplift.env.badge_hint',
-        'Uplift-owned environment override; not part of oMLX settings');
+        'Environment overrides managed by Uplift (separate from oMLX settings)');
     lab.insertBefore(chip, lab.querySelector('small'));
     if (a.name in ENV_SHADOW) row.classList.add('env-shadowed');
     return row;
@@ -1517,11 +1517,11 @@ async function envSave(fields) {
             if (outcome === 'applied_live')
                 GLUE.toast(C.tf('uplift.env.applied_live', 'Applied on next request') + ': ' + name, 3000);
             else if (outcome === 'restart_model')
-                GLUE.toast(C.tf('uplift.env.stored_restart_model', 'Saved — RESTART MODEL to apply') + ': ' + name, 4000);
+                GLUE.toast(C.tf('uplift.env.stored_restart_model', 'Saved - RESTART MODEL to apply') + ': ' + name, 4000);
             else if (outcome === 'restart_server')
-                GLUE.toast(C.tf('uplift.env.stored_restart_server', 'Saved — RESTART SERVER to apply') + ': ' + name, 4000);
+                GLUE.toast(C.tf('uplift.env.stored_restart_server', 'Saved - RESTART SERVER to apply') + ': ' + name, 4000);
             else if (outcome === 'shadowed')
-                GLUE.toast(C.tf('uplift.env.shadowed_saved', 'Saved for later — the launch environment variable takes precedence') + ': ' + name, 5000);
+                GLUE.toast(C.tf('uplift.env.shadowed_saved', 'Saved for later - the value in your launch environment takes priority') + ': ' + name, 5000);
         }
         // server-effect vars leave the restart owed: arm the same
         // RESTART SERVER button the classic fields use
@@ -1592,24 +1592,19 @@ function envCatRow(r) {
     if (r.settable) {
         const c = envCatChip(C.tf('uplift.env.badge', 'EXPERIMENTAL'), 'set');
         c.title = C.tf('uplift.envcat.settable_hint',
-            'Editable here. Uplift stores the value and seeds it when the dev server starts; '
-            + 'an unknown or wrong value can change engine behaviour, so it is labelled experimental.');
+            'Editable here. Uplift saves the value and applies it when the dev server starts. Marked experimental because an invalid value can change engine behavior.');
         head.append(c);
     }
     if (r.managed) {
         const c = envCatChip(C.tf('uplift.envcat.managed', 'MANAGED'), 'dim');
         c.title = C.tf('uplift.envcat.managed_hint',
-            'Not editable: vanilla oMLX owns this variable. It either writes the value itself at '
-            + 'runtime (a setting the dashboard already exposes drives it), or the variable is the '
-            + 'environment fallback of an exposed setting — editing it here would conflict with that owner. '
-            + 'Shown for reference only.');
+            'Read-only: vanilla oMLX manages this variable directly (at runtime or as a fallback for a dashboard setting), so editing it here would conflict with it. Shown for reference only.');
         head.append(c);
     }
     if (r.dead) {
         const c = envCatChip(C.tf('uplift.envcat.dead', 'NO EFFECT'), 'dim');
         c.title = C.tf('uplift.envcat.dead_hint',
-            'Not editable: no live oMLX code path reads this variable any more, so any value set '
-            + 'here would do nothing. Documented so the name is not lost.');
+            'Read-only: current oMLX versions no longer read this variable, so setting it has no effect. Listed here for reference only.');
         head.append(c);
     }
     if (r.secret) {
@@ -1622,7 +1617,7 @@ function envCatRow(r) {
         const c = envCatChip(C.tf('uplift.envcat.launch_env', 'LAUNCH ENV') +
             ' (' + ENV_SHADOW[r.name] + ')', 'warn');
         c.title = C.tf('uplift.env.shadow_warn',
-            'environment variable already set — it takes precedence until removed from the launch environment');
+            'already set in your launch environment - that value takes priority until you unset it there');
         head.append(c);
     } else if (r.present) {
         const c = envCatChip(C.tf('uplift.envcat.set', 'SET') +
@@ -1633,8 +1628,7 @@ function envCatRow(r) {
     } else if (r.stored != null && r.stored !== '') {
         const c = envCatChip(C.tf('uplift.envcat.stored', 'STORED'), 'stored');
         c.title = C.tf('uplift.envcat.stored_hint',
-            'Stored by Uplift, not yet in the process environment — apply it with the restart the '
-            + 'badge above names');
+            'Saved in Uplift, not active yet. Restart as shown by the badge above to apply it.');
         head.append(c);
     }
     const e = envCatChip(envCatEffectLabel(r.effect),
@@ -1685,8 +1679,7 @@ function envCatRow(r) {
         apply.type = 'button'; apply.className = 'se-btn';
         apply.textContent = C.tf('uplift.env.apply', 'APPLY');
         apply.title = C.tf('uplift.envcat.apply_hint',
-            'Apply this value now. Leave the field empty to reset: the stored override is '
-            + 'deleted and oMLX returns to its stock default on the next restart.');
+            'Apply this value now. Leave the field empty to reset: Uplift deletes the saved override and oMLX returns to its default on the next restart.');
         apply.onclick = async () => {
             apply.disabled = true;
             const ok = await envSave({ [r.name]: ctl.value === '' ? null : ctl.value });
@@ -1772,12 +1765,9 @@ async function openEnvCatalog(reopen) {
     const intro = document.createElement('div'); intro.className = 'se-hint';
     intro.textContent = ENV_CAT.dev
         ? C.tf('uplift.envcat.intro',
-            'Expert knobs oMLX reads from the environment only — no settings.json field exists. '
-            + 'Settable rows store the value in Uplift and seed it at server start; a variable '
-            + 'already set in the launch environment always wins.')
+            'Advanced options that oMLX reads only from environment variables (not settings.json). Uplift saves editable values and applies them when the server starts; anything already set in your launch environment takes precedence.')
         : C.tf('uplift.envcat.intro_readonly',
-            'Reference only: this is the vanilla oMLX service. Uplift stores and seeds these '
-            + 'overrides on omlx-dev only, so no value here can take effect on this server.');
+            'Reference only: this is the vanilla oMLX service. Uplift saves and applies these overrides on omlx-dev only, so changes here would not take effect on this server.');
     const search = document.createElement('input');
     search.type = 'search'; search.className = 'envcat-search';
     search.placeholder = C.tf('uplift.envcat.search', 'Search variable name or description\u2026');
@@ -1809,7 +1799,7 @@ async function openEnvCatalog(reopen) {
     }));
     legend.append(Object.assign(document.createElement('span'), {
         textContent: C.tf('uplift.envcat.legend_border',
-            'coloured left border = currently set in the running server'),
+            'colored left border = currently set in the running server'),
     }));
     // each legend entry QUOTES the live chip word (from the same locale key
     // the chip renders) followed by a short gloss, so the legend can never
@@ -2734,7 +2724,7 @@ function renderGlobalSettings() {
         envb.style.marginRight = 'auto';   // row is flex-end: pin this one left
         envb.textContent = C.tf('uplift.envcat.button', 'ENVIRONMENT VARIABLES');
         envb.title = C.tf('uplift.envcat.button_hint',
-            'Environment-only omlx knobs, what they do, and which are set');
+            'See environment-only oMLX options, what they do, and which are set');
         envb.onclick = () => openEnvCatalog(false);
         const b = document.createElement('button');
         b.id = 'gs-save'; b.className = 'se-btn savebtn'; b.textContent = 'SAVE';

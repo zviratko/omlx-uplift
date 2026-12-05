@@ -549,19 +549,19 @@ test('CACHE-OFF: the Advanced section carries both boxes; HOT is the default', (
     assert.ok(labels.some(l => l.includes('SSD cache off for this run')),
         'ssd label rendered inside Advanced');
     // the hints are title attributes on the row, and re-resolvable
+    // (pinned to the en.json catalog, not a copy of the sentence: the
+    // copy text is free to be reworded, the equality contract is not)
+    const EN = JSON.parse(fs.readFileSync(__dirname + '/../omlx_uplift/locales/en.json', 'utf8'));
     const row = rows.find(b => allText(b).includes('Hot cache off'));
-    assert.ok(row.title.startsWith('Sets the in-memory Hot Cache limit to 0'),
+    assert.equal(row.title, EN['uplift.bench.tp.no_hot_cache_hint'],
         row.title);
     assert.equal(row.dataset.i18nTitle, 'uplift.bench.tp.no_hot_cache_hint');
-    assert.equal(row.dataset.enTitle,
-        'Sets the in-memory Hot Cache limit to 0 while this benchmark runs, '
-        + 'then restores your setting. Loaded models are reloaded at run '
-        + 'start and finish.');
+    assert.equal(row.dataset.enTitle, EN['uplift.bench.tp.no_hot_cache_hint']);
     assert.ok(row.children.some(c => c.dataset
         && c.dataset.i18n === 'uplift.bench.tp.no_hot_cache'),
         'the label text node carries its key (applyI18n cannot wipe the input)');
     const ssdRow = rows.find(b => allText(b).includes('SSD cache off'));
-    assert.ok(ssdRow.title.startsWith('Enables Hot Cache Only'), ssdRow.title);
+    assert.equal(ssdRow.title, EN['uplift.bench.tp.no_ssd_cache_hint'], ssdRow.title);
     assert.equal(ssdRow.dataset.i18nTitle, 'uplift.bench.tp.no_ssd_cache_hint');
 });
 

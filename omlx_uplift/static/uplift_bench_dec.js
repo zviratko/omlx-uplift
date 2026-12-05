@@ -79,7 +79,7 @@ var DEC = {
         var f = el('div', 'bench-form card');
         f.appendChild(el('h2', null, t('uplift.bench.decision', 'Decision')));
         f.appendChild(el('p', 'native-stub-note', t('uplift.bench.decision_desc',
-            'Typed questions over /v1/systemone; a pinned offline task pack.')));
+            'Typed questions over /v1/systemone (decision models) or /v1/decisions (other models) against a pinned offline task pack.')));
         var row = el('div', 'bench-row');
         var modelSel = el('select'); modelSel.id = 'bench-dec-model';
         var ph = el('option', null, t('bench.config.model_placeholder', 'Select model…'));
@@ -207,7 +207,7 @@ var DEC = {
             if (!available) {
                 // capability-honest note, FIRST in the group (see brief D)
                 other.appendChild(mk(t('uplift.bench.dec_generic_needs_newer',
-                    'Other models need /v1/decisions — update omlx'), true));
+                    'Other models need /v1/decisions - update omlx'), true));
             }
             (g.generic || []).forEach(function (id) {
                 other.appendChild(mk(String(id), !available));

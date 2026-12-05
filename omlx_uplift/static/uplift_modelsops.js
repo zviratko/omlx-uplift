@@ -198,7 +198,7 @@ function renderQuantizer() {
         const cbText = rowText._cb;
         const setTextHint = warn => {
             rowText._hint.textContent = warn
-                ? C.tf('uplift.ui.selected_model_is_a_vlm_vision_tower_will_be_ski', 'Selected model is a VLM — vision tower will be skipped.')
+                ? C.tf('uplift.ui.selected_model_is_a_vlm_vision_tower_will_be_ski', 'Selected model is a VLM - vision tower will be skipped.')
                 : rowText._hintEn;
             rowText._hint.classList.toggle('warn-text', !!warn);
         };
@@ -508,7 +508,7 @@ function renderUploader() {
     }
 
     vbtn.onclick = () => {
-        if (!tok.value.trim()) { vmsg.textContent = C.tf('uplift.ui.invalid_token_ensure_it_has_write_access', 'Invalid token. Ensure it has write access.'); return; }
+        if (!tok.value.trim()) { vmsg.textContent = C.tf('uplift.ui.invalid_token_ensure_it_has_write_access', 'Invalid token. Make sure it has write access.'); return; }
         vbtn.disabled = true; vmsg.textContent = C.tf('uplift.ui.validating', 'Validating…');
         QG.postJson(`${API}/admin/api/upload/validate-token`, { hf_token: tok.value.trim() })
             .then(d => {

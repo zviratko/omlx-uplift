@@ -234,7 +234,7 @@ function streamInterrupted(statusId) {
     if (st && !st.classList.contains('bench-status-error')) {
         st.textContent = '⚠ ' + t(
             'uplift.ui.server_restarting_dashboard_reconnecting',
-            'Server restarting — dashboard reconnecting…');
+            'Server restarting - dashboard reconnecting…');
     }
 }
 // U51: run status text is announced to assistive tech
@@ -491,7 +491,7 @@ function stubCard(sub) {
     var tt = titles[sub] || titles.ane;
     card.append(el('h2', null, t(tt[0], tt[1])),
                 el('p', 'native-stub-note', t('uplift.bench.native_stub',
-                    'Native surface — not implemented yet.')));
+                    'Uplift view is not ready here yet.')));
     return card;
 }
 

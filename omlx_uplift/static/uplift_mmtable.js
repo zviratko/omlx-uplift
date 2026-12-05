@@ -221,7 +221,7 @@ async function renderModelAdmin(force) {
     leftChips.append(chip('model', 'name'), chip('type', 'type'));
     const ageChip = chip('age', 'age');
     ageChip.title = C.tf('uplift.mm.age_sort_title',
-        'Sort by the model folder file date (newest first)');
+        'Sort by model folder date (newest first)');
     rightChips.append(ageChip, chip('size', 'size'), chip('state', 'state'));
     hcL.append(leftChips, rightChips);
     const hcR = document.createElement('span');

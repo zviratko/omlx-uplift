@@ -454,9 +454,9 @@ test('VOICE-11d2: dropped chunks surface the single toast (played:0 not silent)'
     await flush();
     h.speechPend[3].reject(new Error('synth down'));
     await flush(10);
-    const failToasts = h.toasts.filter((x) => /chunks were skipped/.test(x[0]));
+    const failToasts = h.toasts.filter((x) => /Skipped \d+ audio chunks/.test(x[0]));
     assert.equal(failToasts.length, 1, 'exactly one dropped toast: ' + JSON.stringify(h.toasts));
-    assert.equal(failToasts[0][0], '2 audio chunks were skipped');
+    assert.equal(failToasts[0][0], 'Skipped 2 audio chunks');
 });
 
 // ---- (e) persistence round-trip ----------------------------------------------

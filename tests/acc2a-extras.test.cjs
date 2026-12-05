@@ -818,7 +818,7 @@ test('ACC-2b: the engine hint points at the section instead of at the grid',
         const hint = h.byId['bench-acc-engine-hint'];
         assert.equal(hint.id, 'bench-acc-engine-hint', 'the id is untouched');
         assert.match(hint.textContent,
-            /The LM-Eval suites live in the Additional suites section below/,
+            /Pick LM-Eval suites under Additional suites below/,
             'the EN fallback sends the reader to the fold: ' + hint.textContent);
         assert.ok(hint.textContent.indexOf('1710') > 0,
             'and keeps the per-subtask math that justifies the fold');

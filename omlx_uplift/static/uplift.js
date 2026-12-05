@@ -345,7 +345,7 @@ D.setUnauthorizedHandler(() => {
     // and are 100% API-fed, so redirect is the honest recovery ONLY there.
     if (currentTab() !== 'bench' && currentTab() !== 'chat') return;
     _sessionRedirected = true;
-    D.toast(C.tf('uplift.auth.expired', 'Session expired — signing you back in…'), 2600);
+    D.toast(C.tf('uplift.auth.expired', 'Session expired - signing you back in…'), 2600);
     const back = encodeURIComponent(
         location.pathname + location.search + (location.hash || ''));
     setTimeout(() => { location.href = '/uplift/login?next=' + back; }, 900);
@@ -2160,7 +2160,7 @@ $('btn-layout-reset').onclick = () => {
     // board), and there are now two boards. A reset that silently cleared the
     // view the user is NOT looking at would eat work, so it says what goes.
     const ask = C.tf('uplift.layout.reset_both_confirm',
-        'Reset layout: both the Status and Detailed status dashboards return to their shipped arrangement, together with the chart window and the poll interval. Continue?');
+        'Reset both the Status and Detailed status dashboards to their default layout, including the chart window and poll interval?');
     if (window.confirm && !window.confirm(ask)) return;
     Object.assign(layout, C.LAYOUT_DEFAULTS);
     delete layout.boards; delete layout.boardsV1;

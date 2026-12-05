@@ -597,7 +597,7 @@ test('VOICE-9: RECORD → STOP decodes to a mono WAV that the SAVE path ships',
         assert.equal(h.st.plays, 0, 'nothing autoplays');
         assert.equal(h.st.audios.length, 0);
         assert.deepEqual(h.toastMsgs().slice(-1),
-            ['Clip recorded — check the transcript before saving']);
+            ['Clip recorded - check the transcript before saving']);
         // ---- SAVE ships the recording: WAV header + mono downmix survive
         const saveB = buttonsOf(h.form).filter(b => b.textContent === 'SAVE VOICE')[0];
         h.click(saveB);
@@ -648,7 +648,7 @@ test('VOICE-9: a 90 s take stops itself and says so', async () => {
     assert.equal(h.tracks[0].stopped, true, 'the auto-stop releases the mic');
     assert.equal(h.st.intervals[0].cleared, true);
     assert.equal(h.trB.disabled, false, 'the auto-stopped take is a real clip');
-    assert.ok(h.toastMsgs().indexOf('Clip recorded — check the transcript before saving') >= 0);
+    assert.ok(h.toastMsgs().indexOf('Clip recorded - check the transcript before saving') >= 0);
     assert.equal(h.recB.textContent, 'RECORD');
 });
 
@@ -659,7 +659,7 @@ test('VOICE-9: too short is refused honestly, not silently accepted',
         await h.startRecord();
         await h.stopRecord();
         assert.deepEqual(h.toastMsgs(),
-            ['Only 1 s recorded — too short for a good clone']);
+            ['Only 1 s recorded - too short for a good clone']);
         assert.equal(h.st.toasts[0].cls, 'error');
         assert.equal(h.trB.disabled, true, 'no clip → no auto-transcribe');
         assert.equal(h.recPlay.hidden, true, 'nothing to play back');

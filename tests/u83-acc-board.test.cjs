@@ -557,7 +557,7 @@ test('ACC-STALL: the stall note lands on the status line without a data-i18n hoo
     ACC.pollStatus(running({ last_progress: EV(3, 300) }));
     const node = doc.byId('bench-acc-status');
     assert.ok(node.textContent.includes('Evaluating mmlu'), node.textContent);
-    assert.ok(/No progress events for 12[0-9]s/.test(node.textContent),
+    assert.ok(/No progress for 12[0-9]s/.test(node.textContent),
         node.textContent);
     assert.equal(node.dataset.i18n, undefined,
         'a {placeholder} node must NOT carry data-i18n (applyI18n would repaint it raw)');

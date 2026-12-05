@@ -1636,7 +1636,7 @@ async function shapeRequest(d) {
                 // image nor document (a programmatic submit can bypass the
                 // queue validation) must NOT go out as a fake image part.
                 warn = warn || t('uplift.chat.unsupported_files_skipped',
-                    'Some attachments were skipped — unsupported file types.');
+                    'Skipped some attachments - unsupported file types.');
             }
         }
         if (warn) W().alert(warn);   // classic alerts before the send, too
@@ -2836,8 +2836,7 @@ function toolbar() {
     });
     routeSel.value = speakRoute();
     routeSel.title = tf2('uplift.chat.speak_route_hint',
-        'Ask for the audio from this dashboard, or from the server itself '
-        + '(POST /v1/audio/speech)');
+        'Generate audio through this dashboard or directly from the server (POST /v1/audio/speech)');
     routeSel.dataset.i18nTitle = 'uplift.chat.speak_route_hint';
     routeSel.dataset.enTitle = routeSel.title;
     routeSel.addEventListener('change', function () {

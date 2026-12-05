@@ -62,7 +62,7 @@ async function pollPatches() {
             // THIS origin — 'API unavailable' sent people hunting servers
             const denied = !!(e && e.status === 401);
             d.textContent = (denied
-                ? ptMsg('uplift.patches.load_auth', 'Sign in required — open /admin and log in, then reload')
+                ? ptMsg('uplift.patches.load_auth', 'Sign in required - open /admin and log in, then reload')
                 : ptMsg('uplift.patches.load_fail', 'Patches API unavailable'))
                 + (denied ? '' : ' — ' + D.errText(e));
             list.append(d);
@@ -226,11 +226,10 @@ async function ptSetTargets(p, runtime, dev, approve) {
                                    dev: !!dev };
             PT_OPEN_DETAILS = p.id;   // approvals must land in front of the eyes
             PG.toast(ptMsg('uplift.patches.targets_hold',
-                'Safeguards flagged this change — approve it in the opened '
-                + 'details row'), 6000);
+                'Safeguards flagged this change - approve it in the details row below'), 6000);
         } else {
             PG.toast(ptMsg('uplift.patches.targets_fail',
-                'Surface change failed') + ': '
+                'Target change failed') + ': '
                 + D.errText(e), 6000);
         }
         renderPatches();   // checkboxes revert to the server's truth
@@ -242,7 +241,7 @@ async function ptSetTargets(p, runtime, dev, approve) {
 function targetsToast(scope, runtime, dev) {
     if (!runtime && !dev) {
         return ptMsg('uplift.patches.targets_off',
-            'Cleared — files return to vanilla on the next restart');
+            'Cleared - original files return on the next restart');
     }
     if (runtime && dev) {
         return ptMsg('uplift.patches.targets_both',
@@ -251,10 +250,10 @@ function targetsToast(scope, runtime, dev) {
     }
     if (runtime) {
         return ptMsg('uplift.patches.targets_runtime',
-            'Selected for the server — takes effect after the next restart');
+            'Selected for the server - takes effect after the next restart');
     }
     return ptMsg('uplift.patches.targets_build',
-        'Selected for omlx-dev — lands at the next Build');
+        'Selected for omlx-dev - applies on the next Build');
 }
 
 // One display line per safeguard GROUP (mirrors the backend grouping):
@@ -339,9 +338,9 @@ function ptChip(text, cls, title) {
 function enabledToast(p) {
     return (p && p.scope === 'dev')
         ? ptMsg('uplift.patches.enabled_toast_build',
-                'Enabled — takes effect on the next omlx-dev build')
+                'Enabled - takes effect on the next omlx-dev build')
         : ptMsg('uplift.patches.enabled_toast',
-                'Enabled — takes effect after the next server restart');
+                'Enabled - takes effect after the next server restart');
 }
 
 function renderPatches() {
@@ -355,13 +354,13 @@ function renderPatches() {
     warn.hidden = !d.warning;
     if (d.warning) {
         warn.textContent = ptMsg('uplift.patches.warn_banner',
-            'WARNING — some patches no longer fit the installed files or failed to apply. The server runs without them until they are fixed or removed.');
+            'WARNING: some patches no longer fit the installed files or failed to apply. The server runs without them until you fix or remove them.');
     }
     const ks = $('pt-killswitch');
     ks.hidden = !d.kill_switch_active;
     if (d.kill_switch_active) {
         ks.textContent = ptMsg('uplift.patches.killswitch_on',
-            'Patch engine is OFF — the server starts from unpatched files. Nothing was deleted; re-enable with: omlx-uplift patch enable-all.');
+            'Patch engine is OFF - the server runs unpatched files. Nothing was deleted; turn it back on with: omlx-uplift patch enable-all.');
     }
 
     // plain status line: patches loaded vs active (enabled) — the table
@@ -436,8 +435,7 @@ function patchRow(p, view) {
         tag.className = 'pt-origin-tag pt-st-bundled';
         tag.textContent = ptMsg('uplift.patches.bundled_chip', 'BUNDLED');
         tag.title = ptMsg('uplift.patches.bundled_hint',
-                          'part of the curated catalog — kept current by '
-                          + 'curated sync');
+                          'Part of the curated catalog - updates automatically during sync');
         oline.append(tag);
     }
     const srcHref = ptCondensedOrigin(pSrc, p);
@@ -513,21 +511,19 @@ function patchRow(p, view) {
                          'removed from the curated catalog'))
             + ' - '
             + ptMsg('uplift.patches.retired_hint',
-                    'switched off automatically; the stored version stays '
-                    + 'until you remove it')));
+                    'Switched off automatically; your saved copy stays until you remove it')));
     }
     if (p.reversal) {
         scell.append(ptChip(ptMsg('uplift.patches.reversal_chip', 'REVERSAL'),
             'pt-st-reversal',
             ptMsg('uplift.patches.reversal_hint',
-                  'reverts an already merged change — applied in the un-apply direction')));
+                  'Reverts an already merged change by applying the diff in reverse')));
     }
     if (p.source && p.source.insecure_tls) {   // UX-1 (SWEEP183 K): sticky
         scell.append(ptChip(ptMsg('uplift.patches.insecure_chip', 'INSECURE'),
             'pt-st-insecure',
             ptMsg('uplift.patches.insecure_hint',
-                  'TLS verification is disabled when fetching this patch — ' +
-                  'set at add time, it also applies to every later re-check')));
+                  'TLS verification is off when fetching this patch. Chosen when added, it also applies to every future update check.')));
     }
     if (p.keg_changed && p.enabled) {
         // RUNTIME-MOUNT: with two boards on one store, "not live here" has
@@ -541,30 +537,24 @@ function patchRow(p, view) {
                                failed ? 'REVIEW' : 'NEEDS RE-APPLY'), 'pt-st-warn',
             failed ? (p.this_keg_detail ||
                       ptMsg('uplift.patches.keg_failed_hint',
-                            'the patch does not fit the files this server runs — ' +
-                            'restarting will not help; the patch must be updated ' +
-                            'to match them first'))
+                            'This patch does not fit the installed server files. Restarting will not help - update the patch to match them first.'))
                    : ptMsg('uplift.patches.keg_changed_hint',
-                           'the installed files changed (an update or reinstall?) — ' +
-                           'this patch is enabled but NOT in the running code. ' +
-                           'Restart the server and it will be applied again.')));
+                           'The installed files changed (likely an update or reinstall), so this enabled patch is NOT in the running code. Restart the server to apply it again.')));
     }
     const sf = p.surfaces || {};
     if (sf.runtime && sf.runtime.pinned) {
         scell.append(ptChip(ptMsg('uplift.patches.pin_vanilla',
-            'VANILLA v{v} pinned').replace('{v}', sf.runtime.version),
+            'VANILLA: pinned v{v}').replace('{v}', sf.runtime.version),
             'pt-st-dim',
             ptMsg('uplift.patches.pin_hint',
-                'this surface is frozen at this version — an update will '
-                + 'not move it until you release the pin')));
+                'This target is pinned to this version - updates will not change it until you unpin it')));
     }
     if (sf.build && sf.build.pinned) {
         scell.append(ptChip(ptMsg('uplift.patches.pin_dev',
-            'DEV v{v} pinned').replace('{v}', sf.build.version),
+            'DEV: pinned v{v}').replace('{v}', sf.build.version),
             'pt-st-dim',
             ptMsg('uplift.patches.pin_hint',
-                'this surface is frozen at this version — an update will '
-                + 'not move it until you release the pin')));
+                'This target is pinned to this version - updates will not change it until you unpin it')));
     }
     row.append(scell);
 
@@ -581,7 +571,7 @@ function patchRow(p, view) {
     dcb.type = 'checkbox';
     dcb.checked = !!(sf.build && sf.build.checked);
     dcb.title = ptMsg('uplift.patches.box_dev_title',
-        'compiled into omlx-dev — lands at the next Build');
+        'Compiled into omlx-dev - takes effect on the next Build');
     vcb.onchange = () => {
         // the pair posts together so (0,0) can disable in ONE act
         ptSetTargets(p, vcb.checked, dcb.checked);
@@ -593,8 +583,7 @@ function patchRow(p, view) {
     acb.type = 'checkbox';
     acb.checked = !!p.auto_update;
     acb.title = ptMsg('uplift.patches.box_auto_title',
-        'auto update: new validated versions apply without a click — '
-        + 'remembered on the server, pinned surfaces keep their pin');
+        'Auto-update: new verified versions apply automatically (saved on the server). Pinned targets stay on their pinned version.');
     acb.onchange = async () => {
         if (S.PT_BUSY) { acb.checked = !acb.checked; return; }
         S.PT_BUSY = true;
@@ -602,15 +591,15 @@ function patchRow(p, view) {
             const r = await ptApi('auto', { id: p.id, enabled: acb.checked });
             if (r && r.promoted) {
                 PG.toast(ptMsg('uplift.patches.auto_promoted',
-                    'Auto update ON — the waiting v{v} is now queued')
+                    'Auto-update ON - waiting v{v} is now queued')
                     .replace('{v}', r.desired_version || ''), 5000);
             } else if (acb.checked) {
                 PG.toast(ptMsg('uplift.patches.auto_on',
-                    'Auto update ON — future versions apply without a click'),
+                    'Auto-update ON - future versions apply automatically'),
                     4500);
             } else {
                 PG.toast(ptMsg('uplift.patches.auto_off',
-                    'Auto update OFF — updates wait for you'), 4500);
+                    'Auto-update OFF - updates wait for you'), 4500);
             }
             await pollPatches();
         } catch (e) {
@@ -836,7 +825,7 @@ function ptManage(p) {
                     version: val ? parseInt(val, 10) : null });
             }
             PG.toast(ptMsg('uplift.patches.saved',
-                'Saved — lands on the next restart/build'), 4000);
+                'Saved - applies on the next restart or build'), 4000);
             overlay.remove();
             await pollPatches();
             await ptRefreshCarrier();
@@ -850,11 +839,11 @@ function ptManage(p) {
     // per-surface version target: latest (auto) or pinned vN
     const SURFACES = [
         ['runtime', 'VANILLA',
-         ptMsg('uplift.patches.surf_vanilla', 'VANILLA — the running server'),
+         ptMsg('uplift.patches.surf_vanilla', 'VANILLA - the running server'),
          ptMsg('uplift.patches.surf_vanilla_hint',
              'applies at the next server restart')],
         ['build', 'DEV',
-         ptMsg('uplift.patches.surf_dev', 'DEV — the omlx-dev build'),
+         ptMsg('uplift.patches.surf_dev', 'DEV - the omlx-dev build'),
          ptMsg('uplift.patches.surf_dev_hint',
              'included in the next omlx-dev build')],
     ];
@@ -912,14 +901,14 @@ function ptManage(p) {
                     ? ptMsg('uplift.patches.surf_runtime_live',
                         'v{v} is in the running files').replace('{v}', eff)
                     : ptMsg('uplift.patches.surf_runtime_pending',
-                        'v{v} lands at the next server restart')
+                        'v{v} applies on the next server restart')
                         .replace('{v}', eff);
             } else {
                 note.textContent = (p.dev_applied_v === eff && p.enabled)
                     ? ptMsg('uplift.patches.surf_build_live',
                         'v{v} is in the build sources').replace('{v}', eff)
                     : ptMsg('uplift.patches.surf_build_pending',
-                        'v{v} lands at the next Build').replace('{v}', eff);
+                        'v{v} applies on the next Build').replace('{v}', eff);
             }
             if (dirty) {
                 note.append(document.createTextNode(' · '),
@@ -957,7 +946,7 @@ function ptManage(p) {
             overlay.remove();
             await ptAction('promote', { id: p.id },
                 ptMsg('uplift.patches.promoted',
-                    'Promoted — applies on next omlx restart'));
+                    'Promoted - applies on next omlx restart'));
         };
         c.append(cs, ap);
         box.append(c);
@@ -975,8 +964,7 @@ function ptManage(p) {
     ordLbl.textContent = ptMsg('uplift.patches.order_label',
         'Apply priority (lower applies first)');
     ordLbl.title = ptMsg('uplift.patches.order_hint',
-        'when two enabled patches change the same lines, the lower number '
-        + 'lands first and the other reports the collision');
+        'When two enabled patches edit the same lines, the lower number applies first and the other reports a conflict');
     const ordIn = document.createElement('input');
     ordIn.type = 'number';
     ordIn.min = '0';
@@ -993,7 +981,7 @@ function ptManage(p) {
             const r = await ptApi('order', { id: p.id,
                 order: parseInt(ordIn.value, 10) });
             PG.toast(ptMsg('uplift.patches.order_saved',
-                'Apply priority set to {n} — {w}')
+                'Apply priority set to {n} - {w}')
                 .replace('{n}', String(r.order))
                 .replace('{w}', r.note || ''), 5500);
             await pollPatches();
@@ -1024,7 +1012,7 @@ function ptManage(p) {
                 ? ptMsg('uplift.patches.test_fail', 'Dry-run FAILED')
                     + ': ' + bad.join('; ')
                 : ptMsg('uplift.patches.test_ok',
-                    'Dry-run OK — patch applies cleanly now'),
+                    'Dry-run OK - patch applies cleanly now'),
                 bad.length ? 7000 : 4000);
             await pollPatches();
         } catch (e) { PG.toast(String(e), 5000); }
@@ -1057,11 +1045,7 @@ function ptManage(p) {
             // the next check), so this action is honest as Disable;
             // ownership got its own button next to this one.
             if (!confirm(ptMsg('uplift.patches.disable_curated_confirm',
-                'This patch comes from the curated catalog, so removing it '
-                + 'is not permanent — a removed entry is added back by the '
-                + 'next check. OK = disable it: it stops applying, leaves '
-                + 'the build at the next Build/restart, and stays listed '
-                + 'as disabled. Cancel = keep it enabled.'))) return;
+                'This patch comes from the curated catalog, so removing it is not permanent: the next update check brings it back. OK = disable it (it stops applying on the next Build or restart and stays disabled). Cancel = keep it enabled.'))) return;
             // the server names the real outcome in its response — no
             // canned toast text here
             await ptAction('remove', { id: p.id }, null);
@@ -1069,7 +1053,7 @@ function ptManage(p) {
             return;
         }
         if (!confirm(ptMsg('uplift.patches.remove_confirm',
-            'Remove this patch? The original files are restored now.'))) return;
+            'Remove this patch? Uplift will restore the original files now.'))) return;
         await ptAction('remove', { id: p.id },
             ptMsg('uplift.patches.removed', 'Patch removed'));
         overlay.remove();
@@ -1130,9 +1114,7 @@ function ptEditSource(p) {
     const hint = document.createElement('div');
     hint.className = 'pt-detail';
     hint.textContent = ptMsg('uplift.patches.edit_hint',
-        'fetches this source and validates it against the running files — '
-        + 'a new candidate version is stored; nothing changes on disk '
-        + 'until you apply it');
+        'Fetches this source and checks it against the running files. Uplift saves a new candidate version; nothing changes on disk until you apply it.');
     box.append(hint);
 
     const row1 = document.createElement('div');
@@ -1165,7 +1147,7 @@ function ptEditSource(p) {
     const diffTa = document.createElement('textarea');
     diffTa.rows = 6;
     diffTa.placeholder = ptMsg('uplift.patches.source_upload',
-        'paste the .diff text');
+        'uploaded file');
     diffTa.className = 'pt-edit-diff grow';
     row1.append(kindLbl, kind, repo, pr, url);
     box.append(row1, diffTa);
@@ -1204,7 +1186,7 @@ function ptEditSource(p) {
             const r = await ptApi('add', body);
             overlay.remove();
             PG.toast(ptMsg('uplift.patches.edit_stored',
-                'v{v} fetched and validated — open MANAGE to apply it')
+                'v{v} fetched and verified - open MANAGE to apply it')
                 .replace('{v}', r.v || ''), 6000);
             await pollPatches();
             await ptRefreshCarrier();
@@ -1332,24 +1314,24 @@ async function ptPreview() {
         // patch (a GNU `diff -ruN` upload once showed green on a parse fail)
         const rev = body.reversal;
         ht.textContent = !r.ok
-            ? ptMsg('uplift.patches.preview_fail', 'REJECTED — gate failed')
+            ? ptMsg('uplift.patches.preview_fail', 'REJECTED - check failed')
             : r.adopted
             ? (rev
                 ? ptMsg('uplift.patches.reversal_adopted',
-                    'ALREADY REVERTED — stored as APPLIED reversal; disable restores the merged bytes')
+                    'ALREADY REVERTED - saved as an APPLIED reversal; disabling it restores the merged change')
                 : ptMsg('uplift.patches.adopted',
-                    'ALREADY APPLIED — stored as APPLIED, will re-apply after an omlx update'))
+                    'Patch adopted as local'))
             : r.obsolete
             ? (rev
                 ? ptMsg('uplift.patches.reversal_nothing',
                     'NOTHING TO UNDO: the merged change is not in the running files')
-                : ptMsg('uplift.patches.obsolete', 'ALREADY PRESENT upstream — patch looks obsolete'))
+                : ptMsg('uplift.patches.obsolete', 'ALREADY PRESENT upstream - this patch looks obsolete'))
             : (r.unchanged
                 ? ptMsg('uplift.patches.unchanged', 'stored version already matches the source')
                 : (rev
                     ? ptMsg('uplift.patches.preview_ok_rev',
-                        'VALIDATED REVERSAL — the merged change reverts cleanly')
-                    : ptMsg('uplift.patches.preview_ok', 'VALIDATED — gate passed')));
+                        'VALIDATED REVERSAL - the merged change reverts cleanly')
+                    : ptMsg('uplift.patches.preview_ok', 'VALIDATED - checks passed')));
         ht.className = (!r.ok || (r.obsolete && !r.adopted) || r.unchanged)
             ? 'pt-fail' : 'pt-ok';
         head.append(ht);
@@ -1402,7 +1384,7 @@ async function ptPreview() {
                 if (wasStored && !held.length) {
                     await ptAction('promote', { id },
                         ptMsg('uplift.patches.promoted',
-                            'Promoted — applies on next omlx restart'));
+                            'Promoted - applies on next omlx restart'));
                 } else {
                     await ptEnableWithApproval({ id }, held.length ? 'once' : null);
                 }
@@ -1464,25 +1446,24 @@ async function ptCheckNow(quiet) {
             if (rep.check === 'update_available')
                 return id + ': ' + (rep.promoted
                     ? ptMsg('uplift.patches.auto_applied',
-                        'auto-applied v{v} — takes effect at the next restart/build')
+                        'Auto-applied v{v} - takes effect on the next restart or build')
                           .replace('{v}', rep.v)
                     : ptMsg('uplift.patches.update_avail_toast',
                         'update available (v{v})').replace('{v}', rep.v)
                         // P1: never a bare 'update available' over a card
                         // that will not move — say why, and what to press
                         + (rep.reason ? ' — ' + rep.reason : ''));
-            if (rep.check === 'obsolete') return id + ': ' + ptMsg('uplift.patches.obsolete', 'obsolete');
+            if (rep.check === 'obsolete') return id + ': ' + ptMsg('uplift.patches.obsolete', 'ALREADY PRESENT upstream - this patch looks obsolete');
             if (rep.check === 'delisted')
                 return id + ': ' + ptMsg('uplift.patches.retired_toast',
-                    'retired from the catalog - switched off; the stored '
-                    + 'version stays until you remove it')
+                    'Removed from the catalog and switched off; your saved copy stays until you remove it')
                     + (rep.reason ? ' (' + rep.reason + ')' : '');
             if (rep.check === 'error') return id + ': ' + ptMsg('uplift.patches.check_error', 'check failed') + ' — ' + rep.reason;
             return null;
         }).filter(Boolean);
         if (!quiet || notes.length)
             PG.toast(notes.length ? notes.join(' · ')
-                : ptMsg('uplift.patches.all_current', 'All patch sources current'), 6000);
+                : ptMsg('uplift.patches.all_current', 'All patches are up to date'), 6000);
         await pollPatches();
         await ptRefreshCarrier();   // a promoted/obsolete verdict can
     } catch (e) {                  // empty or grow the build set right now

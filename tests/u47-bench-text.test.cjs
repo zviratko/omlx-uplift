@@ -464,16 +464,16 @@ const NEW_KEYS = {
         'Concurrent-request limit raised for this run',
     'uplift.bench.tp.no_hot_cache': 'Hot cache off for this run',
     'uplift.bench.tp.no_hot_cache_hint':
-        'Sets the in-memory Hot Cache limit to 0 while this benchmark runs, '
-        + 'then restores your setting. Loaded models are reloaded at run '
-        + 'start and finish.',
+        'Sets the in-memory Hot Cache limit to 0 during this benchmark, '
+        + 'then restores your setting. Loaded models reload when the run '
+        + 'starts and finishes.',
     'uplift.bench.tp.no_ssd_cache': 'SSD cache off for this run',
     'uplift.bench.tp.no_ssd_cache_hint':
-        'Enables Hot Cache Only (no SSD reads, writes or background writer) '
-        + 'while this benchmark runs, then restores your setting. Loaded '
-        + 'models are reloaded at run start and finish.',
+        'Turns on Hot Cache Only (no SSD reads, writes, or background '
+        + 'writer) during this benchmark, then restores your setting. '
+        + 'Loaded models reload when the run starts and finishes.',
     'uplift.bench.tp.cache_off_local': 'Applies to local models only.',
-    'uplift.bench.board_stalled': 'No progress events for {n}s',
+    'uplift.bench.board_stalled': 'No progress for {n}s',
 };
 test('FROZEN: every new key ships with its exact English fallback', () => {
     const src = benchSource()

@@ -231,7 +231,7 @@ var EXTRAS = {
             var body = el('div', 'acc-extras-body');
             var note = el('p', 'native-stub-note',
                 t('uplift.bench.extras_note',
-                  'Local only \u2014 the community leaderboard knows just the classic suites.'));
+                  'Local only - the community leaderboard only tracks the classic suites.'));
             note.dataset.i18n = 'uplift.bench.extras_note';
             note.dataset.en = note.textContent;               // U59 repair
             var search = el('input');
@@ -397,7 +397,7 @@ var EXTRAS = {
         var chip = el('div', 'acc-task-chip',
             EXTRAS.chip(s.rows, leaves));
         chip.title = t('uplift.bench.extras_limit',
-            'Sample limit {n} per subtask (harness default)').replace(
+            'Sample limit {n} per subtask - the harness applies it to every subtask.').replace(
                 '{n}', String(EXTRAS.LIMIT));
         card.appendChild(chip);
         if (st.selected[key]) {
@@ -594,11 +594,7 @@ var ACC = {
         // (oMLX Classic / LM-Eval); the lm-eval math shows on the harness
         // cards' own size options. The old radio row is gone.
         var engNote = el('p', 'native-stub-note', t('uplift.bench.engine_hint',
-            'oMLX Classic samples N questions total. LM-Eval (the community '
-            + 'harness lm-eval) runs N PER SUBTASK — MMLU has 57 subtasks, so '
-            + '30 becomes 1710 requests. The LM-Eval suites live in the '
-            + 'Additional suites section below; its request total is shown '
-            + 'under it.'));
+            'oMLX Classic samples N questions total. LM-Eval (the community lm-eval harness) runs N per subtask: MMLU has 57 subtasks, so 30 becomes 1710 requests. Pick LM-Eval suites under Additional suites below, where you can see the total request count.'));
         engNote.id = 'bench-acc-engine-hint';
         var totNote = el('p', 'native-stub-note'); totNote.id = 'bench-acc-engine-total';
         f.append(grid, engNote, totNote);
@@ -670,7 +666,7 @@ var ACC = {
             extRow,
             check('bench-acc-upload', t('uplift.bench.upload_results', 'Upload results to community leaderboard'), false),
             el('p', 'native-stub-note', t('uplift.bench.upload_hint',
-                'Off by default: a native run never posts to omlx.ai unless you check this.'))],
+                'Off by default: Uplift never posts results to omlx.ai unless you check this.'))],
             'acc_bench.config.advanced_options', 'Advanced options');
         f.appendChild(adv);
 
@@ -1182,7 +1178,7 @@ var ACC = {
         var idle = Date.now() - s.lastAct;
         if (idle <= ACC_STALL_MS) return '';
         return ' — ' + t('uplift.bench.board_stalled',
-                         'No progress events for {n}s')
+                         'No progress for {n}s')
             .replace('{n}', String(Math.round(idle / 1000)));
         // NO dataset.i18n here: a {placeholder} node would repaint raw (SAY-2c)
     },
@@ -1394,7 +1390,7 @@ var ACC = {
         if (stt === 'preparing') {
             var q = e.suiteQuiet[k];
             return q ? t('uplift.bench.board_preparing_quiet',
-                'Preparing dataset — lm-eval silent {n}s (download/build)')
+                'Preparing dataset - lm-eval silent for {n}s (download/build)')
                 .replace('{n}', q)
                 : t('uplift.bench.board_preparing', 'Preparing dataset…');
         }
@@ -1553,7 +1549,7 @@ var ACC = {
             var badges = '';
             // U68: the engine word told users nothing; badge the real names
             if (r.engine === 'harness') badges += ' [' + t('uplift.bench.badge_harness', 'LM-Eval') + ']';
-            else if (r.engine === 'classic') badges += ' [' + t('uplift.bench.badge_classic', 'Built-in') + ']';
+            else if (r.engine === 'classic') badges += ' [' + t('uplift.bench.badge_classic', 'oMLX Classic') + ']';
             if (r.external) badges += ' [' + t('acc_bench.results.external_badge', 'external') + ']';
             if (r.thinking_used) badges += ' [' + t('acc_bench.results.thinking_badge', 'thinking') + ']';
             // fa7b454: the limit a local run used is saved with the result
