@@ -13,7 +13,12 @@ users never see.
 
 ## Unreleased
 
+## [3.7] - 2026-12-05
+
 - **Friendlier docs and CLI text.** The README, the guides, `--help`, the man page and the command-line messages now use plain, active wording aimed at people new to Uplift. Commands, flags and error details are unchanged.
+- **Plain-language dashboard text.** Dashboard labels, hints and messages were reworded the same way, in English, and the Czech translation was refreshed to match. No behavior changed.
+
+*Verified against omlx up to v0.8.5.*
 
 ## [3.6] - 2026-12-02
 
