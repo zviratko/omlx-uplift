@@ -108,6 +108,27 @@ def test_stale_after_interval_or_finished_update(env):
     assert MU._stale(st, dl)
 
 
+def test_deleted_folder_drops_the_row_and_makes_state_stale(env):
+    # BUG-10: a saved update for a deleted folder must not keep a row,
+    # and the state must read as stale so the next visit re-checks.
+    import shutil
+    dl, _ = env
+    st = asyncio.run(MU.run_check())
+    assert MU.view(st)["pending"] == 1
+    assert not MU._stale(st, dl)
+
+    shutil.rmtree(dl.model_dir / "org" / "a")
+    v = MU.view(st)
+    assert v["pending"] == 0 and v["updates"] == []
+    assert MU._stale(st, dl)
+    # a repo whose folder still exists keeps its row
+    st["updates"]["org/b"] = {"files": 1, "size": 10, "sha": None}
+    assert [r["repo_id"] for r in MU.view(st)["updates"]] == ["org/b"]
+    # an ignore rule may outlive the folder on purpose
+    st2 = MU.set_ignore("org/a", "model")
+    assert MU.view(st2)["ignored_models"] == ["org/a"]
+
+
 def test_downloading_flag_is_the_in_flight_state(env):
     # user report 2026-11-19: the engine's has_unfinished_download() also
     # counts failed/cancelled, so the row sat on 'Downloading' after the

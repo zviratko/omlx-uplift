@@ -122,10 +122,28 @@ def _hub_sha(repo_id: str, token: str) -> str | None:
         return None
 
 
+def _folder_gone(dl, repo_id: str) -> bool:
+    """True when the repo's folder is gone from the download dir.
+
+    A saved update for a deleted folder must not keep offering a row
+    (BUG-10): the engine's own check already returns no update for it.
+    """
+    if dl is None:
+        return False
+    try:
+        return not (Path(dl.model_dir) / repo_id).is_dir()
+    except OSError:
+        return False
+
+
 def _stale(st: dict, dl) -> bool:
     at = st.get("checked_at")
     if not at or time.time() - at > INTERVAL_S:
         return True
+    # a listed repo's folder is gone: the saved row is out of date
+    for repo in (st.get("updates") or {}):
+        if _folder_gone(dl, repo):
+            return True
     # an update finished after the check: the listed row is out of date
     tasks = getattr(dl, "_tasks", None) or {}
     pending = st.get("updates") or {}
@@ -238,6 +256,8 @@ def view(st: dict) -> dict:
     dl = _downloader()
     rows = []
     for repo, u in sorted((st.get("updates") or {}).items()):
+        if _folder_gone(dl, repo):
+            continue                          # deleted folder: no row (BUG-10)
         busy = bool(dl) and _downloading(dl, repo)
         rows.append({"repo_id": repo, "files": u.get("files", 0), "size": u.get("size", 0),
                      "sha": u.get("sha"), "ignored": is_ignored(st, repo, u.get("sha")),
