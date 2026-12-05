@@ -49,7 +49,7 @@ def test_import_blowup_rides_the_file(tmp_path):
 def test_no_verdict_is_honest(tmp_path):
     exe = _fake_python(tmp_path, "exit 3")
     ok, detail = _verify_mount(exe, timeout=20)
-    assert not ok and "no verdict" in detail and "3" in detail
+    assert not ok and "without a result" in detail and "3" in detail
 
 
 def test_hanging_probe_times_out_and_kills_the_group(tmp_path):

@@ -37,7 +37,7 @@ def test_cmd_install_refuses_minor_mismatch(tmp_path, monkeypatch, capsys):
     rc = cli.cmd_install(["--python", sys.executable])
     assert rc == 1
     err = capsys.readouterr().err
-    assert "python minor mismatch" in err
+    assert "Python version mismatch" in err
     assert not (tmp_path / brewutil.PTH_NAME).exists()  # refused BEFORE write
 
 
