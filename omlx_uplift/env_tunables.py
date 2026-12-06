@@ -461,6 +461,9 @@ CATALOG: dict[str, dict] = {
         "desc": "Comma list of InfiniBand devices for MLX cluster workers."},
     "MLX_RANK": {"group": "cluster", "effect": "immediate", "default": "-1",
         "desc": "This worker's rank inside the cluster (set by the launcher)."},
+    "OMLX_COORDINATOR_ADDRESSES": {"group": "cluster", "effect": "immediate", "default": "",
+        "desc": "Comma list of rank-zero addresses, one per rank, so each rank of a cabled "
+                "mesh has its own route to rank zero (set by the cluster launcher)."},
     "OMLX_DISTRIBUTED_REQUEST_READ_TIMEOUT": {"group": "cluster", "effect": "model", "default": "300.0",
         "desc": "Seconds a distributed engine waits for a peer read before failing the step."},
     "MLX_MINIMAX_M3_ADAPTIVE_PREFILL_STEP": {"group": "prefill", "effect": "immediate", "default": "1",
@@ -601,6 +604,7 @@ TYPES: dict[str, str] = {
     # -- int
     "OMLX_DECODE_BURST_MAX_STEPS": "int",
     "MLX_RANK": "int",
+    "OMLX_COORDINATOR_ADDRESSES": "str",
     "MLX_MINIMAX_M3_ADAPTIVE_PREFILL_STEP_SIZE": "int",
     "MLX_MINIMAX_M3_ADAPTIVE_PREFILL_AFTER": "int",
     "MLX_MINIMAX_M3_ADAPTIVE_PREFILL_MIN_REMAINING": "int",

@@ -1,8 +1,8 @@
 diff --git a/omlx/process_memory_enforcer.py b/omlx/process_memory_enforcer.py
-index 34d44bc7..1a6950ae 100644
+index e5e9da3b..eaaa1cdf 100644
 --- a/omlx/process_memory_enforcer.py
 +++ b/omlx/process_memory_enforcer.py
-@@ -482,6 +482,8 @@ class ProcessMemoryEnforcer:
+@@ -483,6 +483,8 @@ class ProcessMemoryEnforcer:
          # admission control. Updated on every poll iteration.
          self._pressure_level: str = "ok"
          self._over_ceiling_polls: int = 0
@@ -11,7 +11,7 @@ index 34d44bc7..1a6950ae 100644
          # Consecutive hard-pressure polls we have deferred destructive
          # enforcement while a fat Metal buffer pool drains at the next
          # prefill chunk / step boundary. See the grace check in
-@@ -1021,7 +1023,11 @@ class ProcessMemoryEnforcer:
+@@ -1024,7 +1026,11 @@ class ProcessMemoryEnforcer:
              mlx_bytes = active + mx.get_cache_memory()
              fresh = True
          own = max(active, phys - unreleased_graphics_bytes(mlx_bytes, fresh=fresh))
@@ -24,7 +24,7 @@ index 34d44bc7..1a6950ae 100644
  
      def _external_process_bytes(self) -> int:
          """Memory of models served from their own processes (Splash)."""
-@@ -1358,6 +1364,69 @@ class ProcessMemoryEnforcer:
+@@ -1361,6 +1367,69 @@ class ProcessMemoryEnforcer:
          except (TypeError, ValueError):
              return 0
  
@@ -88,13 +88,31 @@ index 34d44bc7..1a6950ae 100644
 +        last = getattr(self, "_pool_only_reclaim_at", 0.0)
 +        if now - last < self._POOL_ONLY_RECLAIM_INTERVAL_S:
 +            return
-+        if self._request_scheduler_cache_reclaim(0):
++        if self._request_scheduler_cache_reclaim(0, relieves=True):
 +            self._pool_only_reclaim_at = now
 +
-     def _request_scheduler_cache_reclaim(self, freed_hot: int) -> int:
-         """Ask each scheduler to run its step-boundary Metal cache clear.
- 
-@@ -1775,11 +1844,16 @@ class ProcessMemoryEnforcer:
+     def _request_scheduler_cache_reclaim(
+         self, freed_hot: int, relieves: bool = False
+     ) -> int:
+@@ -1771,23 +1840,31 @@ class ProcessMemoryEnforcer:
+         hard = int(ceiling * self._hard_threshold)
+         # Reclaim decoded CPU images before pausing admission or evicting
+         # models. Request-owned references may remain, so remeasure usage.
+-        pool = 0
++        # raw_pool is upstream's #5992 reading (the whole MLX cache, sampled
++        # here); `pool` below is this patch's reclaimable pool behind the
++        # level. Keep them apart: the relief check must use the raw reading.
++        raw_pool = 0
+         if current >= soft:
+-            pool = self._pool_bytes()
++            raw_pool = self._pool_bytes()
+             dropped_images = await asyncio.to_thread(clear_image_decode_cache)
+             if dropped_images:
+-                pool = self._pool_bytes()
++                raw_pool = self._pool_bytes()
+                 current = self._current_usage_bytes()
+         prev_level = self._pressure_level
+         # Admission may follow a dynamic ceiling, but emergency aborts must
          # use the stable physical cap, as the prefill guard already does.
          abort_limit = self._get_abort_limit_bytes()
          emergency_limit = abort_limit if abort_limit > 0 else ceiling
@@ -113,7 +131,7 @@ index 34d44bc7..1a6950ae 100644
              new_level = "soft"
          else:
              new_level = "hard"
-@@ -1796,6 +1870,7 @@ class ProcessMemoryEnforcer:
+@@ -1804,6 +1881,7 @@ class ProcessMemoryEnforcer:
              logger.info(
                  f"Memory pressure level: {prev_level} -> {new_level} "
                  f"(current={_format_gb(current)}, "
@@ -121,7 +139,16 @@ index 34d44bc7..1a6950ae 100644
                  f"soft={_format_gb(soft)}, hard={_format_gb(hard)}, "
                  f"ceiling={_format_gb(ceiling)})"
              )
-@@ -1844,9 +1919,10 @@ class ProcessMemoryEnforcer:
+@@ -1820,7 +1898,7 @@ class ProcessMemoryEnforcer:
+             < self._PRESSURE_RECLAIM_GRACE_POLLS_MAX
+         ):
+             requested = self._request_scheduler_cache_reclaim(
+-                0, relieves=new_level == "hard" and current - pool < hard
++                0, relieves=new_level == "hard" and current - raw_pool < hard
+             )
+             if requested:
+                 self._pressure_reclaim_grace_polls += 1
+@@ -1854,9 +1932,10 @@ class ProcessMemoryEnforcer:
              if freed_hot > 0:
                  current = self._current_usage_bytes()
                  emergency = self._is_emergency_pressure(current, emergency_limit)
@@ -134,7 +161,7 @@ index 34d44bc7..1a6950ae 100644
                      recovered_level = "soft"
                  else:
                      recovered_level = "hard"
-@@ -1864,6 +1940,9 @@ class ProcessMemoryEnforcer:
+@@ -1874,6 +1953,9 @@ class ProcessMemoryEnforcer:
                      self._propagate_memory_limit()
  
          if new_level == "ok":
@@ -144,7 +171,7 @@ index 34d44bc7..1a6950ae 100644
              # Still walk the store-cache cap so it can recover toward
              # max_num_seqs while pressure stays low (#1383).
              self._walk_store_cache_caps()
-@@ -1874,7 +1953,7 @@ class ProcessMemoryEnforcer:
+@@ -1884,7 +1966,7 @@ class ProcessMemoryEnforcer:
          target = soft
  
          async with self._engine_pool._lock:
@@ -153,7 +180,7 @@ index 34d44bc7..1a6950ae 100644
                  pending = self._engine_pool._find_pending_unload_ready_locked()
                  if pending is not None:
                      await self._engine_pool._unload_pending_if_idle_locked(pending)
-@@ -2041,9 +2120,10 @@ class ProcessMemoryEnforcer:
+@@ -2051,9 +2133,10 @@ class ProcessMemoryEnforcer:
          post_ceiling = self._get_hard_limit_bytes()
          post_soft = int(post_ceiling * self._soft_threshold) if post_ceiling > 0 else 0
          post_hard = int(post_ceiling * self._hard_threshold) if post_ceiling > 0 else 0
@@ -167,10 +194,10 @@ index 34d44bc7..1a6950ae 100644
          else:
              post_level = "hard"
 diff --git a/omlx/scheduler.py b/omlx/scheduler.py
-index 6cc878f9..73ba9241 100644
+index 3b1111d7..41f76572 100644
 --- a/omlx/scheduler.py
 +++ b/omlx/scheduler.py
-@@ -5758,6 +5758,30 @@ class Scheduler:
+@@ -5944,6 +5944,30 @@ class Scheduler:
              self, "_last_mlx_cache_memory_bytes", 0
          )
  
@@ -201,7 +228,7 @@ index 6cc878f9..73ba9241 100644
      def _hot_cache_cpu_bytes(self) -> int:
          """Return serialized hot-cache bytes safe to exclude from phys guard."""
          config = getattr(self, "config", None)
-@@ -16030,6 +16054,12 @@ class Scheduler:
+@@ -16393,6 +16417,12 @@ class Scheduler:
          # enforcer (only acts when the scheduler is idle).
          self._process_pending_reclaim()
  
@@ -215,10 +242,43 @@ index 6cc878f9..73ba9241 100644
          # entry triggers the deferred batch_generator.remove(uid) on the
          # inference thread. Inflight entries are left for a later step.
 diff --git a/tests/test_process_memory_enforcer.py b/tests/test_process_memory_enforcer.py
-index 2984bd8d..018bc75e 100644
+index 4b79ea04..b56bf1f0 100644
 --- a/tests/test_process_memory_enforcer.py
 +++ b/tests/test_process_memory_enforcer.py
-@@ -3302,8 +3302,11 @@ class TestPressureReclaimGrace:
+@@ -3304,6 +3304,9 @@ class TestPressureReclaimGrace:
+     async def test_pool_below_floor_that_covers_the_overage_defers_abort(
+         self, enforcer
+     ):
++        # pool-aware-memory-pressure: the level already discounts the pool,
++        # so this reading is "ok" (no grace poll is spent) and the pool-only
++        # reclaim clears the sub-floor pool instead.
+         gb = 1024**3
+         engine = self._busy_setup(enforcer)
+         with (
+@@ -3322,7 +3325,8 @@ class TestPressureReclaimGrace:
+         engine.abort_all_requests.assert_not_awaited()
+         shrink.assert_not_called()
+         engine.scheduler.request_pressure_reclaim.assert_called_once()
+-        assert enforcer._pressure_reclaim_grace_polls == 1
++        assert enforcer._pressure_level == "ok"
++        assert enforcer._pressure_reclaim_grace_polls == 0
+ 
+     @pytest.mark.asyncio
+     async def test_pool_cleared_after_the_usage_reading_does_not_abort(
+@@ -3354,7 +3358,11 @@ class TestPressureReclaimGrace:
+             ):
+                 await enforcer._check_and_enforce()
+         engine.abort_all_requests.assert_not_awaited()
+-        engine.scheduler.request_pressure_reclaim.assert_called_once()
++        # pool-aware-memory-pressure: the 2.5 GB pool is discounted from the
++        # reading, so the level stays soft and the hard path never runs; the
++        # pool already reads 0 here, so no reclaim is requested either.
++        assert enforcer._pressure_level == "soft"
++        engine.scheduler.request_pressure_reclaim.assert_not_called()
+ 
+     @pytest.mark.asyncio
+     async def test_soft_pressure_reclaims_pool_before_evicting_idle_model(
+@@ -3382,8 +3390,11 @@ class TestPressureReclaimGrace:
              mock_mx.get_cache_memory.return_value = 20 * gb
              await enforcer._check_and_enforce()
  
@@ -232,7 +292,7 @@ index 2984bd8d..018bc75e 100644
          mock_engine_pool._unload_engine.assert_not_awaited()
  
      @pytest.mark.asyncio
-@@ -3412,3 +3415,84 @@ async def test_image_cache_reclaim_remeasures_retained_request_memory(mock_engin
+@@ -3492,3 +3503,84 @@ async def test_image_cache_reclaim_remeasures_retained_request_memory(mock_engin
          assert active_image.getpixel((0, 0)) == (0, 0, 255)
      finally:
          images.clear_image_decode_cache()

@@ -593,9 +593,12 @@ var TP = {
                               forceLm: false, external: null } };
         panel.appendChild(this.form());
         var status = statusLine('bench-tp-status');
+        // SYNC-1 run 50: acceleration flags + drafter note (renderFeatures)
+        var features = el('div', 'bench-features'); features.id = 'bench-tp-features';
+        features.hidden = true;
         var results = el('div', 'bench-results'); results.id = 'bench-tp-results';
         var history = el('div', 'bench-results'); history.id = 'bench-tp-history';
-        panel.append(status, results, history);
+        panel.append(status, features, results, history);
         this.loadModels();
         this.discover();
         PF.discover();   // the prefill lane has its own registry to reattach to
@@ -923,6 +926,7 @@ var TP = {
         this.setButtons();
         var rw = gid('bench-tp-results');
         if (rw) rw.replaceChildren();
+        this.renderFeatures(null);   // a new run starts without the old flags
         var rel = busyLabel(gid('bench-tp-run'));
         try {
             var out = await d.postJson(api() + '/bench/start', body);
@@ -1029,6 +1033,12 @@ var TP = {
         } else if (ev.type === 'error') {
             this.renderStatus(String(ev.message || 'error'), true);
             this.finish();
+        } else if (ev.type === 'features') {
+            // SYNC-1 run 50 (upstream 522446bf #6037): the server reports
+            // the acceleration flags that really apply to this run, the
+            // drafter it attached, and the drafter features that are on in
+            // settings but did not attach (the run measures without them).
+            this.renderFeatures(ev);
         } else if (ev.type === 'upload_done') {
             if (ev.data && ev.data.error) {
                 this.renderStatus(t('uplift.bench.upload_failed', 'Upload failed') + ': ' + ev.data.error, true);
@@ -1077,6 +1087,31 @@ var TP = {
         var k = keys[reason] || ['bench.upload_skipped.reason_default',
             'These results were not uploaded to omlx.ai community benchmarks.'];
         return t(k[0], k[1]);
+    },
+
+    // Classic's _bench.html features box: flags line (+ drafter name) and
+    // the amber 'no drafter attached' line. Labels are classic's catalog
+    // keys, resolved through the merged locale. null clears the box.
+    renderFeatures: function (ev) {
+        var box = gid('bench-tp-features');
+        if (!box) return;
+        var flags = ev && Array.isArray(ev.features) ? ev.features : [];
+        var off = ev && Array.isArray(ev.unattached) ? ev.unattached : [];
+        var kids = [];
+        if (flags.length) {
+            var line = t('bench.upload.flags_label', 'Acceleration flags') + ': '
+                + flags.map(function (f) { return f.label || f.key; }).join(', ');
+            if (ev.drafter) line += ' (' + ev.drafter + ')';
+            kids.push(el('p', 'native-stub-note', line));
+        }
+        if (off.length) {
+            kids.push(el('p', 'native-stub-note warn-text',
+                t('bench.results.drafter_not_attached',
+                    '{features} is on in settings, but no drafter attached. This run measures without it.')
+                    .replace('{features}', off.join(', '))));
+        }
+        box.replaceChildren.apply(box, kids);
+        box.hidden = !kids.length;
     },
 
     renderStatus: function (msg, isError) {
