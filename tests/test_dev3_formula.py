@@ -89,6 +89,13 @@ class FormulaContract(unittest.TestCase):
         # own log path — var/ is shared with vanilla omlx
         self.assertIn("omlx-dev.log", self.src)
 
+    def test_service_runs_as_interactive_process(self):
+        # parity with upstream #5936 (tests/test_homebrew_formula.py
+        # TestFormulaService): launchd must not throttle the board
+        start = self.src.index("  service do")
+        block = self.src[start:self.src.index("\n  end", start)]
+        self.assertIn("process_type :interactive", block)
+
     def test_service_uses_renamed_binary(self):
         m = re.search(r'bin_path = opt_bin/"([^"]+)"', self.src)
         self.assertTrue(m, "service run command not found")

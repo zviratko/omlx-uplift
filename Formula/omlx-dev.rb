@@ -205,6 +205,10 @@ class OmlxDev < Omlx
     SH
     keep_alive true
     working_dir var
+    # Parity with the vanilla formula (jundot/omlx#5936): without a
+    # ProcessType key launchd throttles the job's CPU and I/O, and decode
+    # stalls when other processes load the CPU. Interactive lifts that.
+    process_type :interactive
     log_path var/"log/omlx-dev.log"
     error_log_path var/"log/omlx-dev.log"
     environment_variables PATH:           std_service_path_env,
