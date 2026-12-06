@@ -125,8 +125,13 @@ const GS_MAP = {
 // the key is never round-tripped: the server only reads it when it is in
 // model_fields_set, so omission KEEPS whatever the operator set on the classic
 // page. Sending the nested GET shape back through the flat save would corrupt it.
+// SYNC-1 run 50 (upstream c22ebdd8 #5974): hf_token is the Hugging Face token
+// stored in settings. The GET reports only huggingface.token_set, never the
+// value, and classic saves it with its own one-key POST (saveHfToken), not in
+// saveGlobalSettings(). A full-flat save must never carry it: an empty value
+// CLEARS the stored token. The settings row is tracked as UP-73.
 const GS_PAYLOAD_SKIP = new Set(['base_path', 'api_key', 'ui_dashboard_layout',
-    'ui_custom_theme']);
+    'ui_custom_theme', 'hf_token']);
 
 /* Integration keys whose save payload carries the integrations_ prefix;
    the others (markitdown_*, web_search_*) save bare — classic parity,

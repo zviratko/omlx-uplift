@@ -125,8 +125,10 @@ test('payload skip list stays minimal', () => {
     // ui_dashboard_layout: classic's saved block layout — Uplift must not
     // round-trip it (omitting = "keep" server-side). Everything else in
     // the GlobalSettingsRequest schema must stay MAPPED and reachable.
+    // hf_token (SYNC-1 run 50, upstream #5974): a secret the GET never
+    // returns; an empty value in a full save would clear the stored token.
     assert.deepStrictEqual([...skip].sort(),
-        ['api_key', 'base_path', 'ui_custom_theme', 'ui_dashboard_layout']);
+        ['api_key', 'base_path', 'hf_token', 'ui_custom_theme', 'ui_dashboard_layout']);
 });
 
 // P1A-8: model-settings editor parity. Every ModelSettingsRequest field must
