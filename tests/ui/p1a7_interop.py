@@ -18,6 +18,10 @@ that were absent from the file (upstream c8213a1 #5337: splash_activations
 with the value the GET reported as effective is not payload drift and passes
 with a note.
 
+SYNC-1 run 50 exception, secrets: a key the GET reports only as a `<k>_set`
+flag (huggingface.token, upstream c22ebdd8 #5974) materializes as "" while the
+flag is false. Only that exact pair passes; a non-empty value still fails.
+
 SYNC-1 run 35 exception, the retire direction: when a vendored patch is
 retired and its fields deleted from the server (upstream merged our #5076 as
 a single toggle; the PR draft's language keys died with it), the stale keys
@@ -120,6 +124,14 @@ def main():
                     continue
                 if k not in b and k in a and norm(a[k]) == norm(g.get(k)):
                     notes.append(f"{sec}.{k} materialized (server default)")
+                    continue
+                # SYNC-1 run 50 (upstream c22ebdd8 #5974): a SECRET the GET
+                # reports only as a `<k>_set` flag (huggingface.token ->
+                # token_set). Its default materializes as "" while the flag
+                # says unset; any non-empty value still fails.
+                if (k not in b and k in a and a[k] == ""
+                        and g.get(k + "_set") is False):
+                    notes.append(f"{sec}.{k} materialized (empty secret, GET reports {k}_set=false)")
                     continue
                 if k in b and k not in a and k not in g:
                     notes.append(f"{sec}.{k} dropped (server no longer owns it)")

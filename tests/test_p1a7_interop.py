@@ -125,6 +125,39 @@ def test_materialized_server_default_passes_with_note(tmp_path, monkeypatch, cap
     assert json.loads(settings.read_text())["integrations"]["splash_activations"] == "bf16"
 
 
+def test_materialized_empty_secret_passes_only_when_flag_is_unset(tmp_path, monkeypatch, capsys):
+    # SYNC-1 run 50 (upstream c22ebdd8 #5974): the GET reports the stored HF
+    # token only as huggingface.token_set; save() writes the default "".
+    original = json.dumps({"huggingface": {"endpoint": ""}}).encode()
+    got = {"huggingface": {"endpoint": "", "token_set": False}}
+
+    def apply_post(settings):
+        d = json.loads(settings.read_text())
+        d["huggingface"]["token"] = ""
+        settings.write_text(json.dumps(d))
+
+    rc, out, settings = _drive_round_trip(tmp_path, monkeypatch, capsys,
+                                          original, got, apply_post)
+    assert rc == 0
+    assert "huggingface.token materialized (empty secret" in out
+
+
+def test_materialized_secret_with_a_value_still_fails(tmp_path, monkeypatch, capsys):
+    original = json.dumps({"huggingface": {"endpoint": ""}}).encode()
+    got = {"huggingface": {"endpoint": "", "token_set": False}}
+
+    def apply_post(settings):
+        d = json.loads(settings.read_text())
+        d["huggingface"]["token"] = "x"
+        settings.write_text(json.dumps(d))
+
+    rc, out, settings = _drive_round_trip(tmp_path, monkeypatch, capsys,
+                                          original, got, apply_post)
+    assert rc == 1
+    assert "huggingface.token changed or removed" in out
+    assert settings.read_bytes() == original
+
+
 def test_added_key_with_foreign_value_still_fails(tmp_path, monkeypatch, capsys):
     # The exception is ONLY for the server's own reported effective value:
     # a key that appears with something the GET never said is payload drift.
