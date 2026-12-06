@@ -169,14 +169,15 @@ def test_vocab_carries_the_pair():
 
 
 def test_section_titles_current():
-    """GS-TAB grouping (user 2026-10-11): Server / Auth / Models / Resource
-    Management / Integrations / Advanced — the spec titles and the en
-    locale must agree, or tabs render stale labels."""
+    """GS-TAB grouping (user 2026-10-11): Server / Auth / TLS / Models /
+    Resource Management / Integrations / Advanced — the spec titles and the
+    en locale must agree, or tabs render stale labels. (TLS added by
+    SYNC-1 run 52, upstream ec8ba8e1 #5835.)"""
     js = open(os.path.join(ROOT, "omlx_uplift", "static",
                            "uplift_gsys.js")).read()
     heads = re.findall(r"\{t: '([^']+)'\}", js)
     heads = [h for h in heads if h != "Title"]          # doc-comment example
-    want = ["Server", "Auth", "Models", "Resource Management",
+    want = ["Server", "Auth", "TLS", "Models", "Resource Management",
             "Integrations", "Advanced"]
     assert heads == want, heads
     import json
