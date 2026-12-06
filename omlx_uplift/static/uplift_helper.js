@@ -409,6 +409,7 @@ async function renderHelperModels() {
     // renders from the flag, so the card still shows a real command with no
     // secret in the page; the copy button resolves the thunk below.
     const ccConn = { host: stats.host, port: stats.port,
+                     scheme: stats.scheme,   // #5835: 'https' + TLS port when on
                      apiKeySet: !!stats.api_key_set };
     const ccReal = () => {
         // cloud mode needs no token at all - classic's builder returns the bare

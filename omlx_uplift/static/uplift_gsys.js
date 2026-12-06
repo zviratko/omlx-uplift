@@ -87,6 +87,22 @@ const GS_LABELS = {
         aliases_hint: 'Names this server answers to, separated by spaces or new lines.',
         levels: [['error','Error'],['warning','Warning'],['info','Info'],
                  ['debug','Debug'],['trace','Trace']] },
+    // SYNC-1 run 52 (upstream ec8ba8e1 #5835): classic's TLS section
+    // (_settings.html settings-tls). GS_LABELS literals stay byte-equal to
+    // classic's EN values (pinned in globalspec.test.cjs); translations ride
+    // uplift.gs.tls.* in the 11 locale files. The _placeholder paths are
+    // paths, not prose - gsLocalize skips them, classic ships them verbatim.
+    tls: { enabled: 'Enable TLS',
+        enabled_hint: 'Serve the public HTTPS listener on the configured host and TLS port. The local HTTP listener stays on loopback. A server restart is required.',
+        port: 'HTTPS port',
+        port_hint: 'Port for the public HTTPS listener. It must differ from the local HTTP port.',
+        cert_file: 'Certificate chain (PEM path)',
+        cert_file_hint: 'PEM file with the server certificate first, then any intermediates.',
+        cert_file_placeholder: '/path/to/chain.pem',
+        key_file: 'Private key (PEM path)',
+        key_file_hint: 'PEM file with the matching private key. Restrict it to your user (chmod 600).',
+        key_file_placeholder: '/path/to/key.pem',
+        san_hint: 'The certificate must include every DNS name or IP that remote clients use. Local clients keep using loopback HTTP.' },
     model: { dirs: 'Model Directories', ph_primary: '/path/to/models',
         ph_additional: 'Additional directory…',
         fallback: 'Model Fallback', fallback_desc: C.tf('uplift.ui.alias_to_use_when_the_requested_model_is_unavail', 'Alias to use when the requested model is unavailable.'),
@@ -250,6 +266,9 @@ let gsRestartPending = false;   // queued edits were saved; server restart still
 let gsForceArmed = false;       // detection said "no supervisor"; next click = FORCE
 const GS_RESTART_FIELDS = new Set([
     'host', 'port',
+    // SYNC-1 run 52 (upstream ec8ba8e1 #5835): the HTTPS listener binds at
+    // launch, so classic badges the whole TLS section restart-required.
+    'tls_enabled', 'tls_port', 'tls_cert_file', 'tls_key_file',
     'max_concurrent_requests',   // conditional — gsRestartField()
     'mcp_config', 'distributed_inference_enabled']);
 // SYNC-1: classic-parity restart semantics for one conditional member.
@@ -2106,6 +2125,33 @@ const GS_SPEC = [
         body.append(skRow);
         render();
         body.append(list, form);
+    }},
+
+    // SYNC-1 run 52 (upstream ec8ba8e1 #5835): classic's TLS section sits
+    // between server and model (_settings.html nav settings-tls). The HTTPS
+    // listener binds at launch, so every row carries the restart chip
+    // (classic badges the section header; uplift's idiom is the per-row
+    // chip, precedent distributed_inference_enabled). The server-side
+    // validate() additionally rejects tls_port == HTTP port and TLS together
+    // with distributed inference — classic has no client mirror for those,
+    // the save answers 400 with the reason, so we don't invent one.
+    {t: 'TLS'},
+    {sec: 'tls', lab: 'tls.enabled', hint: 'tls.enabled_hint', ctl: {
+        k: 'tog', field: 'enabled', flat: 'tls_enabled'}, opts: {badge: true}},
+    {sec: 'tls', lab: 'tls.port', hint: 'tls.port_hint', ctl: {
+        k: 'num', field: 'port', flat: 'tls_port', min: 1, max: 65535},
+        opts: {badge: true}},
+    {sec: 'tls', lab: 'tls.cert_file', hint: 'tls.cert_file_hint', ctl: {
+        k: 'text', field: 'cert_file', flat: 'tls_cert_file',
+        ph: 'tls.cert_file_placeholder'}, opts: {badge: true}},
+    {sec: 'tls', lab: 'tls.key_file', hint: 'tls.key_file_hint', ctl: {
+        k: 'text', field: 'key_file', flat: 'tls_key_file',
+        ph: 'tls.key_file_placeholder'}, opts: {badge: true}},
+    {x: (body, L) => {   // classic's SAN note — a bare dim paragraph row
+        const p = document.createElement('div');
+        p.className = 'dim'; p.style.padding = '10px 16px';
+        p.textContent = L.tls.san_hint;
+        body.append(p);
     }},
 
     {t: 'Models'},

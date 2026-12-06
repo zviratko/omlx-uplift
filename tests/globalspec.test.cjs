@@ -245,6 +245,53 @@ test('run 35: say card literals and splash max_concurrent keys match classic', {
     assert.strictEqual(m[2], cat[K + 'enabled_hint'], 'say.enabled_hint drifted from classic');
 });
 
+/* ---- SYNC-1 run 52: TLS section mirror (upstream ec8ba8e1 #5835) ---- */
+/* Classic added a settings-tls card whose four fields ride the FLAT request
+   keys tls_* into a nested `tls` GET section. GS_LABELS cannot read the
+   mounted catalog (it is built at script load), so the EN literals must stay
+   byte-equal to classic's EN values — the same copy-drift class the say pin
+   above guards, and the reason uplift.gs.tls.* locale copies exist. */
+test('run 52: TLS literals and GS_MAP entries match classic', { skip: !HAS_CLASSIC && 'no classic checkout (set OMLX_SRC or create ~/git/omlx-upstream)' }, () => {
+    const i18nRels = [
+        ['apps', 'omlx-web', 'omlx_web', 'i18n', 'en.json'],
+        ['omlx', 'admin', 'i18n', 'en.json'],
+    ];
+    let catPath = null;
+    for (const rel of i18nRels)
+        if (fs.existsSync(path.join(ROOT, ...rel))) { catPath = path.join(ROOT, ...rel); break; }
+    assert.ok(catPath, 'classic i18n en.json located');
+    const cat = JSON.parse(fs.readFileSync(catPath, 'utf8'));
+    const K = 'settings.tls.';
+    const KEYS = ['section_label', 'enabled', 'enabled_hint', 'port', 'port_hint',
+        'cert_file', 'cert_file_hint', 'cert_file_placeholder',
+        'key_file', 'key_file_hint', 'key_file_placeholder', 'san_hint'];
+    for (const k of KEYS)
+        assert.ok(typeof cat[K + k] === 'string' && cat[K + k].length, K + k + ' missing');
+    // GS_LABELS.tls literals are byte-equal to classic's EN values.
+    const gsys = fs.readFileSync(
+        path.join(__dirname, '..', 'omlx_uplift', 'static', 'uplift_gsys.js'), 'utf8');
+    const blk = gsys.match(/\n    tls: \{([\s\S]*?)\},\n/);
+    assert.ok(blk, 'GS_LABELS.tls block present');
+    const lits = {};
+    for (const m of blk[1].matchAll(/(\w+): '((?:[^'\\]|\\.)*)'/g)) lits[m[1]] = m[2];
+    for (const k of ['enabled', 'enabled_hint', 'port', 'port_hint', 'cert_file',
+                     'cert_file_hint', 'cert_file_placeholder', 'key_file',
+                     'key_file_hint', 'key_file_placeholder', 'san_hint'])
+        assert.strictEqual(lits[k], cat[K + k], `GS_LABELS.tls.${k} drifted from classic EN`);
+    // The four flat request keys map onto the nested tls GET section and are
+    // restart fields (the HTTPS listener binds at launch).
+    for (const [flat, field] of [['tls_enabled', 'enabled'], ['tls_port', 'port'],
+                                 ['tls_cert_file', 'cert_file'], ['tls_key_file', 'key_file']]) {
+        assert.deepStrictEqual(GSPEC.GS_MAP[flat], ['tls', field], flat + ' GS_MAP entry');
+        assert.ok(!GSPEC.GS_PAYLOAD_SKIP.has(flat), flat + ' must stay reachable in the save');
+        assert.ok(new RegExp("'" + flat + "'").test(
+            gsys.match(/const GS_RESTART_FIELDS = new Set\(\[([\s\S]*?)\]\);/)[1]),
+            flat + ' missing from GS_RESTART_FIELDS');
+    }
+    // classic's GET reports the section verbatim (paths, not secrets).
+    assert.ok(/"tls": \{\s*"enabled"/.test(routes), 'GS GET tls section shape moved');
+});
+
 // P1A-7 interop: Uplift-style global-settings round-trip against the REAL
 // oMLX must leave settings.json untouched. Skips (exit 2) when no local
 // oMLX answers, so CI without a running server stays green.

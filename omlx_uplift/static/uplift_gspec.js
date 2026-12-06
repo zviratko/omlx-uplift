@@ -26,6 +26,13 @@ const GS_MAP = {
     gpu_keep_warm_idle_window: ['server','gpu_keep_warm_idle_window'],
     distributed_inference_enabled: ['server','distributed_inference_enabled'],
     max_audio_upload_size: ['server','max_audio_upload_size'],
+    // SYNC-1 run 52 (upstream ec8ba8e1 #5835): HTTPS listener. Classic's
+    // saveGlobalSettings() sends these four flat keys; the server persists a
+    // nested `tls` section and the GS GET reports it back (paths, not
+    // secrets - no _set flag). All four need a restart (listener binds at
+    // launch), so they join GS_RESTART_FIELDS.
+    tls_enabled: ['tls','enabled'], tls_port: ['tls','port'],
+    tls_cert_file: ['tls','cert_file'], tls_key_file: ['tls','key_file'],
     model_dirs: ['model','model_dirs'], model_fallback: ['model','model_fallback'],
     hide_helper_models: ['model','hide_helper_models'],
     idle_timeout_seconds: ['idle_timeout','idle_timeout_seconds'],
@@ -424,7 +431,11 @@ function claudeCodeCommand(cc, conn, opts) {
     const ph = 'select-a-model';
     const token = mask ? ((c.apiKey || c.apiKeySet) ? '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022' : '') : c.apiKey;
     const parts = [
-        `${shellEnv('ANTHROPIC_BASE_URL', 'http://' + displayHostFor(c.host) + ':' + port)}`,
+        // SYNC-1 run 52 (upstream ec8ba8e1 #5835): with TLS on, /admin/api/stats
+        // reports scheme 'https' and switches port to the TLS port; classic
+        // builds this line from stats.scheme. Fallback 'http' keeps pre-#5835
+        // servers (no scheme field) rendering the old URL.
+        `${shellEnv('ANTHROPIC_BASE_URL', (c.scheme || 'http') + '://' + displayHostFor(c.host) + ':' + port)}`,
     ];
     if (token) parts.push(shellEnv('ANTHROPIC_AUTH_TOKEN', token));
     parts.push(shellEnv('ANTHROPIC_DEFAULT_OPUS_MODEL', (cc || {}).opus_model || ph));

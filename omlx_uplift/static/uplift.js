@@ -184,14 +184,17 @@ window.Uplift._usageGlue = {
    and the Engine Versions inventory over stats.engines (classic
    _engine_versions.html, Jinja-rendered there — same data, client-side
    here). Labels reuse classic catalog keys; URLs are built exactly like
-   classic: http://<displayHost>:<port>[/v1]. */
+   classic: <scheme>://<displayHost>:<port>[/v1] — since #5835 the scheme
+   and the TLS port come from stats (stats.port switches to the HTTPS port
+   when the TLS listener is on; server-info stays the plain HTTP port). */
 (function () {
-    let info = null, alias = '';
+    let info = null, alias = '', conn = null;
     const dispHost = () => alias && info && (info.aliases || []).includes(alias)
         ? alias : ((info && (info.aliases || [])[0]) || (info && info.host) || '127.0.0.1');
     function paint() {
         if (!info) return;
-        const base = 'http://' + dispHost() + ':' + (info.port || '');
+        const base = ((conn && conn.scheme) || 'http') + '://'
+            + dispHost() + ':' + ((conn && conn.port) || info.port || '');
         const open = $('api-openai'), cl = $('api-claude');
         if (open) open.textContent = base + '/v1';
         if (cl) cl.textContent = base;
@@ -225,6 +228,10 @@ window.Uplift._usageGlue = {
         }; };
     cp('api-copy-openai', 'api-openai'); cp('api-copy-claude', 'api-claude');
     fetchJson(`${API}/admin/api/stats`).then(d => {
+        // #5835: stats carries scheme + the TLS-aware port; re-paint the
+        // endpoint rows with them (older servers send neither → 'http' +
+        // server-info port, the pre-TLS shape).
+        if (d) { conn = { scheme: d.scheme, port: d.port }; paint(); }
         const host = $('api-engines'); if (!host) return;
         const eng = (d && d.engines) || {};
         const keys = Object.keys(eng);
