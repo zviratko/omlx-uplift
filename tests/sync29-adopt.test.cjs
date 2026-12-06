@@ -66,8 +66,15 @@ test('lora row: labels come from the mounted classic catalog, zero new keys', ()
 test('lora row: an unusable adapter is disabled unless it is the saved pick', () => {
     const src = STATIC('uplift_mmeditor.js');
     // classic: :disabled="!!a.problem && a.path !== modelSettings.lora_adapter"
-    assert.match(src, /if \(a && a\.problem && a\.path !== cur\) el\.disabled = true;/,
+    assert.match(src, /const loraOff = a => !!a\.problem && a\.path !== cur;/,
+        'one predicate, classic loraAdapterDisabled');
+    assert.match(src, /if \(a && loraOff\(a\)\) el\.disabled = true;/,
         'the option stays visible so the stored value never silently vanishes');
+    // SYNC-1 run 50 (upstream f4c04f42 #6033): a refused adapter is labelled
+    // 'name · Unsupported' through classic's catalog key
+    assert.match(src,
+        /loraOff\(a\)\s*\? \[a\.id, C\.tf\('modal\.model_settings\.lora_adapter_unsupported', 'Unsupported'\)\]\.join\(' · '\)/,
+        'a disabled option says why, like classic');
     // classic loraAdapterOptions: a saved path outside the folders still shows
     assert.match(src,
         /const listed = cur && !adapters\.some\(a => a\.path === cur\)[\s\S]{0,90}id: cur, path: cur, problem: null/,
@@ -156,7 +163,7 @@ test('run 29: the mirror tip carries every classic key this run wired in', () =>
     const keys = [
         'modal.model_settings.lora_adapter', 'modal.model_settings.lora_adapter_hint',
         'modal.model_settings.lora_adapter_none', 'modal.model_settings.lora_adapter_info',
-        'modal.model_settings.lora_adapter_empty',
+        'modal.model_settings.lora_adapter_empty', 'modal.model_settings.lora_adapter_unsupported',
         'models.detail.lora_info', 'bench.upload_skipped.reason_lora_adapter',
         'cluster.common.copied',
     ];

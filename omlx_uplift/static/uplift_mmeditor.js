@@ -1950,10 +1950,15 @@ function renderEditorFields(container) {
             const listed = cur && !adapters.some(a => a.path === cur)
                 ? [{ id: cur, path: cur, problem: null }] : [];
             const opts = listed.concat(adapters);
-            // classic loraAdapterLabel: name · r<rank> · <size>
-            const loraLabel = a => [a.id]
-                .concat(a.rank ? ['r' + a.rank] : [])
-                .concat(a.size_formatted ? [a.size_formatted] : []).join(' · ');
+            // classic loraAdapterLabel: name · r<rank> · <size>. SYNC-1 run
+            // 50 (upstream f4c04f42 #6033): a refused adapter (disabled
+            // below) reads 'name · Unsupported' instead.
+            const loraOff = a => !!a.problem && a.path !== cur;
+            const loraLabel = a => loraOff(a)
+                ? [a.id, C.tf('modal.model_settings.lora_adapter_unsupported', 'Unsupported')].join(' · ')
+                : [a.id]
+                    .concat(a.rank ? ['r' + a.rank] : [])
+                    .concat(a.size_formatted ? [a.size_formatted] : []).join(' · ');
             const loraGrid = grid();
             const loraRow = seBind('select', 'lora_adapter', {
                 label: C.tf('modal.model_settings.lora_adapter', 'LoRA Adapter'),
@@ -1967,7 +1972,7 @@ function renderEditorFields(container) {
             const loraSel = loraRow.querySelector('select');
             if (loraSel) for (const el of [...loraSel.options]) {
                 const a = opts.find(z => String(z.path) === el.value);
-                if (a && a.problem && a.path !== cur) el.disabled = true;
+                if (a && loraOff(a)) el.disabled = true;
             }
             // classic reads the info/problem lines from the LOADED list only,
             // so a path that is not on disk stays a bare selected option.
