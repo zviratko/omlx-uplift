@@ -125,6 +125,47 @@ def test_materialized_server_default_passes_with_note(tmp_path, monkeypatch, cap
     assert json.loads(settings.read_text())["integrations"]["splash_activations"] == "bf16"
 
 
+def test_materialized_section_passes_with_note(tmp_path, monkeypatch, capsys):
+    # SYNC-1 run 52 (upstream ec8ba8e1 #5835): the key-level materialization
+    # rule at SECTION level. The tls dataclass is new at the tip, so the
+    # first save after the upgrade writes a section the file never carried,
+    # with exactly the values the GET reported as effective.
+    original = json.dumps({"server": {"port": 8001}}).encode()
+    got = {"server": {"port": 8001},
+           "tls": {"enabled": False, "port": 8443, "cert_file": "", "key_file": ""}}
+
+    def apply_post(settings):
+        d = json.loads(settings.read_text())
+        d["tls"] = dict(got["tls"])
+        settings.write_text(json.dumps(d))
+
+    rc, out, settings = _drive_round_trip(tmp_path, monkeypatch, capsys,
+                                          original, got, apply_post)
+    assert rc == 0
+    assert "section tls materialized (server default)" in out
+    assert "8443" not in out          # names only, never values
+    assert json.loads(settings.read_text())["tls"]["enabled"] is False
+
+
+def test_materialized_section_with_foreign_value_still_fails(tmp_path, monkeypatch, capsys):
+    # The exception is narrow: a section that appears carrying something the
+    # GET never reported stays RED (and the bytes are restored).
+    original = json.dumps({"server": {"port": 8001}}).encode()
+    got = {"server": {"port": 8001},
+           "tls": {"enabled": False, "port": 8443, "cert_file": "", "key_file": ""}}
+
+    def apply_post(settings):
+        d = json.loads(settings.read_text())
+        d["tls"] = {"enabled": True, "port": 9443, "cert_file": "/x", "key_file": "/y"}
+        settings.write_text(json.dumps(d))
+
+    rc, out, settings = _drive_round_trip(tmp_path, monkeypatch, capsys,
+                                          original, got, apply_post)
+    assert rc == 1
+    assert "section tls changed shape" in out
+    assert settings.read_bytes() == original
+
+
 def test_materialized_empty_secret_passes_only_when_flag_is_unset(tmp_path, monkeypatch, capsys):
     # SYNC-1 run 50 (upstream c22ebdd8 #5974): the GET reports the stored HF
     # token only as huggingface.token_set; save() writes the default "".

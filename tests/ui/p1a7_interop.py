@@ -28,7 +28,12 @@ a single toggle; the PR draft's language keys died with it), the stale keys
 stay in settings.json until the first save drops them. A key that DISAPPEARS
 while the GET never reported it is the file converging to the server's own
 state - accepted with a note, like materialization. Any value change, any
-deletion of a key the server still reports, and any new section still fails.
+deletion of a key the server still reports, and any new section whose values
+do not match what the GET reported still fails. SYNC-1 run 52 (upstream
+ec8ba8e1 #5835) extends the materialization to the SECTION level: a section
+the file never carried that appears with exactly the GET-reported effective
+values is the server serializing a new dataclass default (tls) - accepted
+with a note.
 
 The test only rewrites settings.json with its own content via the API.
 On any post-save failure or mismatch it restores the original bytes and
@@ -113,6 +118,16 @@ def main():
         notes = []
         for sec in sorted(set(before) | set(after)):
             b, a = before.get(sec), after.get(sec)
+            # SYNC-1 run 52 (upstream ec8ba8e1 #5835): the key-level
+            # materialization rule at SECTION level. A section absent from the
+            # file before the save that APPEARS carrying exactly the values
+            # the GET reported as effective is the server serializing a new
+            # dataclass default (tls). A section that disappears, changes a
+            # value, or changes shape any other way still fails.
+            if (sec not in before and isinstance(a, dict)
+                    and norm(a) == norm(got.get(sec))):
+                notes.append(f"section {sec} materialized (server default)")
+                continue
             if not isinstance(b, dict) or not isinstance(a, dict):
                 if norm(b) != norm(a):
                     ok = False
