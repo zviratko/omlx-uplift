@@ -13,6 +13,12 @@ users never see.
 
 ## Unreleased
 
+## [3.8] - 2026-12-07
+
+- Followed upstream changes.
+
+*Verified against omlx up to v0.8.6rc1.*
+
 ## [3.7] - 2026-12-05
 
 - **Friendlier docs and CLI text.** The README, the guides, `--help`, the man page and the command-line messages now use plain, active wording aimed at people new to Uplift. Commands, flags and error details are unchanged.
