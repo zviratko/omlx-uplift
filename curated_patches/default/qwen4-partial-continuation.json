@@ -1,0 +1,5 @@
+{
+  "description": "The Qwen4 chat shim rejected every request that ends in a partial assistant message, so the Decision bench and partial chat continuations failed on Qwen4 models with 'This model cannot continue a partial assistant message.' The shim now continues the final assistant turn: the prompt renders up to the open assistant turn and the partial content follows as data tokens, with no closing tags. Same fix shape as the deepseek_v41 partial-continuation fix upstream (32bfc494).",
+  "source": {"kind": "file"},
+  "scope": "both"
+}
