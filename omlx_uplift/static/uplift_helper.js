@@ -750,6 +750,16 @@ async function renderHelperModels() {
     ssdField.append(ssdWarn);
     exGrid.append(ssdField);
 
+    // SYNC-1 run 54 (upstream b38cc186 #6100): classic's Splash card gained a
+    // sparse KV memory limit for models that read KV blocks back from the SSD.
+    // Empty sends null (Splash's own floor); the server rejects values <= 0.
+    // Labels ride classic's i18n keys through the mounted catalog, so all
+    // locales follow with no uplift copies.
+    exGrid.append(integField(
+        C.tf('settings.integrations.splash.sparse_kv_memory', 'Sparse KV memory'),
+        C.tf('settings.integrations.splash.sparse_kv_memory_hint', 'RAM that Qwen3.8-Flash-Next and Qwen4-35B-A3B keep for the KV blocks they read back from the SSD. A larger cache saves SSD reads in long sessions. Empty uses Splash\'s minimum. Needs Splash 1.4.0 or later and applies the next time the model loads.'),
+        splashNumber('splash_sparse_kv_memory_gb', 1)));
+
     // SYNC-1 run 35 (upstream f062a272 #5582): classic's Splash card gained a
     // concurrent-request limit. Auto sends null (Splash's own default of 4);
     // the server accepts 1-8. Labels ride classic's i18n keys through the

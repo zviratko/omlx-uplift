@@ -245,6 +245,39 @@ test('run 35: say card literals and splash max_concurrent keys match classic', {
     assert.strictEqual(m[2], cat[K + 'enabled_hint'], 'say.enabled_hint drifted from classic');
 });
 
+/* ---- SYNC-1 run 54: splash sparse KV memory (upstream b38cc186 #6100) ---- */
+/* Classic's integrations panel gained a sparse_kv_memory row pair. The helper
+   row reads the keys through the mounted catalog, so pin that classic's keys
+   exist and that uplift's EN fallback literals are byte-equal to classic's EN
+   values (the copy-drift class sync-label-drift.py sweeps). */
+test('run 54: splash sparse_kv literals match classic', { skip: !HAS_CLASSIC && 'no classic checkout (set OMLX_SRC or create ~/git/omlx-upstream)' }, () => {
+    const i18nRels = [
+        ['apps', 'omlx-web', 'omlx_web', 'i18n', 'en.json'],
+        ['omlx', 'admin', 'i18n', 'en.json'],
+    ];
+    let catPath = null;
+    for (const rel of i18nRels)
+        if (fs.existsSync(path.join(ROOT, ...rel))) { catPath = path.join(ROOT, ...rel); break; }
+    assert.ok(catPath, 'classic i18n en.json located');
+    const cat = JSON.parse(fs.readFileSync(catPath, 'utf8'));
+    const S = 'settings.integrations.splash.';
+    for (const k of ['sparse_kv_memory', 'sparse_kv_memory_hint'])
+        assert.ok(typeof cat[S + k] === 'string' && cat[S + k].length, S + k + ' missing');
+    const helper = fs.readFileSync(
+        path.join(__dirname, '..', 'omlx_uplift', 'static', 'uplift_helper.js'), 'utf8');
+    const m = helper.match(
+        /C\.tf\('settings\.integrations\.splash\.sparse_kv_memory', '([^']*)'\)/);
+    assert.ok(m, "helper row reads C.tf('settings.integrations.splash.sparse_kv_memory')");
+    assert.strictEqual(m[1], cat[S + 'sparse_kv_memory'],
+        'sparse_kv_memory fallback drifted from classic');
+    const h = helper.match(
+        /C\.tf\('settings\.integrations\.splash\.sparse_kv_memory_hint', '((?:[^'\\]|\\.)*)'\)/);
+    assert.ok(h, "helper row reads C.tf('settings.integrations.splash.sparse_kv_memory_hint')");
+    // JS single-quote unescape: \' and \\ only (the literal has no other escapes)
+    assert.strictEqual(h[1].replace(/\\(['\\])/g, '$1'), cat[S + 'sparse_kv_memory_hint'],
+        'sparse_kv_memory_hint fallback drifted from classic');
+});
+
 /* ---- SYNC-1 run 52: TLS section mirror (upstream ec8ba8e1 #5835) ---- */
 /* Classic added a settings-tls card whose four fields ride the FLAT request
    keys tls_* into a nested `tls` GET section. GS_LABELS cannot read the

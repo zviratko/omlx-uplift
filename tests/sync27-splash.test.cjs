@@ -90,6 +90,12 @@ test('GB numbers: empty=Auto, min rule, rollback, shared error line', () => {
         'classic min=1 for the memory limit');
     assert.ok(src.includes("splashNumber('splash_ssd_cache_gb', 0)"),
         'classic min=0 for the SSD cache (0 turns it off)');
+    // run 54 (upstream b38cc186 #6100): classic's saveSplashSize call passes
+    // min=1 for the sparse KV row, and the row rides classic's i18n keys.
+    assert.ok(src.includes("splashNumber('splash_sparse_kv_memory_gb', 1)"),
+        'classic min=1 for the sparse KV memory limit');
+    assert.ok(src.includes("C.tf('settings.integrations.splash.sparse_kv_memory'"),
+        'sparse KV label must resolve through classic catalog keys');
 });
 
 test('classic EN texts are copied verbatim (fragments of the concatenations)', () => {
