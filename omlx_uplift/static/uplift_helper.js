@@ -865,7 +865,9 @@ function upUpdateCheck() {
         chip.target = '_blank';
         chip.rel = 'noopener noreferrer';
         chip.hidden = true;
-        anchor.insertAdjacentElement('afterend', chip);
+        // PERF-1: the profile dropdown owns the slot right of uptime
+        const after = document.getElementById('dd-perf') || anchor;
+        after.insertAdjacentElement('afterend', chip);
     }
     HG.fetchJson(`${API}/admin/api/update-check`).then(d => {
         // classic fetches with no referrer and silently ignores failures

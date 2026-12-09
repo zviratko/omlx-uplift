@@ -1370,5 +1370,16 @@
  "uplift.dl.search_failed": "Сбой поиска: {err}",
  "uplift.patches.dev_vanilla_label": "VANILLA OMLX:",
  "uplift.patches.dev_vanilla_running": "запущен",
- "uplift.patches.dev_vanilla_stopped": "не запущен"
+ "uplift.patches.dev_vanilla_stopped": "не запущен",
+ "uplift.perf.title": "Профиль производительности oMLX",
+ "uplift.perf.performance": "Максимальная производительность",
+ "uplift.perf.balanced": "Сбалансированный",
+ "uplift.perf.efficiency": "Высокая экономичность",
+ "uplift.perf.performance_desc": "Полная скорость: производительные ядра и полный приоритет GPU. Самое высокое энергопотребление.",
+ "uplift.perf.balanced_desc": "Максимальная производительность от сети, высокая экономичность от батареи.",
+ "uplift.perf.efficiency_desc": "Запускает oMLX как фоновую задачу: энергоэффективные ядра, низкий приоритет GPU, более медленное чтение с диска. Генерация примерно в 4 раза медленнее, энергопотребление примерно в 4 раза ниже. Тесты и загрузка моделей тоже медленнее.",
+ "uplift.perf.now_battery": "от батареи, действует высокая экономичность",
+ "uplift.perf.now_ac": "от сети, действует максимальная производительность",
+ "uplift.perf.set": "Профиль производительности: {profile}",
+ "uplift.perf.failed": "Не удалось изменить профиль производительности: {error}"
 }

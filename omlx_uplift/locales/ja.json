@@ -1373,5 +1373,16 @@
  "uplift.dl.search_failed": "検索に失敗: {err}",
  "uplift.patches.dev_vanilla_label": "VANILLA OMLX:",
  "uplift.patches.dev_vanilla_running": "稼働中",
- "uplift.patches.dev_vanilla_stopped": "停止中"
+ "uplift.patches.dev_vanilla_stopped": "停止中",
+ "uplift.perf.title": "oMLX のパフォーマンスプロファイル",
+ "uplift.perf.performance": "最大パフォーマンス",
+ "uplift.perf.balanced": "バランス",
+ "uplift.perf.efficiency": "高効率",
+ "uplift.perf.performance_desc": "フルスピード: パフォーマンスコアと最大の GPU 優先度。消費電力が最も高くなります。",
+ "uplift.perf.balanced_desc": "電源接続時は最大パフォーマンス、バッテリー駆動時は高効率。",
+ "uplift.perf.efficiency_desc": "oMLX をバックグラウンドタスクとして実行します: 効率コア、低い GPU 優先度、遅いディスク読み込み。生成は約 4 倍遅くなり、消費電力は約 4 分の 1 になります。ベンチマークとモデルの読み込みも遅くなります。",
+ "uplift.perf.now_battery": "バッテリー駆動中、高効率が有効",
+ "uplift.perf.now_ac": "電源接続中、最大パフォーマンスが有効",
+ "uplift.perf.set": "パフォーマンスプロファイル: {profile}",
+ "uplift.perf.failed": "パフォーマンスプロファイルを変更できませんでした: {error}"
 }

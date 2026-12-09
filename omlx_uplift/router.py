@@ -48,6 +48,7 @@ from .routers.requests import (
 )
 from .routers.policy import (
     RetentionRequest, get_env_overrides, get_retention, put_env_overrides, set_retention,
+    PerfProfileRequest, get_perf_profile, set_perf_profile,
 )
 from .routers.patches import (
     PatchAddRequest, PatchApproveRequest, PatchConfigRequest, PatchIdRequest, PatchVersionRequest, _patch_tree_root,

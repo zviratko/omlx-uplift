@@ -1385,5 +1385,16 @@
  "uplift.dl.search_failed": "검색 실패: {err}",
  "uplift.patches.dev_vanilla_label": "VANILLA OMLX:",
  "uplift.patches.dev_vanilla_running": "실행 중",
- "uplift.patches.dev_vanilla_stopped": "실행되지 않음"
+ "uplift.patches.dev_vanilla_stopped": "실행되지 않음",
+ "uplift.perf.title": "oMLX 성능 프로필",
+ "uplift.perf.performance": "최대 성능",
+ "uplift.perf.balanced": "균형",
+ "uplift.perf.efficiency": "고효율",
+ "uplift.perf.performance_desc": "최고 속도: 성능 코어와 최대 GPU 우선순위. 전력 소비가 가장 높습니다.",
+ "uplift.perf.balanced_desc": "전원 연결 시 최대 성능, 배터리 사용 시 고효율.",
+ "uplift.perf.efficiency_desc": "oMLX를 백그라운드 작업으로 실행합니다: 효율 코어, 낮은 GPU 우선순위, 느린 디스크 읽기. 생성 속도는 약 4배 느리고 전력 소비는 약 4배 낮습니다. 벤치마크와 모델 로드도 느려집니다.",
+ "uplift.perf.now_battery": "배터리 사용 중, 고효율 적용",
+ "uplift.perf.now_ac": "전원 연결 중, 최대 성능 적용",
+ "uplift.perf.set": "성능 프로필: {profile}",
+ "uplift.perf.failed": "성능 프로필을 변경할 수 없습니다: {error}"
 }

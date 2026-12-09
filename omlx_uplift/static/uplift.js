@@ -304,6 +304,7 @@ async function loadLocale(lang) {
         if (typeof renderSkinsMenu === 'function' && SKIN_BASES.size) renderSkinsMenu();
         CH.relabelExplore();   // JS-built labels (chips, cell titles) too
         updateModeLabels(); // UPLOADER-1: mode badges are JS-built, same re-label need
+        renderPerfChip();   // PERF-1: chip label + item tooltips are JS-built
         document.documentElement.lang = lg;
     };
     const vstamp = document.documentElement.dataset.vstamp || '';
@@ -1086,6 +1087,82 @@ $('btn-motion').onclick = () => {
     prefs.motion = document.documentElement.dataset.motion === 'off' ? 'auto' : 'off';
     C.savePrefs(localStorage, prefs); applyPrefs();
 };
+
+/* PERF-1: performance profile dropdown right of the uptime chip. The server
+   switches the macOS scheduling policy of its own process (perf_profile.py):
+   max performance = default, high efficiency = background task (efficiency
+   cores, GPU at background priority, throttled disk), balanced = max
+   performance on AC power and high efficiency on battery. The chip shows the
+   chosen profile; the warn tint marks that the server runs throttled NOW
+   (`applied` is what the OS reports, not what was asked). Hidden when the
+   server has no route (older build) or is not macOS. */
+// var, not let/const: applyCatalog (loadLocale) can call renderPerfChip
+// before this section has run; a let/const read there is a TDZ throw.
+var perfState = null;
+var PERF_EN = {
+    performance: 'Max performance', balanced: 'Balanced', efficiency: 'High efficiency',
+    performance_desc: 'Full speed: performance cores and full GPU priority. Highest power draw.',
+    balanced_desc: 'Max performance on AC power, high efficiency on battery.',
+    efficiency_desc: 'Runs oMLX as a background task: efficiency cores, low GPU priority, slower disk reads. About 4x slower generation and about 4x lower power draw. Benchmarks and model loads are slower too.',
+};
+function perfText(key) { return C.tf('uplift.perf.' + key, PERF_EN[key]); }
+function renderPerfChip() {
+    const wrap = $('dd-perf'), chip = $('chip-perf');
+    if (!wrap || !chip || !PERF_EN) return;
+    for (const a of $('dd-perf-menu').querySelectorAll('a')) {
+        a.title = perfText(a.dataset.perf + '_desc');
+        a.classList.toggle('active', !!perfState && a.dataset.perf === perfState.profile);
+    }
+    const d = perfState;
+    if (!d || !d.supported) { wrap.hidden = true; return; }
+    wrap.hidden = false;
+    const throttled = d.applied === 'efficiency';
+    chip.textContent = perfText(d.profile) + ' \u25BE';
+    chip.classList.toggle('chip-perf-eco', throttled);
+    let tip = C.tf('uplift.perf.title', 'oMLX performance profile') + ': ' + perfText(d.profile);
+    if (d.profile === 'balanced')
+        tip += ' - ' + (throttled
+            ? C.tf('uplift.perf.now_battery', 'on battery, high efficiency is active')
+            : C.tf('uplift.perf.now_ac', 'on AC power, max performance is active'));
+    chip.title = tip;
+}
+async function pollPerf() {
+    try { perfState = await fetchJson(`${API}/uplift/api/perf-profile`); }
+    catch (_) { perfState = null; }   // no route / no session: chip stays hidden
+    renderPerfChip();
+}
+{
+    const wrap = $('dd-perf'), menu = $('dd-perf-menu'), chip = $('chip-perf');
+    let t = null;
+    chip.onclick = e => {
+        e.preventDefault(); clearTimeout(t); menu.hidden = !menu.hidden;
+        if (!menu.hidden) pollPerf();
+    };
+    wrap.addEventListener('mouseleave', () => { clearTimeout(t); t = setTimeout(() => { menu.hidden = true; }, 250); });
+    wrap.addEventListener('mouseenter', () => clearTimeout(t));
+    for (const a of menu.querySelectorAll('a'))
+        a.addEventListener('click', async e => {
+            e.preventDefault();
+            menu.hidden = true;
+            if (perfState && a.dataset.perf === perfState.profile) return;
+            chip.disabled = true;
+            try {
+                perfState = await postJson(`${API}/uplift/api/perf-profile`, { profile: a.dataset.perf });
+                toast(C.tf('uplift.perf.set', 'Performance profile: {profile}')
+                    .replace('{profile}', perfText(perfState.profile)));
+            } catch (err) {
+                toast(C.tf('uplift.perf.failed', 'Could not change the performance profile: {error}')
+                    .replace('{error}', D.errText(err)), 'error');
+            } finally { chip.disabled = false; renderPerfChip(); }
+        });
+    document.addEventListener('click', e => {
+        if (!menu.hidden && !wrap.contains(e.target)) menu.hidden = true;
+    });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') menu.hidden = true; });
+    pollPerf();
+    // balanced flips with the power source; 60 s is enough for a chip tint
+    setInterval(() => { if (!document.hidden) pollPerf(); }, 60000);
+}
 
 /* ---------------- user skins (skin system v1) ----------------------------
    Skins are CSS-only themes the user drops into ~/.omlx/uplift/skins/ as a

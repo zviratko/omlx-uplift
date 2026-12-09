@@ -32,7 +32,9 @@ OWNED_PREFIXES = ("uplift.req.", "uplift.layout.retention_", "uplift.env.",
                   # STATUS-SPLIT (2026-10-25): the three-view nav labels and
                   # the About page. Both batches shipped in all 10 overlays,
                   # so they are cross-locale enforced from now on.
-                  "uplift.tab.", "uplift.about.", "uplift.layout.")
+                  "uplift.tab.", "uplift.about.", "uplift.layout.",
+                  # PERF-1: header performance profile dropdown
+                  "uplift.perf.")
 
 
 def _locale(lang):

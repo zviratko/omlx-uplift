@@ -151,3 +151,34 @@ async def put_env_overrides(
             results[name] = "restart_server"
     env_tunables.save_overrides(data)
     return {"results": results, **env_tunables.snapshot()}
+
+
+class PerfProfileRequest(BaseModel):
+    profile: str
+
+
+@api_router.get("/perf-profile")
+async def get_perf_profile(is_admin: bool = Depends(require_admin)):
+    """PERF-1: current performance profile of the server process (header
+    dropdown). Read-only: `applied` is what the OS reports right now."""
+    from ..perf_profile import get_controller
+
+    return await asyncio.to_thread(get_controller().snapshot)
+
+
+@api_router.post("/perf-profile")
+async def set_perf_profile(
+    req: PerfProfileRequest, is_admin: bool = Depends(require_admin)
+):
+    """PERF-1: switch the profile live (no restart) and persist it."""
+    from ..perf_profile import get_controller
+
+    try:
+        return await asyncio.to_thread(get_controller().set, req.profile)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from None
+    except RuntimeError as e:
+        raise HTTPException(status_code=501, detail=str(e)) from None
+    except OSError as e:
+        raise HTTPException(status_code=500,
+                            detail=f"the OS refused the change: {e}") from None

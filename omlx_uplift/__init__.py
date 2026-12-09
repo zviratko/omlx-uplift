@@ -111,6 +111,15 @@ def _wrap_lifespan(app) -> None:
         except Exception:
             logging.getLogger("omlx_uplift").exception(
                 "fast sampler start failed (dashboard keeps 5 s cadence)")
+        # PERF-1: re-apply a stored performance profile (no-op on the
+        # default profile and off macOS). Best-effort: never blocks serving.
+        try:
+            from .perf_profile import get_controller as _perf
+
+            await asyncio.to_thread(_perf().boot)
+        except Exception:
+            logging.getLogger("omlx_uplift").exception(
+                "performance profile restore failed (server runs at default)")
         # DEV-11: AUTO UPDATE — TRACK HEAD check. Own daemon thread so a
         # slow git fetch never delays serving; the hook itself is fully
         # guarded and does nothing at all unless the opt-in flag is ON.

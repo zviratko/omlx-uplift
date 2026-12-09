@@ -1370,5 +1370,16 @@
  "uplift.dl.search_failed": "搜尋失敗：{err}",
  "uplift.patches.dev_vanilla_label": "VANILLA OMLX:",
  "uplift.patches.dev_vanilla_running": "執行中",
- "uplift.patches.dev_vanilla_stopped": "未執行"
+ "uplift.patches.dev_vanilla_stopped": "未執行",
+ "uplift.perf.title": "oMLX 效能設定檔",
+ "uplift.perf.performance": "最高效能",
+ "uplift.perf.balanced": "平衡",
+ "uplift.perf.efficiency": "高能效",
+ "uplift.perf.performance_desc": "全速執行：效能核心與最高 GPU 優先順序。耗電量最高。",
+ "uplift.perf.balanced_desc": "接上電源時最高效能，使用電池時高能效。",
+ "uplift.perf.efficiency_desc": "將 oMLX 作為背景工作執行：節能核心、低 GPU 優先順序、較慢的磁碟讀取。生成速度約慢 4 倍，耗電量約低 4 倍。效能測試與模型載入也會變慢。",
+ "uplift.perf.now_battery": "使用電池，高能效已生效",
+ "uplift.perf.now_ac": "接上電源，最高效能已生效",
+ "uplift.perf.set": "效能設定檔：{profile}",
+ "uplift.perf.failed": "無法變更效能設定檔：{error}"
 }

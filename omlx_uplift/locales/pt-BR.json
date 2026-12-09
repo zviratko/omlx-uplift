@@ -1374,5 +1374,16 @@
  "uplift.dl.search_failed": "Falha na pesquisa: {err}",
  "uplift.patches.dev_vanilla_label": "VANILLA OMLX:",
  "uplift.patches.dev_vanilla_running": "em execução",
- "uplift.patches.dev_vanilla_stopped": "não está em execução"
+ "uplift.patches.dev_vanilla_stopped": "não está em execução",
+ "uplift.perf.title": "Perfil de desempenho do oMLX",
+ "uplift.perf.performance": "Desempenho máximo",
+ "uplift.perf.balanced": "Equilibrado",
+ "uplift.perf.efficiency": "Alta eficiência",
+ "uplift.perf.performance_desc": "Velocidade total: núcleos de desempenho e prioridade total de GPU. Maior consumo de energia.",
+ "uplift.perf.balanced_desc": "Desempenho máximo na tomada, alta eficiência na bateria.",
+ "uplift.perf.efficiency_desc": "Executa o oMLX como tarefa em segundo plano: núcleos de eficiência, baixa prioridade de GPU, leituras de disco mais lentas. Geração cerca de 4x mais lenta e consumo cerca de 4x menor. Testes e carregamento de modelos também ficam mais lentos.",
+ "uplift.perf.now_battery": "na bateria, alta eficiência ativa",
+ "uplift.perf.now_ac": "na tomada, desempenho máximo ativo",
+ "uplift.perf.set": "Perfil de desempenho: {profile}",
+ "uplift.perf.failed": "Não foi possível alterar o perfil de desempenho: {error}"
 }

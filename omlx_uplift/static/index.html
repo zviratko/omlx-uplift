@@ -30,6 +30,16 @@
         <span class="chip" id="chip-temp" hidden title="Max CPU/GPU temp, 60 s" data-i18n-title="uplift.chip.temp">—</span>
         <span class="chip" id="chip-tgs" hidden title="Live token rate: in = prompt prefill, out = generation" data-i18n-title="uplift.chip.tgs">—</span>
         <span class="chip" id="chip-uptime">—</span>
+        <!-- PERF-1: performance profile of the server process (uplift.js
+             perf section); hidden until GET /perf-profile answers on macOS -->
+        <span class="dd dd-perf" id="dd-perf" hidden>
+            <button class="chip chip-perf" id="chip-perf" type="button" title="oMLX performance profile" data-i18n-title="uplift.perf.title" aria-haspopup="true">—</button>
+            <span class="dd-menu dd-perf-menu" id="dd-perf-menu" hidden>
+                <a href="#" data-perf="performance" data-i18n="uplift.perf.performance">Max performance</a>
+                <a href="#" data-perf="balanced" data-i18n="uplift.perf.balanced">Balanced</a>
+                <a href="#" data-perf="efficiency" data-i18n="uplift.perf.efficiency">High efficiency</a>
+            </span>
+        </span>
         <!-- gateway status only exists for the ?api= dev proxy mode; native
              hosting IS the server, so the old 'direct' chip stays hidden -->
         <span class="chip" id="chip-gateway" title="Mock gateway status" data-i18n-title="uplift.chip.gateway" hidden>—</span>

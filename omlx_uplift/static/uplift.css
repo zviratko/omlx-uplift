@@ -4092,6 +4092,15 @@ main.grid-stack > .grid-stack-item > .grid-stack-item-content > .card-frame.metr
 }
 .chip.up-update-chip[hidden] { display: none; }
 
+/* --- PERF-1: performance profile dropdown (header, right of uptime) ---- */
+.dd.dd-perf[hidden] { display: none; }   /* inline-flex beats the hidden attr */
+.chip.chip-perf { cursor: pointer; white-space: nowrap; }
+.chip.chip-perf:disabled { cursor: progress; opacity: .6; }
+header.top .chip.chip-perf:hover { background: var(--hdr-hover); }
+/* server runs as a background task right now: warn tint, like a lamp */
+header.top .chip.chip-perf-eco, .chip.chip-perf-eco { color: var(--warn); border-color: var(--warn); }
+.dd-menu.dd-perf-menu { min-width: 170px; }
+
 /* ===== UP-20/UP-30 lane (snapshot actions, profile depth) ===== */
 /* lane-mmeditor.css — UP-20 (1,2,3) + UP-30 editor-lane additions.
    Merge into uplift.css (owner: orchestrator). EVERY selector here is NEW

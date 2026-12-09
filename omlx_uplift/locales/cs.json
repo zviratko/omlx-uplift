@@ -1370,5 +1370,16 @@
  "uplift.dl.search_failed": "Hledání se nezdařilo: {err}",
  "uplift.patches.dev_vanilla_label": "VANILLA OMLX:",
  "uplift.patches.dev_vanilla_running": "běží",
- "uplift.patches.dev_vanilla_stopped": "neběží"
+ "uplift.patches.dev_vanilla_stopped": "neběží",
+ "uplift.perf.title": "Výkonnostní profil oMLX",
+ "uplift.perf.performance": "Maximální výkon",
+ "uplift.perf.balanced": "Vyvážený",
+ "uplift.perf.efficiency": "Vysoká úspornost",
+ "uplift.perf.performance_desc": "Plná rychlost: výkonná jádra a plná priorita GPU. Nejvyšší spotřeba.",
+ "uplift.perf.balanced_desc": "Maximální výkon při napájení ze sítě, vysoká úspornost na baterii.",
+ "uplift.perf.efficiency_desc": "Spouští oMLX jako úlohu na pozadí: úsporná jádra, nízká priorita GPU, pomalejší čtení z disku. Generování je asi 4x pomalejší a spotřeba asi 4x nižší. Benchmarky a načítání modelů jsou také pomalejší.",
+ "uplift.perf.now_battery": "na baterii, je aktivní vysoká úspornost",
+ "uplift.perf.now_ac": "na síti, je aktivní maximální výkon",
+ "uplift.perf.set": "Výkonnostní profil: {profile}",
+ "uplift.perf.failed": "Výkonnostní profil nelze změnit: {error}"
 }

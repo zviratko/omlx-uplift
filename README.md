@@ -10,7 +10,7 @@ Uplift sits alongside oMLX and gives you a live status board, voice chat, voice 
 
 ## What you get on top of oMLX
 
-- **Live status board.** Watch running requests, tokens per second, memory, cache hits, power, and temperature in real time. Charts keep 30 days of history: drag to zoom into a range, click any title to open a graph full size, and arrange the cards however you like.
+- **Live status board.** Watch running requests, tokens per second, memory, cache hits, power, and temperature in real time. Charts keep 30 days of history: drag to zoom into a range, click any title to open a graph full size, and arrange the cards however you like. A menu next to the uptime switches oMLX between max performance, balanced (full speed on AC power, background mode on battery), and high efficiency (runs as a macOS background task, about 4x slower at about 4x lower power).
 - **Chat with voice.** Listen to replies read aloud as they stream, and talk back using push-to-talk or hands-free mode with a local speech model. You can also attach files, search and pin conversations, branch from any earlier answer, and inspect context usage on every reply.
 - **Presets and profiles.** Save your full chat setup (prompt, sampling, thinking, web search, and voice) as a reusable preset. Create multiple profiles for one model (like `creative` and `precise`) and call each profile as its own model name from any API client.
 - **Voices.** Clone a voice from a short audio clip or use built-in macOS system voices. Any client that supports the OpenAI audio API can call them, for example `Qwen3-TTS:Jake`.
