@@ -1376,13 +1376,9 @@
  "uplift.patches.dev_vanilla_stopped": "停止中",
  "uplift.perf.title": "oMLX のパフォーマンスプロファイル",
  "uplift.perf.performance": "最大パフォーマンス",
- "uplift.perf.balanced": "バランス",
- "uplift.perf.efficiency": "高効率",
- "uplift.perf.performance_desc": "フルスピード: パフォーマンスコアと最大の GPU 優先度。消費電力が最も高くなります。",
- "uplift.perf.balanced_desc": "電源接続時は最大パフォーマンス、バッテリー駆動時は高効率。",
- "uplift.perf.efficiency_desc": "oMLX をバックグラウンドタスクとして実行します: 効率コア、低い GPU 優先度、遅いディスク読み込み。生成は約 4 倍遅くなり、消費電力は約 4 分の 1 になります。ベンチマークとモデルの読み込みも遅くなります。",
- "uplift.perf.now_battery": "バッテリー駆動中、高効率が有効",
- "uplift.perf.now_ac": "電源接続中、最大パフォーマンスが有効",
+ "uplift.perf.background": "バックグラウンド",
+ "uplift.perf.performance_desc": "GPU とパフォーマンスコアでフルスピード。最速で、生成トークンあたりの電力量も最小です。",
+ "uplift.perf.background_desc": "oMLX を macOS のバックグラウンドタスクとして実行します: 生成とモデルの読み込みは遅くなり、発熱とファンの音は減り、GPU は他のアプリに空きます。バッテリーは節約されません: トークンあたりの電力量は少し増えます。",
  "uplift.perf.set": "パフォーマンスプロファイル: {profile}",
  "uplift.perf.failed": "パフォーマンスプロファイルを変更できませんでした: {error}"
 }

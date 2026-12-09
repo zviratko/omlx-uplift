@@ -1373,13 +1373,9 @@
  "uplift.patches.dev_vanilla_stopped": "neběží",
  "uplift.perf.title": "Výkonnostní profil oMLX",
  "uplift.perf.performance": "Maximální výkon",
- "uplift.perf.balanced": "Vyvážený",
- "uplift.perf.efficiency": "Vysoká úspornost",
- "uplift.perf.performance_desc": "Plná rychlost: výkonná jádra a plná priorita GPU. Nejvyšší spotřeba.",
- "uplift.perf.balanced_desc": "Maximální výkon při napájení ze sítě, vysoká úspornost na baterii.",
- "uplift.perf.efficiency_desc": "Spouští oMLX jako úlohu na pozadí: úsporná jádra, nízká priorita GPU, pomalejší čtení z disku. Generování je asi 4x pomalejší a spotřeba asi 4x nižší. Benchmarky a načítání modelů jsou také pomalejší.",
- "uplift.perf.now_battery": "na baterii, je aktivní vysoká úspornost",
- "uplift.perf.now_ac": "na síti, je aktivní maximální výkon",
+ "uplift.perf.background": "Na pozadí",
+ "uplift.perf.performance_desc": "Plná rychlost na GPU a výkonných jádrech. Nejrychlejší a zároveň nejméně energie na vygenerovaný token.",
+ "uplift.perf.background_desc": "Spouští oMLX jako úlohu macOS na pozadí: pomalejší generování a načítání modelů, méně tepla a hluku ventilátorů a GPU zůstává volné pro jiné aplikace. Baterii nešetří: každý token stojí o něco více energie.",
  "uplift.perf.set": "Výkonnostní profil: {profile}",
  "uplift.perf.failed": "Výkonnostní profil nelze změnit: {error}"
 }

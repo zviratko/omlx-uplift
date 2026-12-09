@@ -1373,13 +1373,9 @@
  "uplift.patches.dev_vanilla_stopped": "non in esecuzione",
  "uplift.perf.title": "Profilo prestazioni di oMLX",
  "uplift.perf.performance": "Prestazioni massime",
- "uplift.perf.balanced": "Bilanciato",
- "uplift.perf.efficiency": "Alta efficienza",
- "uplift.perf.performance_desc": "Piena velocità: core ad alte prestazioni e piena priorità GPU. Consumo più alto.",
- "uplift.perf.balanced_desc": "Prestazioni massime con alimentatore, alta efficienza a batteria.",
- "uplift.perf.efficiency_desc": "Esegue oMLX come attività in background: core ad alta efficienza, bassa priorità GPU, letture disco più lente. Generazione circa 4x più lenta e consumo circa 4x più basso. Anche i benchmark e il caricamento dei modelli sono più lenti.",
- "uplift.perf.now_battery": "a batteria, alta efficienza attiva",
- "uplift.perf.now_ac": "con alimentatore, prestazioni massime attive",
+ "uplift.perf.background": "In background",
+ "uplift.perf.performance_desc": "Piena velocità su GPU e core ad alte prestazioni. Il più veloce, e anche la minore energia per token generato.",
+ "uplift.perf.background_desc": "Esegue oMLX come attività macOS in background: generazione e caricamento dei modelli più lenti, meno calore e rumore della ventola, e la GPU resta libera per le altre app. Non risparmia batteria: ogni token costa un po' più di energia.",
  "uplift.perf.set": "Profilo prestazioni: {profile}",
  "uplift.perf.failed": "Impossibile cambiare il profilo prestazioni: {error}"
 }

@@ -1373,13 +1373,9 @@
  "uplift.patches.dev_vanilla_stopped": "未运行",
  "uplift.perf.title": "oMLX 性能配置",
  "uplift.perf.performance": "最高性能",
- "uplift.perf.balanced": "平衡",
- "uplift.perf.efficiency": "高能效",
- "uplift.perf.performance_desc": "全速运行：性能核心和最高 GPU 优先级。功耗最高。",
- "uplift.perf.balanced_desc": "接通电源时最高性能，使用电池时高能效。",
- "uplift.perf.efficiency_desc": "将 oMLX 作为后台任务运行：能效核心、低 GPU 优先级、较慢的磁盘读取。生成速度约慢 4 倍，功耗约低 4 倍。基准测试和模型加载也会变慢。",
- "uplift.perf.now_battery": "使用电池，高能效已生效",
- "uplift.perf.now_ac": "接通电源，最高性能已生效",
+ "uplift.perf.background": "后台",
+ "uplift.perf.performance_desc": "在 GPU 和性能核心上全速运行。速度最快，每个生成 token 的能耗也最低。",
+ "uplift.perf.background_desc": "将 oMLX 作为 macOS 后台任务运行：生成和模型加载更慢，发热和风扇噪音更少，GPU 留给其他应用。不省电：每个 token 的能耗略高。",
  "uplift.perf.set": "性能配置：{profile}",
  "uplift.perf.failed": "无法更改性能配置：{error}"
 }
