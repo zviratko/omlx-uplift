@@ -96,6 +96,13 @@ test('GB numbers: empty=Auto, min rule, rollback, shared error line', () => {
         'classic min=1 for the sparse KV memory limit');
     assert.ok(src.includes("C.tf('settings.integrations.splash.sparse_kv_memory'"),
         'sparse KV label must resolve through classic catalog keys');
+    // run 55 (upstream cedeedcf #6183): classic's Splash card gained the
+    // "Finish thinking" switch after the ANE toggle; the uplift row rides
+    // classic's i18n keys and saves per-field like its neighbours.
+    assert.ok(src.includes("C.tf('settings.integrations.splash.strict_thinking'"),
+        'strict thinking label must resolve through classic catalog keys');
+    assert.ok(src.includes("saveIntegrationErr({ splash_strict_thinking: strictInp.checked })"),
+        'strict thinking must save through the panel per-field helper');
 });
 
 test('classic EN texts are copied verbatim (fragments of the concatenations)', () => {

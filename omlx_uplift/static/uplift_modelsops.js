@@ -37,6 +37,13 @@ const OQ_LEVELS = [2, 2.5, 2.7, 3, 3.5, 4, 5, 6, 8];
 // the uplift port must too, or users hit a server error that reads as a bug.
 const V41_LEVELS = [2, 2.5, 2.7, 3, 4];
 const oqLevelsFor = t => (t === 'deepseek_v41' ? V41_LEVELS : OQ_LEVELS);
+// SYNC-1 run 55 (upstream a86dcbe5 #6105): the preserve-table switch is no
+// longer DeepSeek-only - Qwen4 checkpoints carry the n-gram PLE table.
+// Mirror classic's oqSelectedModelHasNgramTable() set.
+const NGRAM_TABLE_TYPES = new Set(['deepseek_v41', 'qwen4_exp', 'qwen4_moe']);
+// classic's models.oq.preserve_ngram_help, byte-equal (the row's EN hint,
+// swapped for the PLE copy when a Qwen4 model is selected)
+const NGRAM_EN_HINT = 'Copy the Engram tables in their original FP8 storage instead of quantizing them to 4 bits. The output takes more disk space, but memory use stays the same with SSD N-gram Offload. Output name gets a -ngram suffix.';
 function oqMtpFamily(t) {
     if (!t) return null;
     if (t.startsWith('qwen3_6')) return 'qwen3_6';
@@ -185,9 +192,10 @@ function renderQuantizer() {
         const rowMtp = qzCheck(advBody, 'Preserve MTP weights',
             'Keep mtp.* tensors and config fields in the output model so the Lightning MTP drafter still works.', 'mtp');
         const cbMtp = rowMtp._cb;
-        // DeepSeek V4.1 only: keep Engram tables at source FP8 (-ngram suffix)
+        // Models with an n-gram/PLE table (classic oqSelectedModelHasNgramTable):
+        // keep those tables at source precision (-ngram suffix)
         const rowNgram = qzCheck(advBody, 'Keep original Engram tables',
-            "Copy the Engram tables in their original FP8 storage instead of quantizing them to 4 bits. The output takes more disk space, but memory use stays the same with SSD N-gram Offload. Output name gets a -ngram suffix.", 'eng');
+            NGRAM_EN_HINT, 'eng');
         const cbNgram = rowNgram._cb;
         rowNgram._hint.classList.add('h3');   // 3-line copy holds its slot
         const selCombine = qzSelect('None');
@@ -238,7 +246,7 @@ function renderQuantizer() {
                     text_only: cbText.checked ? 'true' : 'false',
                     dtype: dtype.v,
                     preserve_mtp: (m.has_mtp_heads && cbMtp.checked) ? 'true' : 'false',
-                    preserve_ngram_table: (m.model_type === 'deepseek_v41' && cbNgram.checked) ? 'true' : 'false',
+                    preserve_ngram_table: NGRAM_TABLE_TYPES.has(m.model_type) && cbNgram.checked ? 'true' : 'false',
                     // selCombine only ever holds a candidate the current model
                     // accepts (updateConditional refills it and clears the pick),
                     // and 'None' is value '' - classic's .some() membership test
@@ -306,6 +314,14 @@ function renderQuantizer() {
             // preserve_mtp=false because has_mtp_heads is false there).
             const hasMtp = !!(m && m.has_mtp_heads);
             const hasDspark = !!(m && m.has_bundled_dspark);
+            // SYNC-1 run 55 (upstream d9ee525c #6211): classic now DEFAULTS
+            // the preserve-MTP switch to the model's own MTP heads whenever
+            // the selection changes (oqApplyMtpDefault, source-path guarded
+            // so a manual pick survives later refreshes).
+            if (st.mtpDefaultSource !== selModel.value) {
+                st.mtpDefaultSource = selModel.value;
+                cbMtp.checked = hasMtp;
+            }
             qzGate(rowMtp, hasMtp && !hasDspark, !m
                 ? 'Select a source model first.'
                 : (hasDspark
@@ -315,10 +331,23 @@ function renderQuantizer() {
                           'Automatically preserved during quantization.')
                     : 'Source model has no MTP heads.'));
             if (!hasMtp || hasDspark) cbMtp.checked = false;
-            // Engram-tables switch: deepseek_v41 only (mirror classic x-show)
+            // Engram/PLE-tables switch: the three types that carry such a
+            // table (mirror classic x-show oqSelectedModelHasNgramTable).
+            // SYNC-1 run 55 (upstream a86dcbe5 #6105): non-DeepSeek models
+            // ride the Qwen4 PLE copy of the row - classic swaps the label
+            // and the help text, uplift swaps them in the same slot.
+            const isNgram = !!(m && NGRAM_TABLE_TYPES.has(m.model_type));
             const isV41 = !!(m && m.model_type === 'deepseek_v41');
-            qzGate(rowNgram, isV41, 'DeepSeek V4.1 models only.');
-            if (!isV41) cbNgram.checked = false;
+            rowNgram.querySelector('span').textContent = isNgram && !isV41
+                ? C.tf('models.oq.preserve_ngram_qwen4', 'Keep original PLE table')
+                : C.tf('models.oq.preserve_ngram', 'Keep original Engram tables');
+            rowNgram._hintEn = isNgram && !isV41
+                ? 'Copy the n-gram PLE table at its original precision instead of quantizing it. The output takes more disk space, but memory use stays the same with SSD N-gram Offload. Output name gets a -ngram suffix.'
+                : NGRAM_EN_HINT;
+            qzGate(rowNgram, isNgram, m
+                ? 'This model has no n-gram table to preserve.'
+                : 'Select a source model first.');
+            if (!isNgram) cbNgram.checked = false;
             // MTP donor / gemma4 assistant candidates (mirror the classic filter)
             let comb = [];
             if (m && m.model_type === 'gemma4') {
@@ -418,7 +447,7 @@ function renderQuantizer() {
                 text_only: cbText.checked,
                 dtype: dtype.v,
                 preserve_mtp: m.has_mtp_heads ? cbMtp.checked : false,
-                preserve_ngram_table: m.model_type === 'deepseek_v41' && cbNgram.checked,
+                preserve_ngram_table: NGRAM_TABLE_TYPES.has(m.model_type) && cbNgram.checked,
                 mtp_assistant_model_path: donor ? donor.path : '',
             };
             if (cbEnh.checked) {

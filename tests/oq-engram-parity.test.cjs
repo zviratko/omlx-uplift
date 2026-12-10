@@ -5,7 +5,12 @@
    model type in BOTH the estimate params and the start payload, and a toggle
    re-arms the estimate. Pinned by source shape — the panel's payload code
    has no vm harness and the server accepts defaults either way, so a silent
-   future drop is exactly what this test is for. */
+   future drop is exactly what this test is for.
+
+   SYNC-1 run 55 (upstream a86dcbe5 #6105): classic widened the switch to the
+   three model types that carry an n-gram/PLE table and swaps the label pair
+   for non-DeepSeek sources. The pins moved to the new shape; the gate-slot
+   and toggle contracts from WIDE-QA stay. */
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -21,31 +26,50 @@ test('quantizer carries the Engram-tables switch', () => {
         'checkbox row label must match the classic EN value');
 });
 
+test('the n-gram table set mirrors classic oqSelectedModelHasNgramTable', () => {
+    assert.match(src,
+        /const NGRAM_TABLE_TYPES = new Set\(\['deepseek_v41', 'qwen4_exp', 'qwen4_moe'\]\);/,
+        'the three table-carrying types must be listed exactly (run 55)');
+});
+
 test('estimate params send preserve_ngram_table gated by model type', () => {
     assert.match(
         src,
-        /preserve_ngram_table:\s*\(m\.model_type === 'deepseek_v41' && cbNgram\.checked\)\s*\?\s*'true'\s*:\s*'false'/,
+        /preserve_ngram_table:\s*NGRAM_TABLE_TYPES\.has\(m\.model_type\) && cbNgram\.checked\s*\?\s*'true'\s*:\s*'false'/,
         'GET /oq/estimate param must be the type-gated true/false string');
 });
 
 test('start payload sends preserve_ngram_table gated by model type', () => {
     assert.match(
         src,
-        /preserve_ngram_table:\s*m\.model_type === 'deepseek_v41' && cbNgram\.checked\b(?!\s*\?)/,
+        /preserve_ngram_table:\s*NGRAM_TABLE_TYPES\.has\(m\.model_type\) && cbNgram\.checked\b(?!\s*\?)/,
         'POST /oq/start body must carry the type-gated boolean');
 });
 
-test('row gates off for non-deepseek_v41 sources and the switch resets', () => {
+test('row gates off for table-less sources and the switch resets', () => {
     // WIDE-QA 2026-11-01: the fold moved from display:none (which re-stacked
     // the whole grid when a model was picked) to a gated slot: dimmed and
     // disabled in place, reason in the hint line. Gate OFF + stale-check
-    // clear is the same contract, pinned on the new shape.
+    // clear is the same contract, pinned on the run-55 set-gated shape.
     assert.match(
         src,
-        /const isV41 = !!\(m && m\.model_type === 'deepseek_v41'\);\s*qzGate\(rowNgram, isV41, 'DeepSeek V4\.1 models only\.'\);\s*if \(!isV41\) cbNgram\.checked = false;/,
-        'updateConditional must gate the row by model type and clear a stale check');
+        /const isNgram = !!\(m && NGRAM_TABLE_TYPES\.has\(m\.model_type\)\);/,
+        'updateConditional must gate the row by the table-type set');
+    assert.match(
+        src,
+        /qzGate\(rowNgram, isNgram,[\s\S]{0,140}?\);\s*if \(!isNgram\) cbNgram\.checked = false;/,
+        'the gate must dim the row and clear a stale check');
     assert.doesNotMatch(src, /rowNgram\.hidden/,
         'negative pin: the Engram row must never go back to hidden (reflow)');
+});
+
+test('row swaps the PLE label pair for non-deepseek_v41 tables (run 55)', () => {
+    assert.match(src,
+        /C\.tf\('models\.oq\.preserve_ngram_qwen4', 'Keep original PLE table'\)/,
+        'non-DeepSeek sources ride classic preserve_ngram_qwen4 (EN fallback byte-equal)');
+    assert.match(src,
+        /C\.tf\('models\.oq\.preserve_ngram', 'Keep original Engram tables'\)/,
+        'DeepSeek sources ride classic preserve_ngram');
 });
 
 test('toggling the switch re-arms the estimate (classic x-effect parity)', () => {

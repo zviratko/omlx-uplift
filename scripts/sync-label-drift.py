@@ -62,6 +62,8 @@ ALLOW = {
         "restart_notice - coincidence of phrasing, not a copy",
     "PENDING RESTART - {n} saved setting(s) apply the next time the model reloads":
         'uplift\'s own pending-restart banner (CHANGES rail); the 5-word run "the next time the model" collides with classic\'s NEW splash max_concurrent_hint - coincidence of phrasing, not a copy',
+    "Read replies aloud while the model is still streaming":
+        'uplift\'s own chat auto-speak hint (uplift.chat.autospeak_hint); the 5-word run "while the model is still" collides with classic\'s run-55 splash strict_thinking_hint - coincidence of phrasing, not a copy (auto-speak reads the reply aloud; strict thinking stops a reply ending mid-thought)',
     "Maximum RAM used by encoded snapshots waiting to be written to SSD. "
     "When the buffer is full, cache writes pause until space is available. "
     "A size without a unit is read as MB.":

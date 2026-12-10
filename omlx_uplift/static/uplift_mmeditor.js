@@ -1354,7 +1354,8 @@ function renderEditorFields(container) {
                     : 'Another offload or speculative path is enabled.';
                 g.append(vlmRow);
                 const sb = seGate(sub(g), 'vlm_mtp_enabled');
-                const pool = S_.vlmMtpDrafters(models, m.id).map(x => ({ value: x.id }));
+                const pool = S_.vlmMtpDrafters(models, m.id).map(
+                    x => ({ value: x.id, label: x.display_name || x.id }));
                 sb.append(seBind('select', 'vlm_mtp_draft_model', { label: 'Drafter model', options: [
                     { value: '', label: 'Select an assistant or MTP drafter…' }, ...pool], picker: true }));
                 sb.append(seBind('number', 'vlm_mtp_draft_block_size',
@@ -1379,26 +1380,22 @@ function renderEditorFields(container) {
                           + (m.dflash_compatible === false && m.dflash_compatibility_reason
                              ? ' — ' + m.dflash_compatibility_reason : '') }));
                 const sb = seGate(sub(g), 'dflash_enabled');
-                const pool = S_.dflashCandidates(models, m.id).map(x => ({ value: x.id }));
+                // SYNC-1 run 55 (upstream a3ddbb2f #6264): classic's draft
+                // pickers show the org-qualified display_name, id as fallback.
+                const pool = S_.dflashCandidates(models, m.id).map(
+                    x => ({ value: x.id, label: x.display_name || x.id }));
                 sb.append(seBind('select', 'dflash_draft_model',
                     { label: C.tf('uplift.ui.draft_model', 'Drafter model'), options: [{ value: '', label: 'Select draft model...' }, ...pool], picker: true }));
-                sb.append(seBind('bool', 'dflash_draft_quant_enabled', { label: 'Quantization' }));
-                const quantBox = seGate(seGatedDiv('se-sub'), 'dflash_draft_quant_enabled');
-                quantBox.append(
-                    seBind('select', 'dflash_draft_quant_weight_bits', { label: 'Weight Bits', options: [
-                        { value: 2, label: '2-bit' }, { value: 4, label: '4-bit' }, { value: 8, label: '8-bit' }], picker: true }),
-                    seBind('number', 'dflash_draft_quant_group_size', { label: 'Group Size', min: 16, max: 256, step: 16 }));
-                sb.append(quantBox);
-                // SYNC-1 (upstream 7a4ea39): activation bits, max ctx, the
-                // in-memory/SSD cache rows and the draft-sink row are DELETED
-                // from ModelSettingsRequest (extra='forbid') — classic's modal
-                // dropped them too; what survives is window/block/verify.
-                sb.append(seBind('number', 'dflash_draft_window_size', { label: 'Draft window size' }));
-                sb.append(seBind('number', 'dflash_block_size', { label: 'Runtime block size', step: 1 }));
-                sb.append(seBind('select', 'dflash_verify_mode', { label: 'Verify mode', options: [
-                    { value: 'adaptive', label: 'adaptive (default)' },
-                    { value: 'dflash', label: 'dflash' },
-                    { value: 'off', label: 'off' }], picker: true }));
+                // SYNC-1 run 55 (upstream f7d853bf #6260): classic retired the
+                // whole DFlash tuning UI - weight bits, group size, draft
+                // window, block size and verify mode are gone from the modal,
+                // and the settings-file v3->v4 migration drops stored values
+                // (the server still accepts the keys, so the payload and the
+                // signature replica keep sending them from state defaults).
+                // What remains is one checkbox riding classic's own i18n keys.
+                sb.append(seBind('bool', 'dflash_draft_quant_enabled', {
+                    label: C.tf('modal.model_settings.dflash_draft_quant', 'Use a quantized draft model for faster decoding'),
+                    hint: C.tf('modal.model_settings.dflash_draft_quant_help', 'Loads the draft model as 4-bit. The draft also uses less memory.') }));
             }
     }
     if (seValues.deepseek_v41_ced_prefill_supported)
@@ -1680,12 +1677,17 @@ function renderEditorFields(container) {
             if (e && !e.compatible) el.disabled = true;   // classic :disabled
         }
         // classic externalEngineReason(): shown only when no engine is
-        // compatible (dashboard.js returns '' as soon as one fits)
+        // compatible (dashboard.js returns '' as soon as one fits).
+        // SYNC-1 run 55 (upstream f7d853bf #6260): the multi-engine reason
+        // joins with NEWLINES and the classic <p> gained
+        // whitespace-pre-line - one reason per line, so mirror the
+        // separator and the wrapping style.
         if (!eeList.some(e => e.compatible)) {
             const bad = document.createElement('div');
             bad.className = 'se-hint se-hint-warn';
+            bad.style.whiteSpace = 'pre-line';
             bad.textContent = eeList.map(e => eeList.length > 1
-                ? (e.label + ': ' + e.reason) : e.reason).join(' ');
+                ? (e.label + ': ' + e.reason) : e.reason).join('\n');
             g.append(bad);
         }
         g.append(eeNoteLine);
@@ -2054,7 +2056,8 @@ function renderEditorFields(container) {
         sect.__body.append(sph);
         g = grid();
             if (seValues.specprefill_enabled !== undefined) {
-                const pool = S_.specprefillCandidates(models, m.id).map(x => ({ value: x.id }));
+                const pool = S_.specprefillCandidates(models, m.id).map(
+                    x => ({ value: x.id, label: x.display_name || x.id }));
                 // UX-5 (user): ONE band, four cells, TWO balanced lines —
                 // [toggle | draft model] then [keep rate | threshold]
                 // UP-18 (2): classic MO:1576-1581 — SpecPrefill is off
@@ -3848,9 +3851,12 @@ const SE_GEN_CLEAR = [
     ['specprefill_enabled', false], ['specprefill_draft_model', null],
     ['specprefill_keep_pct', 0.2], ['specprefill_threshold', null],
     ['dflash_enabled', false], ['dflash_draft_model', null],
-    ['dflash_draft_quant_enabled', false],
-    ['dflash_draft_quant_weight_bits', null],
-    ['dflash_draft_quant_group_size', null],
+    // SYNC-1 run 55 (upstream f7d853bf #6260): classic's Load-Generation-
+    // Defaults handler now arms the draft quantization (unset means ON
+    // server-side too) and pins the pair it no longer edits to 4/64.
+    ['dflash_draft_quant_enabled', true],
+    ['dflash_draft_quant_weight_bits', 4],
+    ['dflash_draft_quant_group_size', 64],
     ['dflash_draft_window_size', null], ['dflash_block_size', null],
     ['dflash_verify_mode', 'adaptive'],
     ['mtp_enabled', false], ['mtp_adaptive_max_depth', ''],

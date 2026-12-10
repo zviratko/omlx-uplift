@@ -218,8 +218,24 @@ test('model editor verify-mode options match the tip enum (no ddtree)', () => {
     const src = require('fs').readFileSync(require('path').join(__dirname, '..',
         'omlx_uplift', 'static', 'uplift_mmeditor.js'), 'utf8');
     assert.ok(!/value:\s*'ddtree'/.test(src), "'ddtree' option must be gone");
-    assert.ok(/dflash_verify_mode[\s\S]{0,400}value:\s*'off'/.test(src),
-        "the 'off' option classic renders must be offered");
+    // SYNC-1 run 55 (upstream f7d853bf #6260): the whole tuning block is
+    // retired from classic's modal and the uplift editor with it - the row
+    // must NOT come back, the payload keeps sending the defaults.
+    assert.ok(!/seBind\(\s*'select',\s*'dflash_verify_mode'/.test(src),
+        'the retired dflash_verify_mode row must be gone from the editor');
+});
+test('run 55: model editor keeps one quant row riding classic keys', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..',
+        'omlx_uplift', 'static', 'uplift_mmeditor.js'), 'utf8');
+    for (const dead of ['dflash_draft_quant_weight_bits',
+                        'dflash_draft_quant_group_size',
+                        'dflash_draft_window_size', 'dflash_block_size'])
+        assert.ok(!new RegExp("seBind\\(\\s*'\\w+',\\s*'" + dead + "'").test(src),
+            dead + ': retired row must be gone (classic v3->v4 migration drops it)');
+    assert.ok(/C\.tf\('modal\.model_settings\.dflash_draft_quant',/.test(src),
+        'quant row reads classic modal.model_settings.dflash_draft_quant');
+    assert.ok(/C\.tf\('modal\.model_settings\.dflash_draft_quant_help',/.test(src),
+        'quant row reads classic modal.model_settings.dflash_draft_quant_help');
 });
 test('buildPayload: alias blank -> null', () => {
     const st = S.buildState(base(), {});
@@ -701,6 +717,41 @@ test('dflash: surviving family keeps its payload + signature semantics', () => {
         assert.ok(S.RUNTIME_SETTING_KEYS.has(k), k + ' is engine_pool signature material');
         assert.strictEqual(S.sigMasterKey(k), 'dflash_enabled', k + ' gated by dflash');
     }
+});
+
+/* ---- SYNC-1 run 55 (upstream f7d853bf #6260): draft-quantization UNSET
+   means ON. The server helper is dflash_draft_quant_on() = `is not False`;
+   classic's buildState moved to `!== false`, the payload sends null while
+   DFlash is off, and the signature signs with the on() semantics. A stale
+   `|| false` mirror would pin every untouched model's draft to bf16. ---- */
+test('run 55: buildState folds unset dflash_draft_quant_enabled into ON', () => {
+    assert.strictEqual(S.buildState(base(), {}).dflash_draft_quant_enabled, true);
+    assert.strictEqual(S.buildState(base(), { dflash_draft_model: 'd1' })
+        .dflash_draft_quant_enabled, true);
+    assert.strictEqual(S.buildState(base(),
+        { dflash_draft_quant_enabled: false }).dflash_draft_quant_enabled, false);
+});
+test('run 55: quant payload rides the DFlash gate (null when off)', () => {
+    const off = S.buildPayload(S.buildState(base(), {}), base());
+    assert.strictEqual(off.dflash_draft_quant_enabled, null);
+    const on = S.buildPayload(S.buildState(base(),
+        { dflash_enabled: true, dflash_draft_model: 'd1' }), base());
+    assert.strictEqual(on.dflash_draft_quant_enabled, true);   // unset -> ON
+    const offExplicit = S.buildPayload(S.buildState(base(),
+        { dflash_enabled: true, dflash_draft_model: 'd1',
+          dflash_draft_quant_enabled: false }), base());
+    assert.strictEqual(offExplicit.dflash_draft_quant_enabled, false);
+});
+test('run 55: signature diverges between unset and explicit false', () => {
+    const a = rt({ dflash_enabled: true, dflash_draft_model: 'd1' });
+    const b = rt({ dflash_enabled: true, dflash_draft_model: 'd1',
+                   dflash_draft_quant_enabled: false });
+    const d = S.runtimeDiff(a, b).map(r => r.key);
+    assert.ok(d.includes('dflash_draft_quant_enabled'),
+        'unset(ON) vs false must diverge: ' + JSON.stringify(d));
+    // the pair the server signs only while quant is on must follow
+    assert.ok(d.includes('dflash_draft_quant_weight_bits'), JSON.stringify(d));
+    assert.deepStrictEqual(S.runtimeDiff(a, a).map(r => r.key), []);
 });
 
 

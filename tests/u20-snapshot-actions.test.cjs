@@ -333,9 +333,11 @@ const CLASSIC_CLEAR = [
     ['specprefill_enabled', false], ['specprefill_draft_model', null],
     ['specprefill_keep_pct', 0.2], ['specprefill_threshold', null],
     ['dflash_enabled', false], ['dflash_draft_model', null],
-    ['dflash_draft_quant_enabled', false],
-    ['dflash_draft_quant_weight_bits', null],
-    ['dflash_draft_quant_group_size', null],
+    // SYNC-1 run 55 (upstream f7d853bf #6260): classic's Load-Generation-
+    // Defaults now arms quantization and pins the pair it no longer edits.
+    ['dflash_draft_quant_enabled', true],
+    ['dflash_draft_quant_weight_bits', 4],
+    ['dflash_draft_quant_group_size', 64],
     ['dflash_draft_window_size', null], ['dflash_block_size', null],
     ['dflash_verify_mode', 'adaptive'],
     ['mtp_enabled', false], ['mtp_adaptive_max_depth', ''],

@@ -35,6 +35,7 @@ const GS_MAP = {
     tls_cert_file: ['tls','cert_file'], tls_key_file: ['tls','key_file'],
     model_dirs: ['model','model_dirs'], model_fallback: ['model','model_fallback'],
     hide_helper_models: ['model','hide_helper_models'],
+    single_model_mode: ['model','single_model_mode'],
     idle_timeout_seconds: ['idle_timeout','idle_timeout_seconds'],
     hf_cache_enabled: ['huggingface','hf_cache_enabled'],
     memory_prefill_memory_guard: ['memory','prefill_memory_guard'],

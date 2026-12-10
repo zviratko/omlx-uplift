@@ -278,6 +278,64 @@ test('run 54: splash sparse_kv literals match classic', { skip: !HAS_CLASSIC && 
         'sparse_kv_memory_hint fallback drifted from classic');
 });
 
+/* ---- SYNC-1 run 55: single_model_mode + splash strict thinking (upstream
+   2684c252 #6253, cedeedcf #6183) ----
+   single_model_mode is a GS model-section bool: the save payload reaches it
+   through GS_MAP (the coverage test above goes red without it); its
+   GS_LABELS literals cannot ride classic's keys (built at script load), so
+   pin them byte-equal to classic's EN values. splash_strict_thinking is an
+   integrations-panel bool riding classic's keys through the mounted catalog
+   - same two pins as the run 54 pair. */
+test('run 55: single_model_mode GS_LABELS literals match classic', { skip: !HAS_CLASSIC && 'no classic checkout (set OMLX_SRC or create ~/git/omlx-upstream)' }, () => {
+    const i18nRels = [
+        ['apps', 'omlx-web', 'omlx_web', 'i18n', 'en.json'],
+        ['omlx', 'admin', 'i18n', 'en.json'],
+    ];
+    let catPath = null;
+    for (const rel of i18nRels)
+        if (fs.existsSync(path.join(ROOT, ...rel))) { catPath = path.join(ROOT, ...rel); break; }
+    assert.ok(catPath, 'classic i18n en.json located');
+    const cat = JSON.parse(fs.readFileSync(catPath, 'utf8'));
+    for (const k of ['settings.resource.single_model_mode',
+                     'settings.resource.single_model_mode_description',
+                     'settings.integrations.splash.strict_thinking',
+                     'settings.integrations.splash.strict_thinking_hint'])
+        assert.ok(typeof cat[k] === 'string' && cat[k].length, k + ' missing');
+    const gsys = fs.readFileSync(
+        path.join(__dirname, '..', 'omlx_uplift', 'static', 'uplift_gsys.js'), 'utf8');
+    const lab = gsys.match(/single_model: '([^']*)'/);
+    assert.ok(lab, 'GS_LABELS carries model.single_model');
+    assert.strictEqual(lab[1], cat['settings.resource.single_model_mode'],
+        'single_model label drifted from classic');
+    const dsc = gsys.match(/single_model_desc: '([^']*)'/);
+    assert.ok(dsc, 'GS_LABELS carries model.single_model_desc');
+    assert.strictEqual(dsc[1], cat['settings.resource.single_model_mode_description'],
+        'single_model_desc drifted from classic');
+});
+test('run 55: splash strict_thinking fallbacks match classic', { skip: !HAS_CLASSIC && 'no classic checkout (set OMLX_SRC or create ~/git/omlx-upstream)' }, () => {
+    const i18nRels = [
+        ['apps', 'omlx-web', 'omlx_web', 'i18n', 'en.json'],
+        ['omlx', 'admin', 'i18n', 'en.json'],
+    ];
+    let catPath = null;
+    for (const rel of i18nRels)
+        if (fs.existsSync(path.join(ROOT, ...rel))) { catPath = path.join(ROOT, ...rel); break; }
+    const cat = JSON.parse(fs.readFileSync(catPath, 'utf8'));
+    const S = 'settings.integrations.splash.';
+    const helper = fs.readFileSync(
+        path.join(__dirname, '..', 'omlx_uplift', 'static', 'uplift_helper.js'), 'utf8');
+    const m = helper.match(
+        /C\.tf\('settings\.integrations\.splash\.strict_thinking', '([^']*)'\)/);
+    assert.ok(m, "helper row reads C.tf('settings.integrations.splash.strict_thinking')");
+    assert.strictEqual(m[1], cat[S + 'strict_thinking'],
+        'strict_thinking fallback drifted from classic');
+    const h = helper.match(
+        /C\.tf\('settings\.integrations\.splash\.strict_thinking_hint', '((?:[^'\\]|\\.)*)'\)/);
+    assert.ok(h, "helper row reads C.tf('settings.integrations.splash.strict_thinking_hint')");
+    assert.strictEqual(h[1].replace(/\\(['\\])/g, '$1'), cat[S + 'strict_thinking_hint'],
+        'strict_thinking_hint fallback drifted from classic');
+});
+
 /* ---- SYNC-1 run 52: TLS section mirror (upstream ec8ba8e1 #5835) ---- */
 /* Classic added a settings-tls card whose four fields ride the FLAT request
    keys tls_* into a nested `tls` GET section. GS_LABELS cannot read the

@@ -107,6 +107,14 @@ const GS_LABELS = {
         ph_additional: 'Additional directory…',
         fallback: 'Model Fallback', fallback_desc: C.tf('uplift.ui.alias_to_use_when_the_requested_model_is_unavail', 'Alias to use when the requested model is unavailable.'),
         hide_helper: 'Hide helper models', hide_helper_desc: C.tf('uplift.ui.keep_drafters_and_assistants_out_of_model_lists', 'Keep drafters and assistants out of model lists.'),
+        // SYNC-1 run 55 (upstream 2684c252 #6253): classic's "Keep One Model
+        // Loaded" switch in the model section. GS_LABELS is built at script
+        // load, before the classic catalog exists, so this row keeps the EN
+        // literal byte-equal to classic (settings.resource.single_model_mode
+        // /_description, pinned in globalspec.test.cjs) and localizes
+        // through the uplift.gs.model.single_model* keys in all 11 locales.
+        single_model: 'Keep One Model Loaded',
+        single_model_desc: 'When a model loads, unload the other models first. A model that is still answering finishes, then unloads. Pinned models stay loaded.',
         hf_cache: 'Hugging Face cache', hf_cache_desc: C.tf('uplift.ui.reuse_downloaded_models_from_the_local_hf_cache', 'Reuse downloaded models from the local HF cache.'),
         idle: 'Idle Timeout', idle_desc: C.tf('uplift.ui.unload_a_model_after_it_has_been_unused_for_this', 'Unload a model after it has been unused for this long.'),
         idle_opts: [['','Never'],['900','15 minutes'],['1800','30 minutes'],
@@ -2193,6 +2201,12 @@ const GS_SPEC = [
         k: 'tog', field: 'model_fallback', flat: 'model_fallback'}},
     {sec: 'model', lab: 'model.hide_helper', hint: 'model.hide_helper_desc', ctl: {
         k: 'tog', field: 'hide_helper_models', flat: 'hide_helper_models'}},
+    // SYNC-1 run 55 (upstream 2684c252 #6253): classic puts this switch
+    // right after hide_helper_models, before Idle Timeout. The server
+    // applies it live (runtime_applied) and also persists it - no RELOAD
+    // badge material.
+    {sec: 'model', lab: 'model.single_model', hint: 'model.single_model_desc', ctl: {
+        k: 'tog', field: 'single_model_mode', flat: 'single_model_mode'}},
     {sec: 'model', lab: 'model.hf_cache', hint: 'model.hf_cache_desc', ctl: {
         k: 'tog', sec: 'huggingface', field: 'hf_cache_enabled', flat: 'hf_cache_enabled'}},
     {x: (body, L) => {

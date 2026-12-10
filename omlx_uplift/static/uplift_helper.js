@@ -784,6 +784,22 @@ async function renderHelperModels() {
     exGrid.append(integField('Neural Engine prefill',
         'Let Splash run part of long prompts on the Neural Engine when that ' +
         'is faster.', aneInp));
+    // SYNC-1 run 55 (upstream cedeedcf #6183): classic's Splash card gained
+    // the "Finish thinking" switch, placed after the ANE toggle (its own
+    // card order: sparse KV, concurrent, ANE, strict thinking). Labels ride
+    // classic's i18n keys through the mounted catalog, EN fallbacks
+    // byte-equal (pinned in globalspec.test.cjs); persisted bool, per-field
+    // save like its neighbours.
+    const strictInp = document.createElement('input'); strictInp.type = 'checkbox';
+    strictInp.checked = !!integ.splash_strict_thinking;
+    strictInp.onchange = async () => {
+        optErr.textContent =
+            await saveIntegrationErr({ splash_strict_thinking: strictInp.checked });
+    };
+    exGrid.append(integField(
+        C.tf('settings.integrations.splash.strict_thinking', 'Finish thinking'),
+        C.tf('settings.integrations.splash.strict_thinking_hint', 'Stop a reply from ending while the model is still thinking. Some reasoning models stop mid-thought, which leaves a coding agent a reply of reasoning alone. Needs Splash 1.7.8 or later and applies the next time the model loads.'),
+        strictInp));
     exGrid.append(optErr);
     exCard.append(exHead, exDesc, exGrid);
     box.append(exCard);

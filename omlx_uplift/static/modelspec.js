@@ -406,7 +406,11 @@
             external_engine: s.external_engine || '',
             dflash_enabled: s.dflash_enabled || false,
             dflash_draft_model: s.dflash_draft_model || '',
-            dflash_draft_quant_enabled: s.dflash_draft_quant_enabled || false,
+            // SYNC-1 run 55 (upstream f7d853bf #6260): UNSET now means ON -
+            // the server helper is dflash_draft_quant_on() = `is not False`,
+            // classic's init moved to `!== false`. Mirroring the old `|| false`
+            // here would pin every untouched model's draft to bf16.
+            dflash_draft_quant_enabled: s.dflash_draft_quant_enabled !== false,
             dflash_draft_quant_weight_bits: s.dflash_draft_quant_weight_bits || 4,
             dflash_draft_quant_group_size: s.dflash_draft_quant_group_size || 64,
             dflash_draft_window_size: s.dflash_draft_window_size ?? null,
@@ -696,7 +700,10 @@
             // must never appear in the PUT body (extra='forbid' 422s).
             dflash_enabled: !!ms.dflash_enabled,
             dflash_draft_model: ms.dflash_draft_model || null,
-            dflash_draft_quant_enabled: !!ms.dflash_enabled && !!ms.dflash_draft_quant_enabled,
+            // SYNC-1 run 55 (upstream f7d853bf #6260): classic sends the
+            // toggle only while DFlash is ON (null when off), and the state
+            // init already folded unset into true.
+            dflash_draft_quant_enabled: ms.dflash_enabled ? !!ms.dflash_draft_quant_enabled : null,
             dflash_draft_quant_weight_bits: ms.dflash_enabled && ms.dflash_draft_quant_enabled
                 ? parseInt(ms.dflash_draft_quant_weight_bits) : null,
             dflash_draft_quant_group_size: ms.dflash_enabled && ms.dflash_draft_quant_enabled
@@ -977,7 +984,11 @@
             // SYNC-1: tip engine_pool._engine_runtime_signature (1243-1261) —
             // quant pair + window/block/verify; the cache knobs are gone.
             add('dflash_draft_model', d.dflash_draft_model);
-            const dqOn = !!d.dflash_draft_quant_enabled;
+            // SYNC-1 run 55 (upstream f7d853bf): the server signs
+            // dflash_draft_quant_on(data) = `is not False` - unset keeps the
+            // draft quantized, so the replica must read `!== false` or the
+            // CHANGES rail lies about every untouched model.
+            const dqOn = d.dflash_draft_quant_enabled !== false;
             add('dflash_draft_quant_enabled', dqOn);
             if (dqOn) {
                 add('dflash_draft_quant_weight_bits', d.dflash_draft_quant_weight_bits ?? 4);
