@@ -176,6 +176,24 @@ test('buildPayload: full key set, null for unset numerics', () => {
                         'dflash_verify_mode'])
         assert.ok(live in p, 'surviving dflash key missing: ' + live);
 });
+test('buildPayload: affine KV width survives a disabled toggle (KV-400)', () => {
+    // User report 2026-12-11 (laptop board): stored {enabled:false, scheme:'affine8',
+    // bits:8}; RESTART MODEL PUT the FULL payload and the old disabled-state
+    // normalization emitted (affine8, 4) - the server validates the pair on
+    // every PUT that carries either key, whatever the switch says, and 400d
+    // the whole save with "affine8 requires turboquant_kv_bits=8".
+    // Classic clamps the affine width also while off (dashboard.js:3710).
+    const mk = (s) => S.buildPayload(S.buildState(base(), s), base());
+    assert.strictEqual(mk({ turboquant_kv_enabled: false,
+        turboquant_kv_scheme: 'affine8', turboquant_kv_bits: 8 }).turboquant_kv_bits, 8);
+    assert.strictEqual(mk({ turboquant_kv_enabled: false,
+        turboquant_kv_scheme: 'affine4', turboquant_kv_bits: 4 }).turboquant_kv_bits, 4);
+    assert.strictEqual(mk({ turboquant_kv_enabled: true,
+        turboquant_kv_scheme: 'affine8', turboquant_kv_bits: 2 }).turboquant_kv_bits, 8);
+    // plain turboquant keeps the classic off-convention (4)
+    assert.strictEqual(mk({ turboquant_kv_enabled: false,
+        turboquant_kv_scheme: 'turboquant', turboquant_kv_bits: 6 }).turboquant_kv_bits, 4);
+});
 test('buildPayload: dflash ON still omits every dead field', () => {
     // the deletion is schema-side, not UI-side: even with the feature fully
     // configured (and a legacy stored value present in the state) the PUT

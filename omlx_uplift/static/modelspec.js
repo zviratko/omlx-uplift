@@ -655,7 +655,15 @@
             forced_ct_kwargs: forcedCtKwargs.length > 0 ? forcedCtKwargs : null,
             turboquant_kv_enabled: !!ms.turboquant_kv_enabled,
             turboquant_kv_scheme: ms.turboquant_kv_scheme || 'turboquant',
-            turboquant_kv_bits: ms.turboquant_kv_enabled ? (parseFloat(ms.turboquant_kv_bits) || 4) : 4,
+            // Classic (dashboard.js:3710): "Affine formats have fixed widths,
+            // also while compression is off." The server validates the
+            // scheme/bits pair on every PUT that carries either key, no
+            // matter the enable switch, so the full payload (RESTART MODEL,
+            // or SAVE on a model that is not loaded) must never emit the
+            // disabled-state pair (affine8, 4) - that 400s the whole save.
+            turboquant_kv_bits: ms.turboquant_kv_scheme === 'affine8' ? 8
+                : ms.turboquant_kv_scheme === 'affine4' ? 4
+                : ms.turboquant_kv_enabled ? (parseFloat(ms.turboquant_kv_bits) || 4) : 4,
             moe_expert_offload_enabled: !diffusion && !!(model && model.moe_expert_offload_supported === true) && !!ms.moe_expert_offload_enabled,
             moe_expert_offload_resident_fraction: ms.moe_expert_offload_resident_fraction ?? 0.25,
             // SYNC-1 fire 18 (upstream f6897ff #5065): Prefill Accelerator.
