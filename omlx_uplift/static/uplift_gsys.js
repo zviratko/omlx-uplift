@@ -278,6 +278,10 @@ const GS_RESTART_FIELDS = new Set([
     // launch, so classic badges the whole TLS section restart-required.
     'tls_enabled', 'tls_port', 'tls_cert_file', 'tls_key_file',
     'max_concurrent_requests',   // conditional — gsRestartField()
+    // SYNC-1 run 57 (upstream f5112419 #6301): file logging is configured
+    // at boot (cli.py), so the toggle only takes effect after a restart -
+    // classic badges the row restart-required.
+    'save_logs_to_disk',
     'mcp_config', 'distributed_inference_enabled']);
 // SYNC-1: classic-parity restart semantics for one conditional member.
 function gsDistributedActive() {
@@ -1951,6 +1955,13 @@ const GS_SPEC = [
      opts: {badge: true, flat: 'port'}},
     {sec: 'server', lab: 'server.log_level', ctl: {
         k: 'sel', field: 'log_level', flat: 'log_level', opts: 'server.levels'}},
+    // SYNC-1 run 57 (upstream f5112419 #6301): classic's Server row directly
+    // under log level. Label + hint ride classic's own catalog keys, so they
+    // translate in every locale through the mounted catalog with zero uplift
+    // locale edits. The restart chip comes from GS_RESTART_FIELDS via opts.flat.
+    {sec: 'server', lab: () => C.tf('settings.server.save_logs', 'Save logs to disk'),
+     hint: () => C.tf('settings.server.save_logs_hint', 'Off: no log files are written, and server output is discarded unless a terminal shows it. Existing log files are kept.'), ctl: {
+        k: 'tog', sec: 'logging', field: 'save_to_disk', flat: 'save_logs_to_disk'}},
     {sec: 'server', lab: 'server.auto_start', hint: 'server.auto_start_hint', ctl: {
         k: 'tog', field: 'auto_start_on_launch', flat: 'auto_start_on_launch'}},
     {x: (body, L) => {   // classic editor keeps a list; same payload. Aliases are

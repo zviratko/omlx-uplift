@@ -2391,6 +2391,9 @@ label.se-row.pending-restart > .se-ctl > select {
    the note rides the CHANGES box, warn-colored, prose not mono */
 .changelist .gs-unload-note { color: var(--warn); font: 400 11px/1.5 var(--sans);
     margin-top: 4px; }
+/* SYNC-1 run 57 (upstream f5112419 #6301): Logs-tab notice while
+   Save logs to disk is off - classic shows the same amber line there. */
+.logs-notice { color: var(--warn); font: 400 12px/1.5 var(--sans); margin: 2px 0 6px; }
 .savebtn { font-weight: 500; letter-spacing: 0.06em; }
 .savebtn.queued { background: var(--accent); border-color: var(--accent); color: var(--ink-on-accent-soft); }
 .savebtn.restart-mode { background: var(--red); border-color: var(--red); color: var(--ink-on-red); }

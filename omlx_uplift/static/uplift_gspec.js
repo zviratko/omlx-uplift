@@ -14,6 +14,11 @@
 const GS_MAP = {
     host: ['server','host'], port: ['server','port'],
     log_level: ['server','log_level'],
+    // SYNC-1 run 57 (upstream f5112419 #6301): "Save logs to disk". Flat
+    // request key, persisted under the nested `logging` section (the GS GET
+    // reports logging.save_to_disk). File logging is configured at boot, so
+    // the row joins GS_RESTART_FIELDS with classic's restart badge.
+    save_logs_to_disk: ['logging','save_to_disk'],
     sse_keepalive_mode: ['server','sse_keepalive_mode'],
     burst_decode_mode: ['server','burst_decode_mode'],
     preserve_mid_system_cache: ['server','preserve_mid_system_cache'],

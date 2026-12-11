@@ -517,7 +517,7 @@ function applyTab() {
         CH.probeGatedCards();
     }
     if (tab === 'usage') UUP.pollUsage();
-    if (tab === 'logs') UUP.pollLogs();
+    if (tab === 'logs') { UUP.pollLogs(); UUP.refreshLogsNotice(); }
     if (tab === 'models') {
         MM.render(true);   // POLL-BATCH: entry = full fresh side-loads;
                            // the 8 s tick while staying here stays soft

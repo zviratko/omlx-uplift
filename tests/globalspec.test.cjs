@@ -383,6 +383,54 @@ test('run 52: TLS literals and GS_MAP entries match classic', { skip: !HAS_CLASS
     assert.ok(/"tls": \{\s*"enabled"/.test(routes), 'GS GET tls section shape moved');
 });
 
+// SYNC-1 run 57 (upstream f5112419 #6301): "Save logs to disk" mirror.
+// The flat request key maps onto the nested logging GET section, must ride
+// the full-flat save, and is restart-required (file logging is configured
+// at boot). Labels ride classic's own catalog keys - pin the fallback
+// literals byte-equal to classic EN so a reword is caught by this gate.
+test('run 57: save_logs_to_disk mirror matches classic shape', { skip: !HAS_CLASSIC && 'no classic checkout (set OMLX_SRC or create ~/git/omlx-upstream)' }, () => {
+    assert.deepStrictEqual(GSPEC.GS_MAP['save_logs_to_disk'], ['logging', 'save_to_disk'],
+        'save_logs_to_disk GS_MAP entry');
+    assert.ok(!GSPEC.GS_PAYLOAD_SKIP.has('save_logs_to_disk'),
+        'save_logs_to_disk must stay reachable in the full-flat save');
+    const gsys = fs.readFileSync(
+        path.join(__dirname, '..', 'omlx_uplift', 'static', 'uplift_gsys.js'), 'utf8');
+    assert.ok(/'save_logs_to_disk'/.test(
+        gsys.match(/const GS_RESTART_FIELDS = new Set\(\[([\s\S]*?)\]\);/)[1]),
+        'save_logs_to_disk missing from GS_RESTART_FIELDS');
+    // The spec row reads the nested GET section and sends the flat key.
+    const row = gsys.match(/C\.tf\('settings\.server\.save_logs', '([^']*)'\)[\s\S]{0,400}?k: 'tog', sec: 'logging', field: 'save_to_disk', flat: 'save_logs_to_disk'/);
+    assert.ok(row, 'GS_SPEC save_logs row shape moved');
+    const hintLit = gsys.match(/C\.tf\('settings\.server\.save_logs_hint', '([^']*)'\)/);
+    assert.ok(hintLit, 'save_logs hint literal present');
+    const i18nRels = [
+        ['apps', 'omlx-web', 'omlx_web', 'i18n', 'en.json'],
+        ['omlx', 'admin', 'i18n', 'en.json'],
+    ];
+    let catPath = null;
+    for (const rel of i18nRels)
+        if (fs.existsSync(path.join(ROOT, ...rel))) { catPath = path.join(ROOT, ...rel); break; }
+    assert.ok(catPath, 'classic i18n en.json located');
+    const cat = JSON.parse(fs.readFileSync(catPath, 'utf8'));
+    assert.strictEqual(row[1], cat['settings.server.save_logs'],
+        'save_logs fallback drifted from classic EN');
+    assert.strictEqual(hintLit[1], cat['settings.server.save_logs_hint'],
+        'save_logs_hint fallback drifted from classic EN');
+    // The Logs-tab notice rides classic's logs.not_saved key; pin the
+    // uplift_usage.js literal byte-equal too.
+    const usage = fs.readFileSync(
+        path.join(__dirname, '..', 'omlx_uplift', 'static', 'uplift_usage.js'), 'utf8');
+    const noticeLit = usage.match(/const en = '([^']*)';\s*\n\s*box\.textContent = C\.tf\('logs\.not_saved', en\)/);
+    assert.ok(noticeLit, 'logs notice literal + C.tf pair present');
+    assert.strictEqual(noticeLit[1], cat['logs.not_saved'],
+        'logs.not_saved fallback drifted from classic EN');
+    // classic GET reports the section verbatim; classic request carries the
+    // flat key as Optional[bool] (None = keep stored value).
+    assert.ok(/"logging": \{\s*"save_to_disk"/.test(routes), 'GS GET logging section shape moved');
+    assert.ok(/save_logs_to_disk: bool \| None = None/.test(routes),
+        'GlobalSettingsRequest save_logs_to_disk shape moved');
+});
+
 // P1A-7 interop: Uplift-style global-settings round-trip against the REAL
 // oMLX must leave settings.json untouched. Skips (exit 2) when no local
 // oMLX answers, so CI without a running server stays green.

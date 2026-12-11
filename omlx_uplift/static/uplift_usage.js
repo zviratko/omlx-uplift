@@ -262,6 +262,28 @@ async function pollLogs() {
     } catch (_) { /* keep tail */ }
 }
 $('logs-level').onchange = () => pollLogs();
+/* SYNC-1 run 57 (upstream f5112419 #6301): classic shows an amber notice on
+   the Logs page while Save logs to disk is off - the tail can never fill.
+   Mirror it: read the GS value once per tab entry (classic reads its Alpine
+   copy; this module keeps none) and toggle the notice. The text rides
+   classic's own catalog key, translated in every locale. */
+async function refreshLogsNotice() {
+    const box = $('logs-notice');
+    if (!box) return;
+    try {
+        const d = await D.fetchJson(`${API}/admin/api/global-settings`);
+        // Show only when the server EXPLICITLY says off: a keg older than
+        // #6301 has no logging section at all and saves to disk by default.
+        const off = !!(d && d.logging && d.logging.save_to_disk === false);
+        if (off) {
+            const en = 'Logs are not saved to disk. Turn on Save logs to disk in Settings and restart the server to see new logs here.';
+            box.textContent = C.tf('logs.not_saved', en);
+            box.dataset.i18n = 'logs.not_saved';
+            box.dataset.en = en;
+        }
+        box.style.display = off ? '' : 'none';
+    } catch (_) { box.style.display = 'none'; }
+}
 $('logs-lines').onchange = () => pollLogs();
 $('logs-file').onchange = () => pollLogs();
 $('logs-grep').oninput = C.debounce ? C.debounce(pollLogs, 300) : (() => { let t; return () => { clearTimeout(t); t = setTimeout(pollLogs, 300); }; })();
@@ -311,7 +333,8 @@ $('logs-dl').onclick = () => {
 })();
 
 window.Uplift.usage = {
-    pollUsage: pollUsage, pollLogs: pollLogs, initUsageRange: initUsageRange,
+    pollUsage: pollUsage, pollLogs: pollLogs, refreshLogsNotice: refreshLogsNotice,
+    initUsageRange: initUsageRange,
     relabelUsageRange: relabelUsageRange, renderUsageSub: renderUsageSub,
     get logsFollow() { return logsFollow; },
 };
