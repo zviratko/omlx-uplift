@@ -694,9 +694,15 @@ async function renderHelperModels() {
     }
     exGrid.append(binField);
 
-    exGrid.append(integField('KV cache precision',
-        'int8 holds about twice the context of bf16 in the same memory.',
-        integSelect([['int8', 'int8'], ['bf16', 'bf16']],
+    // run 56 (upstream b90443ea #6267): classic's kv_format select gained
+    // nvfp4. The option is unconditional in classic too - the server falls
+    // back to int8 for every model but Qwen4-35B-A3B and every launcher
+    // before 1.8.0 (SplashTarget.kv_format_for). The row rides classic's
+    // i18n keys so rewords and translations self-heal.
+    exGrid.append(integField(
+        C.tf('settings.integrations.splash.kv_format', 'KV cache precision'),
+        C.tf('settings.integrations.splash.kv_format_hint', 'int8 holds about twice the context of bf16 in the same memory. nvfp4 holds about 1.7 times int8\'s on Qwen4-35B-A3B alone, the KV that model was trained with; other Splash models stay on int8. Needs Splash 1.8.0 or later.'),
+        integSelect([['int8', 'int8'], ['bf16', 'bf16'], ['nvfp4', 'nvfp4']],
             integ.splash_kv_format || 'int8',
             async v => { optErr.textContent =
                 await saveIntegrationErr({ splash_kv_format: v }); })));

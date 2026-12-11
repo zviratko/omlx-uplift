@@ -69,8 +69,12 @@ test('editor state: hint, reason, error line, Apply gate, Use-auto, Cancel', () 
 
 test('the two selects carry classic option order and defaults', () => {
     assert.match(src,
-        /integSelect\(\[\['int8', 'int8'\], \['bf16', 'bf16'\]\],\s*integ\.splash_kv_format \|\| 'int8',/,
-        'classic kv_format: int8 first, default int8');
+        /integSelect\(\[\['int8', 'int8'\], \['bf16', 'bf16'\], \['nvfp4', 'nvfp4'\]\],\s*integ\.splash_kv_format \|\| 'int8',/,
+        'classic kv_format (run 56, upstream b90443ea #6267): int8 first, default int8, nvfp4 last');
+    assert.ok(src.includes("C.tf('settings.integrations.splash.kv_format'"),
+        'kv_format label must resolve through classic catalog keys');
+    assert.ok(src.includes("C.tf('settings.integrations.splash.kv_format_hint'"),
+        'kv_format hint must resolve through classic catalog keys');
     assert.match(src,
         /integSelect\(\[\['bf16', 'bf16'\], \['auto', 'auto'\]\],\s*integ\.splash_activations \|\| 'bf16',/,
         'classic activations (upstream c8213a1 #5337): bf16 first, default bf16');
@@ -108,7 +112,11 @@ test('GB numbers: empty=Auto, min rule, rollback, shared error line', () => {
 test('classic EN texts are copied verbatim (fragments of the concatenations)', () => {
     for (const frag of [
         'Serve a model with another inference engine running in ',
-        'int8 holds about twice the context of bf16 in the same memory.',
+        // run 56 (upstream b90443ea #6267): classic extended the kv_format
+        // hint with the nvfp4 rule; split around the apostrophe so the
+        // fragment needs no escaping.
+        'int8 holds about twice the context of bf16 in the same memory. nvfp4 holds about 1.7 times',
+        'on Qwen4-35B-A3B alone, the KV that model was trained with; other Splash models stay on int8. Needs Splash 1.8.0 or later.',
         'bf16 keeps attention in bf16 on M5 and later; auto lets Splash use ',
         'int8 where it is faster. Applies to Splash 1.6.1 and later.',
         'Enter a size in GB, or leave the field empty for automatic.',
