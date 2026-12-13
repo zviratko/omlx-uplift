@@ -4,8 +4,8 @@ Notes for the next agent or reviewer. The code does not read this file.
 
 ## Source
 - Upstream PR jundot/omlx#6161 (adkeb): "perf(qwen4): wide deferred GDN verify (M<=1024), sparse QSA rank-3, and ContextCopy cursor/B>1 turbo". Open, not reviewed by the maintainer yet.
-- The PR head (726fe943) does not apply on upstream main 5872dbca: one conflict in `omlx/patches/mlx_lm_mtp/batch_generator.py`.
-- The vendored diff is the PR rebased onto 5872dbca. Resolution: keep upstream's `state.verifies_alone = len(states) == 1` and the `depth_sizer` `continue` lines, then use the PR's condition `if state.chain and not (keep_wide_copy and state.copy_drafts):`. Apart from those three upstream context lines and hunk labels, the diff is byte-equal to the PR diff.
+- The PR head (726fe943) does not apply on upstream main 640b13b8: one conflict in `omlx/patches/mlx_lm_mtp/batch_generator.py`.
+- The vendored diff is the PR rebased onto 640b13b8 (SYNC-1 run 58 re-rebased from 5872dbca after upstream a1a09340 moved batch_generator.py; the 3-way land kept the deleted lines byte-identical, only context shifted). Resolution: keep upstream's `state.verifies_alone = len(states) == 1` and the `depth_sizer` `continue` lines, then use the PR's condition `if state.chain and not (keep_wide_copy and state.copy_drafts):`. Apart from those three upstream context lines and hunk labels, the diff is byte-equal to the PR diff.
 - Switch the manifest source to `{"kind": "github_pr", "repo": "jundot/omlx", "pr": 6161}` when the author rebases the PR himself. If upstream main moves and the diff stops applying before that, re-rebase it.
 
 ## Upstream risk: greedy output changes

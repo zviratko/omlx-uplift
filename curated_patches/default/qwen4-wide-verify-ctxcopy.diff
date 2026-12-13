@@ -63,7 +63,7 @@ index 2192d7c7..d66fa5a4 100644
  
  def _nax_sorted_gather_qmm(x, w, args, kwargs):
 diff --git a/omlx/patches/mlx_lm_mtp/batch_generator.py b/omlx/patches/mlx_lm_mtp/batch_generator.py
-index 2193ab95..7fcb0254 100644
+index 499d5236..d351bc60 100644
 --- a/omlx/patches/mlx_lm_mtp/batch_generator.py
 +++ b/omlx/patches/mlx_lm_mtp/batch_generator.py
 @@ -1428,9 +1428,10 @@ def _batch_policy_for_next(gen_batch: Any):
@@ -99,7 +99,7 @@ index 2193ab95..7fcb0254 100644
      )
      _set_dspark_target_verify(model, exact_verify)
      try:
-@@ -3886,11 +3891,17 @@ def _run_verify_cycle_batched(gen_batch: Any, batch_state: _MtpBatchState) -> An
+@@ -3906,10 +3911,16 @@ def _run_verify_cycle_batched(gen_batch: Any, batch_state: _MtpBatchState) -> An
      if _drafter_for(gen_batch.model) is not None or _shared_verify_width(gen_batch.model):
          # Clip before grouping so rows that share a window verify together. A shared
          # verify host also drops drafts made deeper than the policy's (capped) depth.
@@ -110,7 +110,6 @@ index 2193ab95..7fcb0254 100644
 +            and not _shared_verify_width(gen_batch.model)
 +        )
          for state in states:
-             state.verifies_alone = len(states) == 1
              if state.verifies_alone and state.depth_sizer is not None:
                  continue
 -            if state.chain:
@@ -118,7 +117,7 @@ index 2193ab95..7fcb0254 100644
                  _clip_block_drafts(
                      state,
                      (
-@@ -4702,11 +4713,41 @@ def _tokens_to_commit_boundary(gen_batch):
+@@ -4754,11 +4765,41 @@ def _tokens_to_commit_boundary(gen_batch):
      return align - len(gen_batch.tokens[0]) % align if align > 0 else 0
  
  
@@ -160,7 +159,7 @@ index 2193ab95..7fcb0254 100644
  ) -> List[int]:
      """Draft the next window by copying from the context, if it repeats.
  
-@@ -4740,14 +4781,41 @@ def _context_copy_drafts(
+@@ -4792,14 +4833,41 @@ def _context_copy_drafts(
      room = (
          gen_batch.max_tokens[0] - gen_batch._num_tokens[0] - len(committed_ids) - 1
      )
@@ -204,7 +203,7 @@ index 2193ab95..7fcb0254 100644
          if len(copied) > block:
              return copied
      else:
-@@ -5157,7 +5225,10 @@ def _run_verify_cycle_chain(
+@@ -5216,7 +5284,10 @@ def _run_verify_cycle_chain(
          state.stats.copy_cycles += 1
          state.stats.copy_drafted += k
          state.stats.copy_accepted += m
@@ -216,7 +215,7 @@ index 2193ab95..7fcb0254 100644
      else:
          # A batch policy can lower state.depth below the drafts a row holds.
          depth = max(state.depth, k)
-@@ -5198,13 +5269,13 @@ def _run_verify_cycle_chain(
+@@ -5257,13 +5328,13 @@ def _run_verify_cycle_chain(
          # A block drafter's row may verify a copy of a repeated stretch of the
          # context instead of its block; only a copy that fills the block does.
          copied = []
@@ -542,10 +541,10 @@ index 1171326d..d559d62c 100644
 -            self._quiet = _QUIET_CYCLES
 +            self._quiet = _QUIET_CYCLES * (2 if accepted else 1)
 diff --git a/omlx/patches/mlx_lm_mtp/fused_batch.py b/omlx/patches/mlx_lm_mtp/fused_batch.py
-index e8a96708..81a20f9c 100644
+index d26175ed..08860d25 100644
 --- a/omlx/patches/mlx_lm_mtp/fused_batch.py
 +++ b/omlx/patches/mlx_lm_mtp/fused_batch.py
-@@ -402,7 +402,10 @@ def _advance_group(batch, depth, rows, replacements, *, cache=None):
+@@ -410,7 +410,10 @@ def _advance_group(batch, depth, rows, replacements, *, cache=None):
      ):
          # Resolve all acceptance counts and token IDs in one host transfer.
          # Stateful processors and stochastic samplers retain their row path.
@@ -557,7 +556,7 @@ index e8a96708..81a20f9c 100644
          drafts = inputs[:, 1:].astype(mx.int32)
          matches = (targets[:, :-1] == drafts).astype(mx.int32)
          accepted = mx.cumprod(matches, axis=1).sum(axis=1, keepdims=True)
-@@ -483,63 +486,70 @@ def _advance_group(batch, depth, rows, replacements, *, cache=None):
+@@ -491,63 +494,70 @@ def _advance_group(batch, depth, rows, replacements, *, cache=None):
          bg._clear_rollback(result)
          return result
  
@@ -684,10 +683,10 @@ index e8a96708..81a20f9c 100644
          if drafter is not None:
              results = greedy_results if greedy_results is not None else stochastic_results
 diff --git a/omlx/patches/mlx_vlm_qwen4_exp_compat/vendor/mlx_vlm/models/qwen4_exp/language.py b/omlx/patches/mlx_vlm_qwen4_exp_compat/vendor/mlx_vlm/models/qwen4_exp/language.py
-index b2fe2791..0d622bdf 100644
+index d52661ac..54702c22 100644
 --- a/omlx/patches/mlx_vlm_qwen4_exp_compat/vendor/mlx_vlm/models/qwen4_exp/language.py
 +++ b/omlx/patches/mlx_vlm_qwen4_exp_compat/vendor/mlx_vlm/models/qwen4_exp/language.py
-@@ -2045,8 +2045,14 @@ class Qwen4ExpAttention(Qwen3_5Attention):
+@@ -2155,8 +2155,14 @@ class Qwen4ExpAttention(Qwen3_5Attention):
          position_embeddings: Optional[tuple[mx.array, mx.array]],
          target_verify: bool,
      ) -> bool:
@@ -704,7 +703,7 @@ index b2fe2791..0d622bdf 100644
  
          if not target_verify:
              return False
-@@ -2059,7 +2065,6 @@ class Qwen4ExpAttention(Qwen3_5Attention):
+@@ -2169,7 +2175,6 @@ class Qwen4ExpAttention(Qwen3_5Attention):
              and type(cache) is QSAKVCache
              and isinstance(cache.offset, int)
              and position_embeddings is None
@@ -712,7 +711,7 @@ index b2fe2791..0d622bdf 100644
          ):
              return False
          if cache.offset:
-@@ -2070,7 +2075,15 @@ class Qwen4ExpAttention(Qwen3_5Attention):
+@@ -2180,7 +2185,15 @@ class Qwen4ExpAttention(Qwen3_5Attention):
                  or cache.index_position_ids.shape[-1] != cache.offset
              ):
                  return False
@@ -1083,10 +1082,10 @@ index b0c39a1e..47646fd5 100644
                          out = _chunked_causal_sdpa(queries, keys, values, scale, limit)
                      _log_engaged(queries.shape[-2])
 diff --git a/omlx/scheduler.py b/omlx/scheduler.py
-index 076aaf4a..5e9c0244 100644
+index 45098e07..f2589a00 100644
 --- a/omlx/scheduler.py
 +++ b/omlx/scheduler.py
-@@ -9909,6 +9909,11 @@ class Scheduler:
+@@ -9901,6 +9901,11 @@ class Scheduler:
  
      def _enable_mtp_boundary_alignment(self) -> None:
          """Tell MTP decode to expose exact cache state at paged boundaries."""
@@ -1149,10 +1148,10 @@ index 6ac4a38b..b450b038 100644
      "field,value",
      [
 diff --git a/tests/test_qwen4_qsa_decode_gather.py b/tests/test_qwen4_qsa_decode_gather.py
-index 61fce516..e6cdad1c 100644
+index 685f08be..9243dfe3 100644
 --- a/tests/test_qwen4_qsa_decode_gather.py
 +++ b/tests/test_qwen4_qsa_decode_gather.py
-@@ -674,6 +674,25 @@ def test_qwen4_verify_gather_requires_rank_two_positions():
+@@ -681,6 +681,25 @@ def test_qwen4_verify_gather_requires_rank_two_positions():
      assert eligible(None) is True
      assert eligible(planes) is False
  
