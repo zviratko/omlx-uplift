@@ -1,0 +1,10 @@
+{
+  "description": "Stops a crash and wrong attention when Qwen4 MTP batch rows change. With MTP, a layer past the first can keep the decode left-padding list from before a request joined or swapped rows: a join then raised KeyError in the per-row attention path, and a same-size replacement applied the old pads to the new rows without any error. The attention seam now compares the stored list with the cache's left_padding and drops it when they differ (once per left_padding object, cost measured at 0.12-0.19 us). Verified on an M1 Max machine: the PR diff applies strict-clean on main at 99817e05; the file tests/test_qwen35_padded_row_attention.py passes 38/38 with the fix, and exactly the 13 new tests fail without it; adjacent suites (qwen4_exp_compat, ragged_decode) pass, 167 tests total. Upstream author measured 18/18 requests of the failing replay on Qwen4-35B-A3B oQ4e-mtp (M4 Max). Upstream PR jundot/omlx#6376.",
+  "source": {
+    "kind": "github_pr",
+    "repo": "jundot/omlx",
+    "pr": 6376
+  },
+  "reversal": false,
+  "scope": "both"
+}
