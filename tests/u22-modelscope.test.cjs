@@ -488,6 +488,7 @@ test('wire shape + classic parity pins (source)', () => {
         'models.downloader.ms_token_placeholder', 'models.search.ms_placeholder',
         'models.search.recent_searches', 'models.browse.no_trending',
         'models.browse.tight_fit', 'models.browse.downloaded',
+        'models.browse.oqh_trellis_badge',
         'models.downloader.download_button', 'js.success.download_started',
         'js.error.start_download_failed', 'js.error.ms_connect_failed',
         'js.error.search_failed'])

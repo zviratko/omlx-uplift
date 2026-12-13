@@ -431,6 +431,41 @@ test('run 57: save_logs_to_disk mirror matches classic shape', { skip: !HAS_CLAS
         'GlobalSettingsRequest save_logs_to_disk shape moved');
 });
 
+/* ---- SYNC-1 run 58: oQh trellis badge on downloader rows (upstream 3196ce3f #6396) ---- */
+/* Classic added model.oqh_trellis to the HF recommended/search row DTOs and
+   renders models.browse.oqh_trellis_badge on those rows. Uplift re-implements
+   the rows (uplift_downloader.js renderDlPage), so pin the mirror: the DTO
+   flag, the classic key, the EN fallback byte-equal to classic's en.json, and
+   that classic's own gate still names the same flag (a rename must move both
+   sides in one commit). */
+test('run 58: oqh_trellis badge mirror matches classic', { skip: !HAS_CLASSIC && 'no classic checkout (set OMLX_SRC or create ~/git/omlx-upstream)' }, () => {
+    const catPath = anyRel(ROOT, [
+        ['apps', 'omlx-web', 'omlx_web', 'i18n', 'en.json'],
+        ['omlx', 'admin', 'i18n', 'en.json'],
+    ]);
+    assert.ok(catPath, 'classic i18n en.json located');
+    const cat = JSON.parse(fs.readFileSync(catPath, 'utf8'));
+    const K = 'models.browse.oqh_trellis_badge';
+    assert.ok(typeof cat[K] === 'string' && cat[K].length, K + ' missing in classic EN');
+    const dl = fs.readFileSync(
+        path.join(__dirname, '..', 'omlx_uplift', 'static', 'uplift_downloader.js'), 'utf8');
+    const lit = dl.match(/C\.tf\('models\.browse\.oqh_trellis_badge',\s*'([^']*)'\)/);
+    assert.ok(lit, "downloader row reads C.tf('models.browse.oqh_trellis_badge')");
+    assert.strictEqual(lit[1], cat[K], 'oqh_trellis_badge fallback drifted from classic EN');
+    assert.match(dl, /if \(m\.oqh_trellis\)/, 'row badge gates on the DTO flag');
+    const tplPath = anyRel(ROOT, [
+        ['apps', 'omlx-web', 'omlx_web', 'templates', 'dashboard', '_models.html'],
+        ['omlx', 'admin', 'templates', 'dashboard', '_models.html'],
+    ]);
+    const tpl = fs.readFileSync(tplPath, 'utf8');
+    assert.ok(/x-show="model\.oqh_trellis"/.test(tpl),
+        "classic no longer gates the row badge on model.oqh_trellis - re-check the mirror");
+    // the flag is server-produced on BOTH row feeds uplift consumes
+    const hfd = fs.readFileSync(path.join(ROOT, 'omlx/admin/hf_downloader.py'), 'utf8');
+    assert.strictEqual((hfd.match(/"oqh_trellis": _is_oqh_trellis\(/g) || []).length, 2,
+        'oqh_trellis left one of the two classic row builders');
+});
+
 // P1A-7 interop: Uplift-style global-settings round-trip against the REAL
 // oMLX must leave settings.json untouched. Skips (exit 2) when no local
 // oMLX answers, so CI without a running server stays green.

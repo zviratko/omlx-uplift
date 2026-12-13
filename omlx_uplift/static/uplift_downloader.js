@@ -1670,6 +1670,13 @@ function initDownloader() {
             const rank = DG.cell(m.rank ? '#' + m.rank : '');
             const name = DG.cell(m.name || m.repo_id); name.className = 'uname';
             name.title = m.repo_id;
+            // SYNC-1 run 58 (upstream 3196ce3f #6396): classic badges an oQh
+            // trellis repo in the recommended and search rows. The flag rides
+            // the server DTO (hf_downloader _build: oqh_trellis); MS rows
+            // never carry it, so no badge there.
+            if (m.oqh_trellis)
+                name.append(dlBadge('dim', C.tf('models.browse.oqh_trellis_badge',
+                    'oQh trellis · high-quality')));
             row.append(rank, name,
                 DG.cell(m.params_formatted || (m.params ? C.fmtNumber(m.params) : '')),
                 DG.cell(m.size_formatted || C.fmtBytes(m.size || 0)),
