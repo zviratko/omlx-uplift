@@ -14,7 +14,7 @@ Mount points (registered by `register(app)`):
                          dev gateway (?api=) compatibility
 """
 
-__version__ = "3.8"
+__version__ = "3.9"
 
 
 def register(app) -> None:

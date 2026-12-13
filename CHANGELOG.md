@@ -13,6 +13,14 @@ users never see.
 
 ## Unreleased
 
+## [3.9] - 2026-12-13
+
+- **Performance dropdown in the header.** Switch the server between Max performance and Background live, without a restart. Background runs generation as a macOS background task: slower, cooler, quieter, and the GPU stays free for other apps. Measured on an M1 Max: decode 142 -> 33 tokens/s, CPU+GPU power 29 W -> 6.6 W.
+
+*New catalog patches: `nax-skinny-qmm-8bit`, `qwen4-partial-continuation`, `qwen4-stale-decode-pads`, `qwen4-wide-verify-ctxcopy`, `scheduler-inflight-prefix` (all default tier).*
+
+*Verified against omlx up to v0.8.6rc2.*
+
 ## [3.8] - 2026-12-07
 
 - Followed upstream changes.
