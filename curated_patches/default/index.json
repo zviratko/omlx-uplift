@@ -6,7 +6,6 @@
   "memory-requeue-store-budget.json",
   "nax-skinny-qmm-8bit.json",
   "qwen4-partial-continuation.json",
-  "qwen4-stale-decode-pads.json",
   "qwen4-wide-verify-ctxcopy.json",
   "scheduler-inflight-prefix.json",
   "vlm-load-tokenizer-offloop.json",

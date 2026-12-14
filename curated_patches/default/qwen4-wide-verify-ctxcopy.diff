@@ -1,5 +1,5 @@
 diff --git a/omlx/models/vlm.py b/omlx/models/vlm.py
-index 0185e355..0aa814c6 100644
+index e21605ae..45747a2e 100644
 --- a/omlx/models/vlm.py
 +++ b/omlx/models/vlm.py
 @@ -51,6 +51,15 @@ def _step_text_positions_min_context() -> float:
@@ -18,7 +18,7 @@ index 0185e355..0aa814c6 100644
  class PrefillReadyRotatingKVCache(RotatingKVCache):
      """Preserve short restored buffers while using the VLM cache API."""
  
-@@ -704,11 +713,21 @@ class VLMModelAdapter(nn.Module):
+@@ -706,11 +715,21 @@ class VLMModelAdapter(nn.Module):
                  deltas = self._batch_rope_deltas_for_size(batch_size)
                  # The step proof engages only above the context threshold; a
                  # scalar offset is the batch-one case the proof is bound to.
@@ -63,10 +63,10 @@ index 2192d7c7..d66fa5a4 100644
  
  def _nax_sorted_gather_qmm(x, w, args, kwargs):
 diff --git a/omlx/patches/mlx_lm_mtp/batch_generator.py b/omlx/patches/mlx_lm_mtp/batch_generator.py
-index 499d5236..d351bc60 100644
+index 24efd78d..dcc24967 100644
 --- a/omlx/patches/mlx_lm_mtp/batch_generator.py
 +++ b/omlx/patches/mlx_lm_mtp/batch_generator.py
-@@ -1428,9 +1428,10 @@ def _batch_policy_for_next(gen_batch: Any):
+@@ -1429,9 +1429,10 @@ def _batch_policy_for_next(gen_batch: Any):
  
      policy = getattr(gen_batch, "_omlx_mtp_batch_policy", None)
      if policy is None or policy.uids != tuple(gen_batch.uids):
@@ -79,7 +79,7 @@ index 499d5236..d351bc60 100644
          chain, depth, _ = _resolve_mtp_chain_depth(gen_batch.model)
          width = _shared_verify_width(gen_batch.model)
          if chain and width:
-@@ -1442,6 +1443,8 @@ def _batch_policy_for_next(gen_batch: Any):
+@@ -1443,6 +1444,8 @@ def _batch_policy_for_next(gen_batch: Any):
              fixed=_mtp_depth_fixed(gen_batch.model),
          )
          memory.seed(policy)
@@ -88,7 +88,7 @@ index 499d5236..d351bc60 100644
          gen_batch._omlx_mtp_batch_policy = policy
      return policy
  
-@@ -2379,7 +2382,9 @@ def _call_backbone_impl(
+@@ -2380,7 +2383,9 @@ def _call_backbone_impl(
      # one-row baseline, so B > 1 verify keeps the multi-row kernels.
      _set_verify_qmm_armed(
          not exact_verify,
@@ -99,8 +99,8 @@ index 499d5236..d351bc60 100644
      )
      _set_dspark_target_verify(model, exact_verify)
      try:
-@@ -3906,10 +3911,16 @@ def _run_verify_cycle_batched(gen_batch: Any, batch_state: _MtpBatchState) -> An
-     if _drafter_for(gen_batch.model) is not None or _shared_verify_width(gen_batch.model):
+@@ -3908,10 +3913,16 @@ def _run_verify_cycle_batched(gen_batch: Any, batch_state: _MtpBatchState) -> An
+     if drafter is not None or _shared_verify_width(gen_batch.model):
          # Clip before grouping so rows that share a window verify together. A shared
          # verify host also drops drafts made deeper than the policy's (capped) depth.
 +        # Wide context-copy drafts on block drafters are not clipped to the policy's
@@ -117,7 +117,7 @@ index 499d5236..d351bc60 100644
                  _clip_block_drafts(
                      state,
                      (
-@@ -4754,11 +4765,41 @@ def _tokens_to_commit_boundary(gen_batch):
+@@ -4885,11 +4896,41 @@ def _tokens_to_commit_boundary(gen_batch):
      return align - len(gen_batch.tokens[0]) % align if align > 0 else 0
  
  
@@ -159,7 +159,7 @@ index 499d5236..d351bc60 100644
  ) -> List[int]:
      """Draft the next window by copying from the context, if it repeats.
  
-@@ -4792,14 +4833,41 @@ def _context_copy_drafts(
+@@ -4923,14 +4964,41 @@ def _context_copy_drafts(
      room = (
          gen_batch.max_tokens[0] - gen_batch._num_tokens[0] - len(committed_ids) - 1
      )
@@ -203,7 +203,7 @@ index 499d5236..d351bc60 100644
          if len(copied) > block:
              return copied
      else:
-@@ -5216,7 +5284,10 @@ def _run_verify_cycle_chain(
+@@ -5347,7 +5415,10 @@ def _run_verify_cycle_chain(
          state.stats.copy_cycles += 1
          state.stats.copy_drafted += k
          state.stats.copy_accepted += m
@@ -215,7 +215,7 @@ index 499d5236..d351bc60 100644
      else:
          # A batch policy can lower state.depth below the drafts a row holds.
          depth = max(state.depth, k)
-@@ -5257,13 +5328,13 @@ def _run_verify_cycle_chain(
+@@ -5388,13 +5459,13 @@ def _run_verify_cycle_chain(
          # A block drafter's row may verify a copy of a repeated stretch of the
          # context instead of its block; only a copy that fills the block does.
          copied = []
@@ -236,10 +236,10 @@ index 499d5236..d351bc60 100644
          if drafter is not None and predrafted and m == m_gpu:
              drafter.adopt_predraft(state, m + 1)
 diff --git a/omlx/patches/mlx_lm_mtp/batch_policy.py b/omlx/patches/mlx_lm_mtp/batch_policy.py
-index 1252b969..a45af2b3 100644
+index 4bf243a4..87bdbe6b 100644
 --- a/omlx/patches/mlx_lm_mtp/batch_policy.py
 +++ b/omlx/patches/mlx_lm_mtp/batch_policy.py
-@@ -44,6 +44,38 @@ class BatchPolicy:
+@@ -45,6 +45,38 @@ class BatchPolicy:
          self.last_mode = None
          self._timing_interrupted = False
  
@@ -278,9 +278,9 @@ index 1252b969..a45af2b3 100644
      def interrupt_timing(self):
          self._timing_interrupted = True
  
-@@ -93,6 +125,32 @@ class BatchPolicy:
-             expected += reach
-         return len(self.uids) * expected / median(costs)
+@@ -98,6 +130,32 @@ class BatchPolicy:
+         self.depth_limit = min(self.max_depth, limit)
+         self.cur = min(self.cur, self.depth_limit)
  
 +    def _plausible_unmeasured(self, depth):
 +        """Whether an unmeasured depth could still beat the best measured one."""
@@ -311,17 +311,25 @@ index 1252b969..a45af2b3 100644
      def observe_mtp(self, depth, accepted, milliseconds, *, stable):
          for position in range(depth):
              reached = sum(count >= position for count in accepted)
-@@ -112,7 +170,9 @@ class BatchPolicy:
+@@ -117,10 +175,14 @@ class BatchPolicy:
          self.costs.setdefault(depth, deque(maxlen=8)).append(max(1e-6, milliseconds))
          self.last_seen[depth] = self.elapsed_ms
-         pending = [
--            d for d in range(self.max_depth, 0, -1) if len(self.costs.get(d, ())) < 3
+         depths = range(1, self.depth_limit + 1)
+-        for d in reversed(depths):
+-            if len(self.costs.get(d, ())) < 3:
+-                self.cur = d
+-                return
++        pending = [
 +            d
-+            for d in range(self.max_depth, 0, -1)
++            for d in reversed(depths)
 +            if len(self.costs.get(d, ())) < 3 and self._plausible_unmeasured(d)
-         ]
-         if pending:
-             self.cur = pending[0]
++        ]
++        if pending:
++            self.cur = pending[0]
++            return
+         self.decisions += 1
+         best = max(depths, key=self.score)
+         if self.score(best) > self.score(self.cur) * 1.03:
 diff --git a/omlx/patches/mlx_lm_mtp/context_copy.py b/omlx/patches/mlx_lm_mtp/context_copy.py
 index 1171326d..d559d62c 100644
 --- a/omlx/patches/mlx_lm_mtp/context_copy.py
@@ -541,7 +549,7 @@ index 1171326d..d559d62c 100644
 -            self._quiet = _QUIET_CYCLES
 +            self._quiet = _QUIET_CYCLES * (2 if accepted else 1)
 diff --git a/omlx/patches/mlx_lm_mtp/fused_batch.py b/omlx/patches/mlx_lm_mtp/fused_batch.py
-index d26175ed..08860d25 100644
+index f66b7bc8..53e754c4 100644
 --- a/omlx/patches/mlx_lm_mtp/fused_batch.py
 +++ b/omlx/patches/mlx_lm_mtp/fused_batch.py
 @@ -410,7 +410,10 @@ def _advance_group(batch, depth, rows, replacements, *, cache=None):
@@ -556,7 +564,7 @@ index d26175ed..08860d25 100644
          drafts = inputs[:, 1:].astype(mx.int32)
          matches = (targets[:, :-1] == drafts).astype(mx.int32)
          accepted = mx.cumprod(matches, axis=1).sum(axis=1, keepdims=True)
-@@ -491,63 +494,70 @@ def _advance_group(batch, depth, rows, replacements, *, cache=None):
+@@ -490,63 +493,70 @@ def _advance_group(batch, depth, rows, replacements, *, cache=None):
          bg._clear_rollback(result)
          return result
  
@@ -683,7 +691,7 @@ index d26175ed..08860d25 100644
          if drafter is not None:
              results = greedy_results if greedy_results is not None else stochastic_results
 diff --git a/omlx/patches/mlx_vlm_qwen4_exp_compat/vendor/mlx_vlm/models/qwen4_exp/language.py b/omlx/patches/mlx_vlm_qwen4_exp_compat/vendor/mlx_vlm/models/qwen4_exp/language.py
-index d52661ac..54702c22 100644
+index a4a9dac7..bebc94b3 100644
 --- a/omlx/patches/mlx_vlm_qwen4_exp_compat/vendor/mlx_vlm/models/qwen4_exp/language.py
 +++ b/omlx/patches/mlx_vlm_qwen4_exp_compat/vendor/mlx_vlm/models/qwen4_exp/language.py
 @@ -2155,8 +2155,14 @@ class Qwen4ExpAttention(Qwen3_5Attention):
@@ -729,7 +737,7 @@ index d52661ac..54702c22 100644
      def _gathered_text_prefill(
          self,
 diff --git a/omlx/patches/qwen35_gdn_prework.py b/omlx/patches/qwen35_gdn_prework.py
-index 6c4cef50..ca5ef04b 100644
+index 15580d83..15b3a560 100644
 --- a/omlx/patches/qwen35_gdn_prework.py
 +++ b/omlx/patches/qwen35_gdn_prework.py
 @@ -91,8 +91,8 @@ _QWEN4_VERIFY_ENGAGED_LOGGED = False
@@ -1082,10 +1090,10 @@ index b0c39a1e..47646fd5 100644
                          out = _chunked_causal_sdpa(queries, keys, values, scale, limit)
                      _log_engaged(queries.shape[-2])
 diff --git a/omlx/scheduler.py b/omlx/scheduler.py
-index 45098e07..f2589a00 100644
+index 55775959..fe05469a 100644
 --- a/omlx/scheduler.py
 +++ b/omlx/scheduler.py
-@@ -9901,6 +9901,11 @@ class Scheduler:
+@@ -9926,6 +9926,11 @@ class Scheduler:
  
      def _enable_mtp_boundary_alignment(self) -> None:
          """Tell MTP decode to expose exact cache state at paged boundaries."""
@@ -1148,7 +1156,7 @@ index 6ac4a38b..b450b038 100644
      "field,value",
      [
 diff --git a/tests/test_qwen4_qsa_decode_gather.py b/tests/test_qwen4_qsa_decode_gather.py
-index 685f08be..9243dfe3 100644
+index 2df82eb3..41e81ab9 100644
 --- a/tests/test_qwen4_qsa_decode_gather.py
 +++ b/tests/test_qwen4_qsa_decode_gather.py
 @@ -681,6 +681,25 @@ def test_qwen4_verify_gather_requires_rank_two_positions():

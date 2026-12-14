@@ -1,9 +1,7 @@
 {
-  "description": "Agents that share a long prompt prefix no longer prefill it twice. When a request arrives while another request is still prefilling the same prefix, the scheduler defers it (up to 20 s, log line 'Deferring <id> up to 20s for in-flight prefill <id>') and then reuses the cached prefix. Measured with two agents on ~21.8k-token prompts sharing ~21.7k tokens, second agent 4 s later: the second agent got 16384 cached tokens (0 before), and the burst finished in 16.9-18.2 s instead of 20.1-24.3 s. Upstream PR jundot/omlx#6377.",
+  "description": "Agents that share a long prompt prefix no longer prefill it twice. When a request arrives while another request is still prefilling the same prefix, the scheduler defers it (up to 20 s, log line 'Deferring <id> up to 20s for in-flight prefill <id>') and then reuses the cached prefix. Measured with two agents on ~21.8k-token prompts sharing ~21.7k tokens, second agent 4 s later: the second agent got 16384 cached tokens (0 before), and the burst finished in 16.9-18.2 s instead of 20.1-24.3 s. Vendored: upstream PR jundot/omlx#6377 (tc3oliver) does not apply on upstream main d1fe085c (context drift in omlx/scheduler.py from #6430 and #6203) and the author has not rebased it, so this diff is the PR head rebased onto d1fe085c. Switch the source back to the PR when its author rebases it.",
   "source": {
-    "kind": "github_pr",
-    "repo": "jundot/omlx",
-    "pr": 6377
+    "kind": "file"
   },
   "reversal": false,
   "scope": "dev"
