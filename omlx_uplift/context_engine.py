@@ -311,6 +311,19 @@ def ane_settings_patch(recommendation: dict) -> dict:
             recommendation.get("tail_padding_min_tokens") or 0)
         if recommendation.get("enabled"):
             patch["qwen35_ane_prefill_fused_down"] = bool(recommendation.get("fused_down"))
+            # SYNC-1 run 59 (upstream 8599069c #6414): classic's apply block
+            # writes the causal trio; the attn pair is folded so a stale
+            # value under a non-causal recommendation never lands.
+            patch["qwen35_ane_prefill_causal_pipeline"] = bool(
+                recommendation.get("causal_pipeline"))
+            attn_mlp = recommendation.get("attn_mlp_fraction")
+            patch["qwen35_ane_prefill_attn_mlp_fraction"] = (
+                float(attn_mlp)
+                if recommendation.get("causal_pipeline") and attn_mlp is not None
+                else None)
+            patch["qwen35_ane_prefill_attn_q_gate"] = bool(
+                recommendation.get("causal_pipeline")
+                and recommendation.get("attn_q_gate"))
             patch["qwen35_ane_prefill_gdn"] = bool(recommendation.get("gdn_enabled"))
             if recommendation.get("gdn_enabled"):
                 patch["qwen35_ane_prefill_gdn_fraction"] = float(

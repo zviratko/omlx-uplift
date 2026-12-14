@@ -3,6 +3,7 @@
  "uplift.action.search": "Rechercher",
  "uplift.bench.accuracy": "Précision",
  "uplift.bench.accuracy_heading": "Benchmark de précision",
+ "uplift.bench.ane_allow_causal": "Autoriser le pipeline causal à 2 blocs",
  "uplift.bench.ane_candidates": "Candidats",
  "uplift.bench.ane_tune": "Réglage ANE",
  "uplift.bench.board_done": "Terminé",

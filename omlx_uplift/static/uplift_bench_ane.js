@@ -125,7 +125,11 @@ var ANE = {
             check('bench-ane-down', t('modal.model_settings.qwen_ane_tune_allow_cpu_down', 'CPU down projections'), true),
             check('bench-ane-gdn', t('modal.model_settings.qwen_ane_tune_allow_ane_gdn', 'ANE GDN candidates'), true),
             check('bench-ane-cpugdn', t('modal.model_settings.qwen_ane_tune_allow_cpu_gdn', 'CPU GDN candidates'), true),
-            check('bench-ane-shared', t('modal.model_settings.qwen_ane_tune_allow_cpu_scheduler', 'CPU shared resource'), true)];
+            check('bench-ane-shared', t('modal.model_settings.qwen_ane_tune_allow_cpu_scheduler', 'CPU shared resource'), true),
+            // SYNC-1 run 59 (upstream 8599069c #6414): classic's new override;
+            // classic hardcodes the label in the modal, so this row carries
+            // its own uplift key.
+            check('bench-ane-causal', t('uplift.bench.ane_allow_causal', 'Allow causal 2-chunk pipeline'), true)];
         f.appendChild(advancedSection(body,
             'modal.model_settings.qwen_ane_tune_overrides', 'Search space'));
 
@@ -181,6 +185,8 @@ var ANE = {
                 allow_ane_gdn: on('bench-ane-gdn'),
                 allow_cpu_gdn: on('bench-ane-cpu') && on('bench-ane-gdn') && on('bench-ane-cpugdn'),
                 allow_cpu_shared_resource: on('bench-ane-cpu') && on('bench-ane-shared'),
+                // classic's gate: the causal pipeline needs ANE GDN (8599069c)
+                allow_causal_pipeline: on('bench-ane-causal') && on('bench-ane-gdn'),
             });
             rel();
             this.state.tuningId = out.tuning_id;

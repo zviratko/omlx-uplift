@@ -3,6 +3,7 @@
  "uplift.action.search": "검색",
  "uplift.bench.accuracy": "정확도",
  "uplift.bench.accuracy_heading": "정확도 벤치마크",
+ "uplift.bench.ane_allow_causal": "인과식 2블록 파이프라인 허용",
  "uplift.bench.ane_candidates": "후보",
  "uplift.bench.ane_tune": "ANE 튜닝",
  "uplift.bench.board_done": "완료",

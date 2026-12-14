@@ -373,6 +373,11 @@ def test_ane_settings_patch_qwen_enabled():
     assert p["qwen35_ane_prefill_fraction"] == 0.5
     assert p["qwen35_ane_prefill_tail_padding_min_tokens"] == 64
     assert p["qwen35_ane_prefill_fused_down"] is True
+    # SYNC-1 run 59 (upstream 8599069c #6414): a recommendation without the
+    # causal fields still pins the trio off
+    assert p["qwen35_ane_prefill_causal_pipeline"] is False
+    assert p["qwen35_ane_prefill_attn_mlp_fraction"] is None
+    assert p["qwen35_ane_prefill_attn_q_gate"] is False
     assert p["qwen35_ane_prefill_gdn"] is True
     assert p["qwen35_ane_prefill_gdn_fraction"] == 0.25
     assert p["qwen35_ane_prefill_cpu_enabled"] is True
@@ -382,6 +387,24 @@ def test_ane_settings_patch_qwen_enabled():
     assert p["qwen35_ane_prefill_cpu_threads"] == 4
     assert p["qwen35_ane_prefill_cpu_shared_resource"] is False
     assert "qwen35_ane_prefill_shared_fraction" not in p  # k2-only key
+
+
+def test_ane_settings_patch_causal_trio_folds_like_classic():
+    # SYNC-1 run 59 (upstream 8599069c #6414): classic's apply block writes
+    # attn_mlp only under a causal recommendation and ANDs q_gate with it.
+    ce = _mod()
+    rec = {"backend": "qwen", "enabled": True, "sequence_length": 2048,
+           "mlp_fraction": 0.92, "causal_pipeline": True,
+           "attn_mlp_fraction": 0.96, "attn_q_gate": True}
+    p = ce.ane_settings_patch(rec)
+    assert p["qwen35_ane_prefill_causal_pipeline"] is True
+    assert p["qwen35_ane_prefill_attn_mlp_fraction"] == 0.96
+    assert p["qwen35_ane_prefill_attn_q_gate"] is True
+    # stale attn pair under a non-causal winner must land folded off/null
+    rec2 = dict(rec, causal_pipeline=False)
+    p2 = ce.ane_settings_patch(rec2)
+    assert p2["qwen35_ane_prefill_attn_mlp_fraction"] is None
+    assert p2["qwen35_ane_prefill_attn_q_gate"] is False
 
 
 def test_ane_settings_patch_disabled_keeps_seq_and_drops_fractions():

@@ -3,6 +3,7 @@
  "uplift.action.search": "搜索",
  "uplift.bench.accuracy": "准确率",
  "uplift.bench.accuracy_heading": "准确率基准测试",
+ "uplift.bench.ane_allow_causal": "允许因果性 2 块流水线",
  "uplift.bench.ane_candidates": "候选项",
  "uplift.bench.ane_tune": "ANE 调优",
  "uplift.bench.board_done": "完成",

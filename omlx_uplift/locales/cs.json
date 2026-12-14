@@ -3,6 +3,7 @@
  "uplift.action.search": "Hledat",
  "uplift.bench.accuracy": "Přesnost",
  "uplift.bench.accuracy_heading": "Benchmark přesnosti",
+ "uplift.bench.ane_allow_causal": "Povolit kauzální dvoublokový pipeline",
  "uplift.bench.ane_candidates": "Kandidáti",
  "uplift.bench.ane_tune": "Ladění ANE",
  "uplift.bench.board_done": "Hotovo",
