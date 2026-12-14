@@ -2110,19 +2110,21 @@ def cmd_dev_install(args) -> int:
     --yes, refusal when scripted without either)."""
     from . import devsrc
 
-    if not devsrc.load_config():
+    dcfg = devsrc.load_config()
+    if not dcfg:
         rc = _auto_bootstrap_for_install(args)
         if rc:
             return rc
+        dcfg = None  # a freshly bootstrapped lane cannot carry a pin
 
-    # --unpin (user report 2026-12-14): a pinned base silently blocks catalog
-    # updates that were rebased onto a newer upstream. Clearing the pin is
-    # the operator's explicit call, so it lives behind a flag, but it must
-    # be ONE command - not a hand-edit of dev.json.
+    # --unpin (user report 2026-12-14): a pinned base silently blocks
+    # catalog updates that were rebased onto a newer upstream. Clearing the
+    # pin is the operator's explicit call, so it lives behind a flag, but
+    # it must be ONE command - not a hand-edit of dev.json.
     if getattr(args, "unpin", False):
         print(_apply_unpin(devsrc), file=sys.stderr)
-    pinned = bool(((devsrc.load_config() or {}).get("base_pin") or "")
-                  .strip())
+        dcfg = None
+    pinned = bool(((dcfg or {}).get("base_pin") or "").strip())
 
     def _print(stream, text):
         print(text, file=stream, flush=(stream is sys.stdout and False))
