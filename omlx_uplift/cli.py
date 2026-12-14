@@ -1573,6 +1573,11 @@ def cmd_dev(argv=None) -> int:
                     help="use: switch even if omlx-dev is running; upgrade: "
                          "rebuild even when already up to date; "
                          "install/upgrade: skip the dependency version check")
+    ap.add_argument("--unpin", action="store_true",
+                    help="install/upgrade: clear base_pin in dev.json first, "
+                         "so the base tracks upstream HEAD again (adopts "
+                         "catalog updates that target a newer upstream than "
+                         "the pin)")
     ap.add_argument("--scope", choices=["omlx", "dev", "both",
                                         "runtime", "build"],
                     help="filter patches by scope for 'dev patches' "
@@ -2082,6 +2087,16 @@ def _dev_restart() -> int:
     return r.returncode or 1
 
 
+def _apply_unpin(devsrc) -> str:
+    """Clear dev.json base_pin (DEV-7) and say what happened. Shared
+    wording with 'dev rollback's un-pin."""
+    dcfg = devsrc.load_config()
+    if dcfg and dcfg.pop("base_pin", None) is not None:
+        devsrc.save_config(dcfg)
+        return ("base commit pin cleared - tracking upstream HEAD again")
+    return "no base pin set - nothing to clear"
+
+
 def cmd_dev_install(args) -> int:
     """`omlx-uplift dev install|upgrade`: thin CLI skin over
     devsrc.run_dev_build (BE-1). The engine is pure data in/out; this
@@ -2100,6 +2115,15 @@ def cmd_dev_install(args) -> int:
         if rc:
             return rc
 
+    # --unpin (user report 2026-12-14): a pinned base silently blocks catalog
+    # updates that were rebased onto a newer upstream. Clearing the pin is
+    # the operator's explicit call, so it lives behind a flag, but it must
+    # be ONE command - not a hand-edit of dev.json.
+    if getattr(args, "unpin", False):
+        print(_apply_unpin(devsrc), file=sys.stderr)
+    pinned = bool(((devsrc.load_config() or {}).get("base_pin") or "")
+                  .strip())
+
     def _print(stream, text):
         print(text, file=stream, flush=(stream is sys.stdout and False))
 
@@ -2113,8 +2137,9 @@ def cmd_dev_install(args) -> int:
     def _header(res):
         print()
         print(_paint(sys.stdout, "OMLX-DEV BUILD", "1;36")
-              + f"  {res.sync_ref} @ {(res.base_sha or '')[:12]}  "
-              + f"+{res.n_applied} patch commit(s) -> tip {res.tip[:12]}")
+              + f"  {res.sync_ref} @ {(res.base_sha or '')[:12]}"
+              + ("  (pinned)" if pinned else "")
+              + f"  +{res.n_applied} patch commit(s) -> tip {res.tip[:12]}")
         _dev_patch_table(res.materialize.get("commits", []),
                          res.upstreamed or {},
                          res.materialize.get("skipped_patches") or [])

@@ -348,6 +348,21 @@ def base_sha_of(cfg: dict) -> str | None:
     return _rev_parse(f"refs/remotes/{remote}/{ref}", path)
 
 
+def pin_regate_hint(cfg: dict, failed_pids: list) -> str | None:
+    """One actionable line when catalog re-gates fail while the base is
+    pinned (user report 2026-12-14). The catalog is global: once a patch is
+    rebased onto a newer upstream it can NEVER land on an older pinned
+    base, so the scary per-patch 'context mismatch' lines have one shared
+    cause and one shared fix. None when the pin cannot explain it."""
+    pin = (cfg.get("base_pin") or "").strip()
+    if not pin or not failed_pids:
+        return None
+    return ("note: base is pinned to %s (dev.json base_pin) - %d catalog "
+            "update(s) target a newer upstream and cannot land on a pinned "
+            "base; adopt them with: omlx-uplift dev upgrade --unpin"
+            % (pin[:12], len(failed_pids)))
+
+
 def recent_commits(cfg: dict, limit: int = 50) -> list[dict]:
     """Bounded `git log` for the base-root chooser (DEV-7): short hash +
     subject, newest first, from the sync ref (the line the user follows).
@@ -2292,6 +2307,7 @@ def _refresh_patch_sources(cfg: dict, res) -> dict:
                 # treated as enabled (the old console behaviour) — but the
                 # reason lands in the log, never silently (HYGIENE-3)
                 _log.info("patch store unreadable for the disabled check: %s", exc)
+            regate_failed = []
             for pid, rep in (dr.get("reports") or {}).items():
                 if rep.get("check") == "update_available" and rep.get("promoted"):
                     # "curated" only when it IS one of ours: a personal patch with
@@ -2331,8 +2347,12 @@ def _refresh_patch_sources(cfg: dict, res) -> dict:
                                   "(patch disabled — stored version unchanged)",
                                   pid, detail)
                     else:
+                        regate_failed.append(pid)
                         _emit(res, "out", f"{pid}: source re-gate failed — "
                                           f"{detail} (stored version unchanged)")
+            hint = pin_regate_hint(cfg, regate_failed)
+            if hint:
+                _emit(res, "out", hint)
         except Exception as exc:                    # noqa: BLE001 — best-effort
             _emit(res, "err", f"drift check skipped: {exc}")
         finally:
