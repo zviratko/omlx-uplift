@@ -363,6 +363,17 @@ def pin_regate_hint(cfg: dict, failed_pids: list) -> str | None:
             % (pin[:12], len(failed_pids)))
 
 
+def _drift_quiet_ids(manifest: dict) -> set:
+    """Row ids whose re-gate FAILURE is steady state, not a build event:
+    disabled rows (the user opted out) and retired/obsolete rows (a merged
+    PR's live diff can never forward-gate onto a base that already carries
+    it — an upstreamed row would reprint 'source re-gate failed' on every
+    build until removed; user report 2026-12-14). Console-quiet; the file
+    log keeps the detail, and the UPSTREAMED note stays the visible cue."""
+    return {q.get("id") for q in (manifest.get("patches") or [])
+            if not q.get("enabled") or q.get("state") == "obsolete"}
+
+
 def recent_commits(cfg: dict, limit: int = 50) -> list[dict]:
     """Bounded `git log` for the base-root chooser (DEV-7): short hash +
     subject, newest first, from the sync ref (the line the user follows).
@@ -2294,19 +2305,22 @@ def _refresh_patch_sources(cfg: dict, res) -> dict:
             # re-gate that cannot land is its steady state, not a build
             # event (user report 2026-11-23: the retired specprefill-profile
             # printed 'source re-gate failed — 7/29 files' on every build
-            # after `patch disable`). check_all still stores any candidate
-            # that validates — the update_available announcement below is
-            # the cue to re-enable, and that one stays on the console.
-            disabled = set()
+            # after `patch disable`). The same holds for a RETIRED (obsolete)
+            # row: a merged PR's live diff can never forward-gate onto a
+            # base that already carries it, so an upstreamed row would
+            # reprint the failure line on EVERY build until removed
+            # (user report 2026-12-14, oq-mem row after its graduation).
+            # check_all still stores any candidate that validates — the
+            # update_available announcement below is the cue to re-enable,
+            # and that one stays on the console.
+            quiet = set()
             try:
-                disabled = {q.get("id")
-                            for q in store.load().get("patches", [])
-                            if not q.get("enabled")}
+                quiet = _drift_quiet_ids(store.load())
             except (OSError, ValueError, AttributeError) as exc:
                 # display-only info: a store we cannot read keeps every row
                 # treated as enabled (the old console behaviour) — but the
                 # reason lands in the log, never silently (HYGIENE-3)
-                _log.info("patch store unreadable for the disabled check: %s", exc)
+                _log.info("patch store unreadable for the quiet check: %s", exc)
             regate_failed = []
             for pid, rep in (dr.get("reports") or {}).items():
                 if rep.get("check") == "update_available" and rep.get("promoted"):
@@ -2342,9 +2356,10 @@ def _refresh_patch_sources(cfg: dict, res) -> dict:
                     # users read it as the build failing (it was not; the
                     # candidate simply cannot be stored). Name the patch.
                     detail = gate_failure_detail(rep)[:200]
-                    if pid in disabled:
+                    if pid in quiet:
                         _log.info("%s: source re-gate failed — %s "
-                                  "(patch disabled — stored version unchanged)",
+                                  "(row disabled or retired — expected, not "
+                                  "a build fault; stored version unchanged)",
                                   pid, detail)
                     else:
                         regate_failed.append(pid)

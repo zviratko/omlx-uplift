@@ -334,7 +334,12 @@ def test_disabled_patch_regate_noise_goes_to_the_log(home, monkeypatch, caplog):
     for the disabled row. Disabling is opting out of the build - a re-gate
     that cannot land is that row's steady state, not a build event. The
     failure line belongs in the process log only; positive announcements
-    (update vN available) still print - that is the cue to re-enable."""
+    (update vN available) still print - that is the cue to re-enable.
+
+    Same class, second half (user report 2026-12-14): a RETIRED (obsolete)
+    row is the steady state of a merged PR - its live diff can never
+    forward-gate onto the base that already carries it, so graduation used
+    to echo 'source re-gate failed' on every build until `patch remove`."""
     cfg = _cfg(home, monkeypatch)
     from omlx_uplift import brewutil, curated, patchsource, patches as _pm
 
@@ -348,6 +353,8 @@ def test_disabled_patch_regate_noise_goes_to_the_log(home, monkeypatch, caplog):
     class _Store:
         def load(self):
             return {"patches": [{"id": "dead-pr", "enabled": False},
+                                {"id": "retired-pr", "enabled": True,
+                                 "state": "obsolete"},
                                 {"id": "live-pr", "enabled": True}]}
 
     monkeypatch.setattr(_pm, "PatchStore", lambda *a, **k: _Store())
@@ -358,6 +365,7 @@ def test_disabled_patch_regate_noise_goes_to_the_log(home, monkeypatch, caplog):
                      "files": [{"path": f, "status": "fail",
                                 "reason": "context mismatch"}]}
     reports = {"dead-pr": err("omlx/engine/batched.py"),
+               "retired-pr": err("tests/test_oq.py"),
                "live-pr": err("omlx/x.py")}
     monkeypatch.setattr(patchsource, "check_all",
                         lambda store, keg, dev_root=None: {
@@ -369,7 +377,12 @@ def test_disabled_patch_regate_noise_goes_to_the_log(home, monkeypatch, caplog):
     assert "live-pr: source re-gate failed" in out, out
     assert "dead-pr" not in out, \
         "a disabled row's re-gate failure must not print on the console"
+    assert "retired-pr" not in out, \
+        "a retired (obsolete) row's re-gate failure must not print either"
     assert any("dead-pr: source re-gate failed" in r.getMessage()
-               and "patch disabled" in r.getMessage()
+               and "disabled or retired" in r.getMessage()
                for r in caplog.records), \
         "the disabled row's failure must stay discoverable in the log"
+    assert any("retired-pr: source re-gate failed" in r.getMessage()
+               for r in caplog.records), \
+        "the retired row's failure must stay discoverable in the log"

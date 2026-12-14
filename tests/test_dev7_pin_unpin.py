@@ -58,6 +58,24 @@ def test_apply_unpin_without_pin_is_honest():
     assert fd.saved == []
 
 
+# --- _drift_quiet_ids -------------------------------------------------------
+
+def test_drift_quiet_covers_retired_rows():
+    # an upstreamed (obsolete) row's source can never forward-gate onto the
+    # base that carries it - the failure line must not shout every build
+    # (user report 2026-12-14, oq-mem graduation echo)
+    m = {"patches": [
+        {"id": "live", "enabled": True, "state": "applied"},
+        {"id": "off", "enabled": False, "state": "applied"},
+        {"id": "oq-mem", "enabled": True, "state": "obsolete"},
+    ]}
+    assert devsrc._drift_quiet_ids(m) == {"off", "oq-mem"}
+
+
+def test_drift_quiet_empty_manifest():
+    assert devsrc._drift_quiet_ids({}) == set()
+
+
 # --- CLI wiring -------------------------------------------------------------
 
 def test_dev_parser_accepts_unpin_on_upgrade(monkeypatch):
