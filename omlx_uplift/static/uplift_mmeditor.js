@@ -2104,6 +2104,9 @@ function renderEditorFields(container) {
    ane_prefill_backend === 'k2', a K2 variant with different labels). */
 function renderAne(container, g) {
     const k2 = (seFormModel && seFormModel.ane_prefill_backend) === 'k2';
+    // SYNC-1 run 59 (upstream 8599069c #6414): refs for the causal-pipeline
+    // force/lock sync below (null on k2, where the rows are not rendered).
+    let seDualRow = null, seQGateRow = null, seGdnRow = null, seCpuRow = null;
     // UX-2: the whole ANE family is always rendered, greyed until its
     // master switch flips — no re-render, controls keep their places
     g.append(seBind('bool', 'qwen35_ane_prefill_enabled', {
@@ -2123,11 +2126,28 @@ function renderAne(container, g) {
     if (!k2) {
         sbA.append(seBind('number', 'qwen35_ane_prefill_max_layers',
             { label: C.tf('uplift.ui.mlp_layer_limit', 'MLP layer limit'), min: 1, step: 1 }));
-        sbA.append(seBind('bool', 'qwen35_ane_prefill_dual_ane',
-            { label: C.tf('uplift.ui.use_both_anes', 'Use both ANEs'), hint: 'Pin one resident program to each physical ANE instance.' }));
+        seDualRow = seBind('bool', 'qwen35_ane_prefill_dual_ane',
+            { label: C.tf('uplift.ui.use_both_anes', 'Use both ANEs'), hint: 'Pin one resident program to each physical ANE instance.' });
+        sbA.append(seDualRow);
+        // SYNC-1 run 59 (upstream 8599069c #6414): classic's causal 2-chunk
+        // pipeline switch. Turning it on forces dual ANE + GDN on and CPU
+        // sharing + fused MLP off (classic's click handler); turning it off
+        // drops the attn pair. Labels are hardcoded EN because classic
+        // hardcodes them in _modal_model_settings.html - no catalog key.
+        sbA.append(seBind('bool', 'qwen35_ane_prefill_causal_pipeline', {
+            label: 'Causal 2-Chunk Pipeline',
+            hint: 'Stagger two adjacent prompt blocks across both ANEs and GPU (requires dual ANE + GDN; mutually exclusive with CPU sharing). Allows MLP on ANE up to 1.0.',
+            onChange: () => seAneCausalSync() }));
+        const qgBox = seGate(seGatedDiv('se-sub'), 'qwen35_ane_prefill_causal_pipeline');
+        seQGateRow = seBind('bool', 'qwen35_ane_prefill_attn_q_gate', {
+            label: 'Offload Attention Q-Gate to ANE',
+            hint: 'Overlap Full-Attention q_proj gate projections on ANE during causal 2-chunk prefill.' });
+        qgBox.append(seQGateRow);
+        sbA.append(qgBox);
     }
-    sbA.append(seBind('bool', 'qwen35_ane_prefill_gdn',
-        { label: C.tf('uplift.ui.accelerate_gdn', 'Accelerate GDN'), hint: 'Also split eligible GDN input projections across the ANEs and GPU.' }));
+    seGdnRow = seBind('bool', 'qwen35_ane_prefill_gdn',
+        { label: C.tf('uplift.ui.accelerate_gdn', 'Accelerate GDN'), hint: 'Also split eligible GDN input projections across the ANEs and GPU.' });
+    sbA.append(seGdnRow);
     const gdnBox = seGate(seGatedDiv('se-sub'), 'qwen35_ane_prefill_gdn');
     gdnBox.append(
         seBind('number', 'qwen35_ane_prefill_gdn_fraction',
@@ -2135,10 +2155,11 @@ function renderAne(container, g) {
         seBind('number', 'qwen35_ane_prefill_gdn_max_layers',
             { label: C.tf('uplift.ui.gdn_layer_limit', 'GDN layer limit'), min: 0, step: 1 }));
     sbA.append(gdnBox);
-    sbA.append(seBind('bool', 'qwen35_ane_prefill_cpu_enabled',
+    seCpuRow = seBind('bool', 'qwen35_ane_prefill_cpu_enabled',
         { label: C.tf('modal.model_settings.qwen_ane_cpu', 'Share MLP work with CPU'),
           hint: C.tf('modal.model_settings.qwen_ane_cpu_hint',
-              'Requires a separate Qwen q4 checkpoint clone with floating tensors converted to FP16. Retune the MLP ANE share when enabled.') }));
+              'Requires a separate Qwen q4 checkpoint clone with floating tensors converted to FP16. Retune the MLP ANE share when enabled.') });
+    sbA.append(seCpuRow);
     const sbC = seGate(seGatedDiv('se-sub'), 'qwen35_ane_prefill_cpu_enabled');
     sbC.append(seBind('number', 'qwen35_ane_prefill_cpu_fraction',
         { label: C.tf('uplift.ui.mlp_on_cpu_fraction', 'MLP on CPU (fraction)'), min: 0, max: 1, step: 0.001 }));
@@ -2152,6 +2173,55 @@ function renderAne(container, g) {
         { label: C.tf('uplift.ui.performance_aware_scheduling', 'Performance-aware scheduling'),
           hint: "Uses Apple's shared-resource scheduler hint and falls back automatically." }));
     sbA.append(sbC);
+    // SYNC-1 run 59 (upstream 8599069c #6414): classic's causal-pipeline
+    // force + lock. ON arms dual ANE and GDN, clears CPU sharing and the
+    // fused MLP (fused_down has no uplift row; the key still rides the save
+    // payload); OFF drops the attn pair. dual_ane and cpu_enabled then read
+    // disabled + dimmed, exactly like classic's :disabled/opacity-40 rows.
+    function seAneCausalLock(on) {
+        for (const row of [seDualRow, seCpuRow]) {
+            if (!row) continue;
+            const inp = row.querySelector('input');
+            if (inp) inp.disabled = on;
+            row.classList.toggle('se-off', on);
+        }
+    }
+    function seAneCausalSync() {
+        const on = seValues.qwen35_ane_prefill_causal_pipeline === true;
+        const setBool = (row, val) => {
+            const inp = row && row.querySelector('input');
+            if (!inp || inp.checked === val) return;
+            inp.checked = val;
+            inp.dispatchEvent(new Event('change'));  // normal write path (dirty + gates)
+        };
+        const setPlain = (key, val) => {
+            // rowless key: buildPayload reads seValues, so the tab override
+            // map plus the value write is the whole write path
+            seValues[key] = val;
+            const t = seTab();
+            if (t && t.id !== 'base') {
+                if (val === undefined) delete t.overrides[key];
+                else t.overrides[key] = val;
+            }
+        };
+        if (on) {
+            setBool(seDualRow, true); setBool(seGdnRow, true);
+            setBool(seCpuRow, false);
+            setPlain('qwen35_ane_prefill_fused_down', false);
+        } else {
+            setBool(seQGateRow, false);
+            setPlain('qwen35_ane_prefill_attn_mlp_fraction', null);
+        }
+        seAneCausalLock(on);
+        seRefreshGates(document.getElementById('se-fields') || document);
+        seAneCausalLock(on);   // re-assert AFTER the refresh (tqBits precedent)
+    }
+    // seRefreshGates from unrelated edits re-enables gated inputs; the band
+    // listener re-pins the lock on every change inside the ANE family (the
+    // same accepted approximation as the turboquant bits pin).
+    sbA.addEventListener('change',
+        () => seAneCausalLock(seValues.qwen35_ane_prefill_causal_pipeline === true));
+    seAneCausalLock(seValues.qwen35_ane_prefill_causal_pipeline === true);
     refreshDivergence();   // the fields wipe removed the banner — re-attach
 }
 
@@ -3837,6 +3907,12 @@ const SE_GEN_CLEAR = [
     ['qwen35_ane_prefill_sequence_length', 2048],
     ['qwen35_ane_prefill_tail_padding_min_tokens', 0],
     ['qwen35_ane_prefill_fraction', 0.53],      // model row may override
+    // SYNC-1 run 59 (upstream 8599069c #6414): classic's clear list gained
+    // fused_down plus the causal trio (dashboard.js:3872-3876 at the tip).
+    ['qwen35_ane_prefill_fused_down', false],
+    ['qwen35_ane_prefill_causal_pipeline', false],
+    ['qwen35_ane_prefill_attn_mlp_fraction', null],
+    ['qwen35_ane_prefill_attn_q_gate', false],
     ['qwen35_ane_prefill_max_layers', 64],
     ['qwen35_ane_prefill_dual_ane', true],
     ['qwen35_ane_prefill_gdn', true],

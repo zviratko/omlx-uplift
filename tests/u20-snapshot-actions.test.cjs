@@ -319,6 +319,12 @@ const CLASSIC_CLEAR = [
     ['qwen35_ane_prefill_sequence_length', 2048],
     ['qwen35_ane_prefill_tail_padding_min_tokens', 0],
     ['qwen35_ane_prefill_fraction', 0.53],
+    // SYNC-1 run 59 (upstream 8599069c #6414): classic's clear list gained
+    // fused_down plus the causal trio (dashboard.js:3872-3876 at the tip).
+    ['qwen35_ane_prefill_fused_down', false],
+    ['qwen35_ane_prefill_causal_pipeline', false],
+    ['qwen35_ane_prefill_attn_mlp_fraction', null],
+    ['qwen35_ane_prefill_attn_q_gate', false],
     ['qwen35_ane_prefill_max_layers', 64],
     ['qwen35_ane_prefill_dual_ane', true],
     ['qwen35_ane_prefill_gdn', true],

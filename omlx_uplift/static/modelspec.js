@@ -27,7 +27,11 @@
         'turboquant_skip_last', 'qwen35_ane_prefill_enabled',
         'qwen35_ane_prefill_sequence_length',
         'qwen35_ane_prefill_tail_padding_min_tokens', 'qwen35_ane_prefill_fraction',
-        'qwen35_ane_prefill_fused_down', 'qwen35_ane_prefill_max_layers',
+        'qwen35_ane_prefill_fused_down',
+        // SYNC-1 run 59 (upstream 8599069c #6414): causal 2-chunk ANE pipeline
+        // trio, qwen-family material like its fused_down neighbour.
+        'qwen35_ane_prefill_causal_pipeline', 'qwen35_ane_prefill_attn_mlp_fraction',
+        'qwen35_ane_prefill_attn_q_gate', 'qwen35_ane_prefill_max_layers',
         'qwen35_ane_prefill_dual_ane', 'qwen35_ane_prefill_gdn',
         'qwen35_ane_prefill_gdn_fraction', 'qwen35_ane_prefill_gdn_max_layers',
         'qwen35_ane_prefill_cpu_enabled', 'qwen35_ane_prefill_cpu_fraction',
@@ -125,6 +129,10 @@
         'qwen35_ane_prefill_enabled', 'qwen35_ane_prefill_sequence_length',
         'qwen35_ane_prefill_tail_padding_min_tokens', 'qwen35_ane_prefill_fraction',
         'qwen35_ane_prefill_shared_fraction', 'qwen35_ane_prefill_fused_down',
+        // SYNC-1 run 59 (upstream 8599069c #6414): classic's type-flip reset
+        // pins the causal pipeline trio alongside fused_down.
+        'qwen35_ane_prefill_causal_pipeline', 'qwen35_ane_prefill_attn_mlp_fraction',
+        'qwen35_ane_prefill_attn_q_gate',
         'qwen35_ane_prefill_max_layers', 'qwen35_ane_prefill_dual_ane',
         'qwen35_ane_prefill_gdn', 'qwen35_ane_prefill_gdn_fraction',
         'qwen35_ane_prefill_gdn_max_layers', 'qwen35_ane_prefill_cpu_enabled',
@@ -387,6 +395,11 @@
             qwen35_ane_prefill_tail_padding_min_tokens: s.qwen35_ane_prefill_tail_padding_min_tokens ?? 0,
             qwen35_ane_prefill_fraction: s.qwen35_ane_prefill_fraction ?? (model && model.ane_prefill_default_fraction) ?? 0.53,
             qwen35_ane_prefill_fused_down: s.qwen35_ane_prefill_fused_down || false,
+            // SYNC-1 run 59 (upstream 8599069c #6414): classic buildState -
+            // the pair of bools reads || false, the optional fraction ?? null.
+            qwen35_ane_prefill_causal_pipeline: s.qwen35_ane_prefill_causal_pipeline || false,
+            qwen35_ane_prefill_attn_mlp_fraction: s.qwen35_ane_prefill_attn_mlp_fraction ?? null,
+            qwen35_ane_prefill_attn_q_gate: s.qwen35_ane_prefill_attn_q_gate || false,
             qwen35_ane_prefill_max_layers: s.qwen35_ane_prefill_max_layers || 64,
             qwen35_ane_prefill_dual_ane: s.qwen35_ane_prefill_dual_ane !== false,
             qwen35_ane_prefill_gdn: s.qwen35_ane_prefill_gdn !== false,
@@ -682,6 +695,20 @@
             qwen35_ane_prefill_fraction: Number(ms.qwen35_ane_prefill_fraction),
             qwen35_ane_prefill_shared_fraction: Number(ms.qwen35_ane_prefill_shared_fraction),
             qwen35_ane_prefill_fused_down: !!ms.qwen35_ane_prefill_fused_down,
+            // SYNC-1 run 59 (upstream 8599069c #6414): classic's send shape -
+            // causal always rides as a bool; the attn pair is folded so a
+            // stored value with the pipeline off never reaches the server.
+            qwen35_ane_prefill_causal_pipeline: !!ms.qwen35_ane_prefill_causal_pipeline,
+            qwen35_ane_prefill_attn_mlp_fraction: (
+                ms.qwen35_ane_prefill_causal_pipeline
+                && ms.qwen35_ane_prefill_attn_mlp_fraction !== null
+                && ms.qwen35_ane_prefill_attn_mlp_fraction !== undefined
+            )
+                ? Number(ms.qwen35_ane_prefill_attn_mlp_fraction)
+                : null,
+            qwen35_ane_prefill_attn_q_gate: !!(
+                ms.qwen35_ane_prefill_causal_pipeline && ms.qwen35_ane_prefill_attn_q_gate
+            ),
             qwen35_ane_prefill_max_layers: Number(ms.qwen35_ane_prefill_max_layers) || 64,
             qwen35_ane_prefill_dual_ane: ms.qwen35_ane_prefill_dual_ane !== false,
             qwen35_ane_prefill_gdn: ms.qwen35_ane_prefill_gdn !== false,
@@ -802,7 +829,14 @@
                 turboquant_kv_bits: 4, qwen35_ane_prefill_enabled: false,
                 qwen35_ane_prefill_sequence_length: 2048,
                 qwen35_ane_prefill_tail_padding_min_tokens: 0,
-                qwen35_ane_prefill_fraction: 0.53, qwen35_ane_prefill_max_layers: 64,
+                qwen35_ane_prefill_fraction: 0.53,
+                // SYNC-1 run 59 (upstream 8599069c #6414): classic's type-flip
+                // reset pins the fused_down neighbour and the causal trio.
+                qwen35_ane_prefill_fused_down: false,
+                qwen35_ane_prefill_causal_pipeline: false,
+                qwen35_ane_prefill_attn_mlp_fraction: null,
+                qwen35_ane_prefill_attn_q_gate: false,
+                qwen35_ane_prefill_max_layers: 64,
                 qwen35_ane_prefill_dual_ane: true, qwen35_ane_prefill_gdn: true,
                 qwen35_ane_prefill_gdn_fraction: 0.5,
                 qwen35_ane_prefill_cpu_enabled: false, qwen35_ane_prefill_cpu_fraction: 0.135,
@@ -947,6 +981,17 @@
             add('qwen35_ane_prefill_fused_down', !!d.qwen35_ane_prefill_fused_down);
             add('qwen35_ane_prefill_max_layers', d.qwen35_ane_prefill_max_layers ?? 64);
             add('qwen35_ane_prefill_dual_ane', d.qwen35_ane_prefill_dual_ane !== false);
+            // SYNC-1 run 59 (upstream 8599069c #6414): engine_pool carries the
+            // causal trio only while the pipeline is on - with it off, the
+            // attn knobs are dead weight and a difference in them is no
+            // difference at all (same DIV-1 rule as the cpu_* family).
+            if (d.qwen35_ane_prefill_causal_pipeline) {
+                add('qwen35_ane_prefill_causal_pipeline', true);
+                if (d.qwen35_ane_prefill_attn_mlp_fraction != null)
+                    add('qwen35_ane_prefill_attn_mlp_fraction',
+                        d.qwen35_ane_prefill_attn_mlp_fraction);
+                add('qwen35_ane_prefill_attn_q_gate', !!d.qwen35_ane_prefill_attn_q_gate);
+            }
             add('qwen35_ane_prefill_gdn', d.qwen35_ane_prefill_gdn !== false);
             if (d.qwen35_ane_prefill_gdn !== false) {
                 add('qwen35_ane_prefill_gdn_fraction', d.qwen35_ane_prefill_gdn_fraction ?? 0.5);
@@ -1043,7 +1088,12 @@
         'a8_prefill_enabled', 'a8_prefill_min_tokens',
         'qwen35_ane_prefill_enabled', 'qwen35_ane_prefill_sequence_length',
         'qwen35_ane_prefill_tail_padding_min_tokens', 'qwen35_ane_prefill_fraction',
-        'qwen35_ane_prefill_fused_down', 'qwen35_ane_prefill_max_layers',
+        'qwen35_ane_prefill_fused_down',
+        // SYNC-1 run 59 (upstream 8599069c #6414): signed while the causal
+        // pipeline is on (engine_pool 1453-1465); replica gates them above.
+        'qwen35_ane_prefill_causal_pipeline', 'qwen35_ane_prefill_attn_mlp_fraction',
+        'qwen35_ane_prefill_attn_q_gate',
+        'qwen35_ane_prefill_max_layers',
         'qwen35_ane_prefill_dual_ane', 'qwen35_ane_prefill_gdn',
         'qwen35_ane_prefill_gdn_fraction', 'qwen35_ane_prefill_gdn_max_layers',
         'qwen35_ane_prefill_shared_fraction',
@@ -1138,6 +1188,12 @@
             // skip-thinking difference with both masters off is not a
             // difference at all (DIV-1).
             loopcd_skip_thinking: 'loopcd_enabled',
+            // SYNC-1 run 59 (upstream 8599069c #6414): the attn pair joins the
+            // signature only inside the causal block (engine_pool 1453-1465),
+            // so the pipeline switch - a false-default master - is their
+            // master, not the ANE family head.
+            qwen35_ane_prefill_attn_mlp_fraction: 'qwen35_ane_prefill_causal_pipeline',
+            qwen35_ane_prefill_attn_q_gate: 'qwen35_ane_prefill_causal_pipeline',
         };
         if (EXPLICIT[k]) return EXPLICIT[k];
         if (k === 'qwen35_ane_prefill_enabled' || k === 'qwen35_ane_prefill_cpu_enabled')

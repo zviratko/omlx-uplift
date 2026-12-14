@@ -641,6 +641,89 @@ test('runtimeSignature: embedding audio mirrors engine_pool gating', () => {
     assert.deepStrictEqual(d.map(r => r.key), ['embedding_audio_max_seconds']);
 });
 
+/* SYNC-1 run 59 (upstream 8599069c #6414): causal 2-chunk ANE pipeline trio.
+   Classic reads the pair with `|| false` / `?? null`, always sends causal,
+   folds the attn pair to null/false while the pipeline is off, and
+   engine_pool signs the trio only inside the causal block. */
+const aneRt = (over = {}) => S.buildPayload(
+    S.buildState(base({ ane_prefill_backend: 'qwen' }), Object.assign({
+        qwen35_ane_prefill_enabled: true }, over)),
+    base({ ane_prefill_backend: 'qwen' }));
+test('run59: buildState defaults the causal trio like classic', () => {
+    const st = S.buildState(base(), {});
+    assert.strictEqual(st.qwen35_ane_prefill_causal_pipeline, false);
+    assert.strictEqual(st.qwen35_ane_prefill_attn_mlp_fraction, null);
+    assert.strictEqual(st.qwen35_ane_prefill_attn_q_gate, false);
+    const sv = S.buildState(base(), {
+        qwen35_ane_prefill_causal_pipeline: true,
+        qwen35_ane_prefill_attn_mlp_fraction: 0.96,
+        qwen35_ane_prefill_attn_q_gate: true });
+    assert.strictEqual(sv.qwen35_ane_prefill_causal_pipeline, true);
+    assert.strictEqual(sv.qwen35_ane_prefill_attn_mlp_fraction, 0.96);
+    assert.strictEqual(sv.qwen35_ane_prefill_attn_q_gate, true);
+});
+test('run59: buildPayload folds the attn pair while causal is off', () => {
+    const off = aneRt({ qwen35_ane_prefill_causal_pipeline: false,
+                        qwen35_ane_prefill_attn_mlp_fraction: 0.96,
+                        qwen35_ane_prefill_attn_q_gate: true });
+    assert.strictEqual(off.qwen35_ane_prefill_causal_pipeline, false);
+    assert.strictEqual(off.qwen35_ane_prefill_attn_mlp_fraction, null);
+    assert.strictEqual(off.qwen35_ane_prefill_attn_q_gate, false);
+    const on = aneRt({ qwen35_ane_prefill_causal_pipeline: true,
+                       qwen35_ane_prefill_attn_mlp_fraction: 0.96,
+                       qwen35_ane_prefill_attn_q_gate: true });
+    assert.strictEqual(on.qwen35_ane_prefill_causal_pipeline, true);
+    assert.strictEqual(on.qwen35_ane_prefill_attn_mlp_fraction, 0.96);
+    assert.strictEqual(on.qwen35_ane_prefill_attn_q_gate, true);
+});
+test('run59: the trio rides the runtime lists and dies with a type flip', () => {
+    for (const k of ['qwen35_ane_prefill_causal_pipeline',
+                     'qwen35_ane_prefill_attn_mlp_fraction',
+                     'qwen35_ane_prefill_attn_q_gate']) {
+        assert.ok(S.RUNTIME_SETTING_KEYS.has(k), k + ' signed while causal is on');
+        assert.ok(S.TYPE_ONLY_KEYS.has(k), k + ' strips on a type flip');
+        assert.ok(S.DIFFUSION_UNSUPPORTED_PROFILE_FIELDS.has(k), k + ' must be listed');
+    }
+});
+test('run59: runtimeDiff gates the attn pair behind the pipeline switch', () => {
+    // both sides off: the pair is dead weight, exactly the DIV-1 rule
+    assert.deepStrictEqual(
+        S.runtimeDiff(aneRt({ qwen35_ane_prefill_attn_mlp_fraction: 0.5 }),
+                      aneRt({ qwen35_ane_prefill_attn_mlp_fraction: 0.96 })), []);
+    assert.deepStrictEqual(
+        S.runtimeDiff(aneRt({ qwen35_ane_prefill_attn_q_gate: true }),
+                      aneRt({ qwen35_ane_prefill_attn_q_gate: false })), []);
+    // pipeline on both sides: the pair joins the signature
+    const d1 = S.runtimeDiff(
+        aneRt({ qwen35_ane_prefill_causal_pipeline: true,
+                qwen35_ane_prefill_attn_mlp_fraction: 0.5 }),
+        aneRt({ qwen35_ane_prefill_causal_pipeline: true,
+                qwen35_ane_prefill_attn_mlp_fraction: 0.96 }));
+    assert.deepStrictEqual(d1.map(r => r.key), ['qwen35_ane_prefill_attn_mlp_fraction']);
+    const d2 = S.runtimeDiff(
+        aneRt({ qwen35_ane_prefill_causal_pipeline: true,
+                qwen35_ane_prefill_attn_q_gate: false }),
+        aneRt({ qwen35_ane_prefill_causal_pipeline: true,
+                qwen35_ane_prefill_attn_q_gate: true }));
+    assert.deepStrictEqual(d2.map(r => r.key), ['qwen35_ane_prefill_attn_q_gate']);
+    // the switch itself always moves the signature when it flips
+    const d3 = S.runtimeDiff(aneRt({}), aneRt({ qwen35_ane_prefill_causal_pipeline: true }));
+    assert.deepStrictEqual(d3.map(r => r.key), ['qwen35_ane_prefill_causal_pipeline']);
+    // attn_mlp unset while causal is on: no entry, no phantom diff
+    assert.deepStrictEqual(
+        S.runtimeDiff(aneRt({ qwen35_ane_prefill_causal_pipeline: true }),
+                      aneRt({ qwen35_ane_prefill_causal_pipeline: true,
+                              qwen35_ane_prefill_attn_mlp_fraction: null })), []);
+});
+test('run59: diffusion payloads pin the trio to defaults', () => {
+    const dm = base({ model_type: 'diffusion', config_model_type: 'diffusion_gemma' });
+    const p = S.buildPayload(S.buildState(dm, {}), dm);
+    assert.strictEqual(p.qwen35_ane_prefill_causal_pipeline, false);
+    assert.strictEqual(p.qwen35_ane_prefill_attn_mlp_fraction, null);
+    assert.strictEqual(p.qwen35_ane_prefill_attn_q_gate, false);
+    assert.strictEqual(p.qwen35_ane_prefill_fused_down, false);
+});
+
 /* SYNC-1 2026-10-13: upstream external_engine (splash). engine_pool lists it
    in _engine_runtime_signature, so the editor must treat it as deferred
    runtime material — never a live classic PUT key (auto-unload doctrine). */
