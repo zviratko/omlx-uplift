@@ -471,6 +471,37 @@ class DriftCheckTests(HttpFixture):
             p = self.store.find(self.store.load(), "demo")
             self.assertEqual(p["state"], "applied", verdict)
 
+    def test_check_gate_failed_update_available_probes_build_target(self):
+        # user machine 2026-12-14 (oq-mem row): a row awaiting promotion is still
+        # a LIVE row - its stored build target rides the base. When the
+        # source stops gating there (merged-then-touched), the upstreamed
+        # probe must run for update_available too; the old state gate
+        # skipped it, so the console printed 'source re-gate failed'
+        # minutes before materialize proved the same patch UPSTREAMED.
+        # And the probe must gate the BUILD version (v1) — the candidate
+        # (v2) is the very diff that just failed the gate.
+        self._add_via_url()
+        evolved = PR3764.replace(b"may unload engines", b"may unload ENGINES", 1)
+        _Handler.routes["/p.diff"] = (200, evolved)
+        r = patchsource.check_all(self.store, self.root)
+        self.assertEqual(r["reports"]["demo"]["check"], "update_available")
+        pool = os.path.join(self.root, "omlx", "admin", "routes.py")
+        with open(pool, "w") as fh:
+            fh.write("CONTEXT MOVED UPSTREAM\n")
+        seen = {}
+
+        def probe(src, diff, reverse=False):
+            seen["diff"] = diff
+            return True
+        with unittest.mock.patch.object(patchsource, "_pr_merged_into_base",
+                                        probe):
+            r = patchsource.check_all(self.store, self.root)
+        self.assertEqual(r["reports"]["demo"]["check"], "obsolete")
+        p = self.store.find(self.store.load(), "demo")
+        self.assertEqual(p["state"], "obsolete")
+        self.assertIn(b"may unload engines", seen["diff"])   # v1 bytes
+        self.assertNotIn(b"may unload ENGINES", seen["diff"])  # not the v2 cand.
+
     # --- upstreamed-PR detection in the not-drifted path -----------------
 
     def _force_applied(self, pid="demo"):

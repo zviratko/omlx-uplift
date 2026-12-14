@@ -2094,11 +2094,18 @@ def check_all(store, tree_root: str, dev_root=_DEV_ROOT_DEFAULT) -> dict:
             # on a base that ALREADY carried every line). Probe
             # merged-ness before reporting the error; only an
             # affirmative verdict changes state (fail-safe rule).
+            # An update_available row is ALSO a live row: its build
+            # target still rides the base, and the merged-then-touched
+            # shape is identical (live case 2026-12-14: an oq-mem row
+            # awaiting promotion printed 'source re-gate failed' minutes
+            # before materialize proved the same patch UPSTREAMED). Probe
+            # the version the BUILD uses, not the newest stored — in
+            # update_available the newest is the candidate that just
+            # failed, while the base carries the applied one.
             if (result.get("stage") == "gate"
-                    and p.get("state") == "applied"):
-                newest0 = max((v.get("v", 0) for v in p["versions"]),
-                              default=0)
-                cur_v0 = store.get_version(p, newest0) if newest0 else None
+                    and p.get("state") in ("applied", "update_available")):
+                tv0 = _patches.version_target(p, "build")
+                cur_v0 = store.get_version(p, tv0) if tv0 else None
                 diff_b0 = _read_patch_file(store, cur_v0) if cur_v0 else None
                 merged = _pr_merged_into_base(
                     src, diff_b0, reverse=bool(p.get("reversal")))
