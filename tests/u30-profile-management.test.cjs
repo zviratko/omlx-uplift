@@ -14,9 +14,8 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('vm');
-
-const STATIC = path.join(__dirname, '..', 'omlx_uplift', 'static');
-const SRC = fs.readFileSync(path.join(STATIC, 'uplift_mmeditor.js'), 'utf8');
+const { STATIC_DIR: STATIC, editorSource, runEditor } = require('./static-src.cjs');
+const SRC = editorSource();
 const TPL_SRC = fs.readFileSync(path.join(STATIC, 'uplift_mmtemplates.js'), 'utf8');
 
 function makeDom() {
@@ -161,12 +160,13 @@ function load(routes) {
     };
     win.UpliftDirty = { applyRowState: () => false, renderChangesBox() {} };
     win.UpliftWidgets = { build: () => ({ el: dom.el('input'), kind: 'text' }) };
-    vm.runInNewContext(SRC, {
+    const ctx = vm.createContext({
         window: win, document: dom.document, console,
         localStorage: { _m: {}, getItem(k) { return this._m[k] || null; },
             setItem(k, v) { this._m[k] = String(v); } },
         setTimeout: f => setTimeout(f, 0), clearTimeout, URL, URLSearchParams,
     });
+    runEditor(ctx);
     return { seam30: win.Uplift.mmEditor._u30, seam20: win.Uplift.mmEditor._u20,
         dom, calls, win };
 }

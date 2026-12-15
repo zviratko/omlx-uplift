@@ -68,5 +68,25 @@ function runBench(ctx) {
     }
 }
 
+/* Model settings editor: uplift_mmeditor.js (core, loaded LAST) plus part
+   files that register on UpliftEditorParts before it. Order = browser load
+   order (uplift_modelmgr.js EDITOR_PARTS). */
+const EDITOR_FILES = ['uplift_mmeditor_apply.js', 'uplift_mmeditor.js'];
+
+function editorSource() {
+    return EDITOR_FILES
+        .map(f => fs.readFileSync(path.join(STATIC_DIR, f), 'utf8'))
+        .join('\n');
+}
+
+function runEditor(ctx) {
+    const vm = require('vm');
+    for (const f of EDITOR_FILES) {
+        new vm.Script(fs.readFileSync(path.join(STATIC_DIR, f), 'utf8'),
+                      { filename: f }).runInContext(ctx);
+    }
+}
+
 module.exports = { STATIC_DIR, staticFiles, allStaticJs, CHAT_FILES, chatSource, runChat,
-                   BENCH_FILES, benchSource, runBench };
+                   BENCH_FILES, benchSource, runBench,
+                   EDITOR_FILES, editorSource, runEditor };

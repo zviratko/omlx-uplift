@@ -15,9 +15,8 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('vm');
-
-const STATIC = path.join(__dirname, '..', 'omlx_uplift', 'static');
-const SRC = fs.readFileSync(path.join(STATIC, 'uplift_mmeditor.js'), 'utf8');
+const { editorSource, runEditor } = require('./static-src.cjs');
+const SRC = editorSource();
 
 /* ---- rich DOM stub (skill: real _lis registries, textContent that splices
    children, .value visible to the serializer, classList two-arg toggle) ---- */
@@ -178,7 +177,8 @@ function load(routes) {
         setTimeout: (f) => setTimeout(f, 0), clearTimeout,
         URL, URLSearchParams,
     };
-    vm.runInNewContext(SRC, sandbox);
+    const ctx = vm.createContext(sandbox);
+    runEditor(ctx);
     return { seam: win.Uplift.mmEditor._u20, dom, calls, win, err };
 }
 
