@@ -78,11 +78,6 @@ def _is_kernel_artifact(rel: str) -> bool:
     return rel.startswith(_KERNEL_PREFIX) and rel.endswith(_KERNEL_EXT)
 
 
-def _sha_line(line: str) -> str:
-    return base64.urlsafe_b64encode(
-        hashlib.sha256(line.encode()).digest()).decode().rstrip("=")
-
-
 def census(tree_root: str, expected: set[str] | None = None) -> dict:
     """Compare every RECORD-listed omlx file against its install-time hash.
 

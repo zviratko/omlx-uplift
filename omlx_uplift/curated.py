@@ -644,10 +644,6 @@ def _listed_keys(listing: dict) -> tuple:
     return ids, srcs
 
 
-def is_delisted(p: dict) -> bool:
-    return bool(p.get("delisted"))
-
-
 def _listing_trustworthy(listing: dict) -> bool:
     """May a sweep act on this listing? Only when BOTH tiers actually
     enumerated the catalog through a source that distinguishes 'empty' from

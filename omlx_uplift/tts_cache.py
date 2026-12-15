@@ -362,22 +362,6 @@ def drop_conversation(conv: str) -> int:
     return freed
 
 
-def note_deleted_message(conv: str, msg: str) -> int:
-    """One bubble deleted (cheaper than waiting for the next save)."""
-    conv, msg = token(conv), token(msg)
-    if not conv or not msg:
-        return 0
-    with _lock:
-        store = _load()
-        held = (store["owners"].get(conv) or {}).pop(msg, None)
-        freed = 0
-        for key in (held or {}).get("keys") or []:
-            freed += _drop_if_last_ref(store, key, conv, msg)
-        _prune_owner_refs(store)
-        _save(store)
-    return freed
-
-
 # ---- the sweep (Check / Cleanup audio cache) -----------------------------
 
 def totals() -> dict:
@@ -525,13 +509,3 @@ def cleanup(live: Optional[Dict[str, List[str]]] = None) -> dict:
     after = totals()
     return {"removed": count, "freed": freed, "before": before,
             "files": after["files"], "bytes": after["bytes"]}
-
-
-def clear_all() -> dict:
-    """Operator escape hatch: drop the whole cache (no chat is touched)."""
-    with _lock:
-        store = _load()
-        freed = sum(_drop_file(store, k) for k in list(store["files"].keys()))
-        store["owners"] = {}
-        _save(store)
-    return {"freed": freed}

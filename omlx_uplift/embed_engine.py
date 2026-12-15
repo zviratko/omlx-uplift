@@ -215,11 +215,6 @@ async def ensure_env(run: "EmbedRun") -> None:
     logger.info("uplift mteb-env auto-build done")
 
 
-def _bench_env():
-    from . import bench_env
-    return bench_env
-
-
 def _mteb_env():
     from . import mteb_env
     return mteb_env
@@ -594,9 +589,3 @@ async def event_stream(run: EmbedRun, *, keepalive_s: float = 60.0
                 break
     except asyncio.CancelledError:
         pass
-
-
-# persist results whenever a run reaches terminal state — cheap hook from
-# the router's stream generator end (no background poller)
-def persist_done() -> None:
-    _save_accum()

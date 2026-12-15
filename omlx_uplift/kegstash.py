@@ -320,10 +320,6 @@ def cellar_versions(formula: str = FORMULA) -> list[str]:
                   key=_build_sort_key)
 
 
-def installed_kegs(formula: str = FORMULA) -> list[str]:
-    return cellar_versions(formula)
-
-
 def _clone(src: str, dst: str) -> str:
     """APFS clone when the volume supports it (cp -c), plain copy
     otherwise. Returns 'clone' or 'copy' for the meta record."""

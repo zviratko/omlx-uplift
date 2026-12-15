@@ -399,12 +399,6 @@ def _print_patch_status(out: dict, stream=None) -> None:
           file=stream)
 
 
-def _example_skins_dir() -> Path:
-    """Deprecated alias kept for 3rd-party callers/tests; the package crate
-    dir is the single source of bundled skins (see skins.bundled_package_dir)."""
-    return Path(__file__).resolve().parent / "skins-example"
-
-
 # Bundled skins are NO LONGER copied into ~/.omlx/uplift/skins by install.
 # The crates stay in the keg; the server unpacks working copies into
 # ~/.omlx{,-dev}/uplift/skins/ at startup (skins.sync_bundled) and prunes

@@ -853,14 +853,6 @@ def system_language(force: bool = False) -> str:
     return lang
 
 
-def default_answered(locale) -> bool:
-    """True when a preferred mark for this row's language also answers
-    language-less requests — i.e. what the tab labels 'override the
-    macOS default'. Same matching the router and route() use."""
-    sysl = system_language()
-    return bool(sysl) and _locale_score(sysl, locale) > 0
-
-
 def default_voice() -> Optional[dict]:
     """The Mac's own system default voice — what bare `say` (no -v)
     speaks with. TTS-4b: the System Settings selection IS that voice and
