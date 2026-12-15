@@ -714,19 +714,29 @@ function createCharts() {
     resizeCharts();
     redrawCharts();
 }
+/* A shared chart whose card is parked (tray, or not on the compact board)
+   is not drawn: its columns are rebuilt from the buffers on the next frame
+   after it is placed again. */
+function sharedParked(id) {
+    const sec = document.querySelector(`section[data-id="${id}"]`);
+    return !sec || sec.classList.contains('card-parked');
+}
 function redrawCharts() {
     if (!tpsChart) return;
-    const tpsD = tpsWindowed(), memD = memWindowed();
-    tpsChart.setData(tpsD);
-    memChart.setData(memD);
+    const tpsOn = !sharedParked('chart-tps'), memOn = !sharedParked('chart-mem');
+    if (!tpsOn && !memOn) return;
+    const tpsD = tpsOn ? tpsWindowed() : null, memD = memOn ? memWindowed() : null;
+    if (tpsOn) tpsChart.setData(tpsD);
+    if (memOn) memChart.setData(memD);
     // POPOUT-1: an open pop-out of a shared card rides the same frame —
     // one column build, two setData calls (uplift_popout.js owns the
     // modal; this file only hands it the columns it just built).
     if (popHooks.ref) popHooks.ref.onSharedRedraw(tpsD, memD);
     // Keep the hovered position pinned across polls (index shifts otherwise);
     // when not hovering, show the latest samples.
+    if (memOn) restoreCursor(memChart) || legendUpdater()(memChart);
+    if (!tpsOn) return;
     restoreCursor(tpsChart) || legendUpdater()(tpsChart);
-    restoreCursor(memChart) || legendUpdater()(memChart);
     const shown = tpsChart.data[0].length;
     let label = shown > 1 ? `${windowLabel(cardWindow('chart-tps'))} window` : '';
     // FAST-1: honest cadence badge — the line only lies about smoothness

@@ -228,8 +228,12 @@ async def metrics_stream(is_admin: bool = Depends(require_admin)):
                 frame: dict = {"live": snap["live"],
                                "tick_s": snap["tick_s"], "at": snap["at"]}
                 if first:
-                    frame["samples"] = {k: v["samples"]
-                                        for k, v in metrics.items()}
+                    # The ring replay is the big part of the first frame
+                    # (~330 KB at full float precision); 10 ms timestamps
+                    # and 6 significant digits are far below a chart pixel.
+                    frame["samples"] = {
+                        k: [[round(t, 2), _wire_v(x)] for t, x in v["samples"]]
+                        for k, v in metrics.items()}
                 changed = {k: [v["ts"], v["v"]] for k, v in metrics.items()
                            if sent.get(k) != (v["ts"], v["v"])}
                 if changed or first:

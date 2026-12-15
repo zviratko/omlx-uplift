@@ -196,8 +196,8 @@ window.Uplift.popout = {
        redraw paths call these with the columns they just built. */
     onSharedRedraw(tpsD, memD) {
         if (!popout) return;
-        if (popout.id === 'chart-tps') popout.chart.setData(tpsD);
-        else if (popout.id === 'chart-mem') popout.chart.setData(memD);
+        if (popout.id === 'chart-tps' && tpsD) popout.chart.setData(tpsD);
+        else if (popout.id === 'chart-mem' && memD) popout.chart.setData(memD);
         else return;
         PG().legendUpdater()(popout.chart);
     },
