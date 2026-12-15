@@ -355,7 +355,7 @@ function aliasTree(m) {
         mk.title = tip || ('Serves this model on the API under the name "' + alias + '"');
         const edit = document.createElement('button');
         edit.type = 'button'; edit.className = 'se-btn act edit alias-edit';
-        edit.textContent = 'EDIT';
+        edit.textContent = C.tf('uplift.voices.edit', 'EDIT');
         edit.title = profileName ? C.tf('uplift.ui.edit_profile', 'Edit this profile')
                                  : 'Edit settings';
         edit.onclick = (e) => { e.stopPropagation(); MMF.openEditor(m.id, profileName); };
@@ -399,7 +399,7 @@ function aliasTree(m) {
             mk.title = 'Stored profile — expose it as an API model from the editor to serve requests under its name';
             const edit = document.createElement('button');
             edit.type = 'button'; edit.className = 'se-btn act edit alias-edit';
-            edit.textContent = 'EDIT';
+            edit.textContent = C.tf('uplift.voices.edit', 'EDIT');
             edit.title = C.tf('uplift.ui.edit_profile', 'Edit this profile');
             edit.onclick = (e) => { e.stopPropagation(); MMF.openEditor(m.id, p.name); };
             const copyT = m.id + ':' + (p.display_name || p.name);   // friendly, not slug

@@ -100,5 +100,5 @@ test('memory-guard advisories flag the row with the server\'s own numbers', () =
 test('renderer wiring: rows are divs with lv class, click toggles open', () => {
     assert.match(SRC, /el\.className = 'logrow' \+ \(row\.level \? ` lv-\$\{row\.level\}` : ''\)/);
     assert.match(SRC, /el\.onclick = \(\) => el\.classList\.toggle\('open'\)/);
-    assert.match(SRC, /records\$\{d\.log_file/);
+    assert.match(SRC, /C\.tf\('uplift\.logs\.count', '\{count\} records'\)\.replace\('\{count\}', rows\.length\)\s*\+ \(d\.log_file \?/);
 });

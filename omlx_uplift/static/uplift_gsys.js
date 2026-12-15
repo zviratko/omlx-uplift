@@ -488,7 +488,7 @@ async function gsCommit() {
         // pressed again)
         sb.disabled = true;
         sb.classList.add('saving');
-        sb.textContent = 'SAVING…';
+        sb.textContent = C.tf('uplift.layout.saving', 'Saving\u2026').toUpperCase();
     }
     let okAll = true;
     try {
@@ -2840,7 +2840,7 @@ function renderGlobalSettings() {
             'See environment-only oMLX options, what they do, and which are set');
         envb.onclick = () => openEnvCatalog(false);
         const b = document.createElement('button');
-        b.id = 'gs-save'; b.className = 'se-btn savebtn'; b.textContent = 'SAVE';
+        b.id = 'gs-save'; b.className = 'se-btn savebtn'; b.textContent = C.tf('modal.model_settings.save', 'Save').toUpperCase();
         b.onclick = gsSaveOrRestart;
         const clr = document.createElement('button');
         clr.id = 'gs-discard'; clr.className = 'se-btn';

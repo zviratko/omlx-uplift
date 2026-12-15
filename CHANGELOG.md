@@ -13,6 +13,7 @@ users never see.
 
 ## Unreleased
 
+- **Fewer English leftovers on translated boards.** About 80 labels, buttons and status lines in the model editor, model list, Helpers, quantizer, uploader and status header were hard-coded English; they now follow the board language (all 11 languages), and a test stops new ones.
 - **Transformers engine settings.** Models > Helpers has a Transformers card like the classic Integrations page: PyTorch runtime download and removal with progress, the engine switch, the optional newer transformers package and its switch, and a restart button when a change needs one. Embedding and reranker models can pick the engine in their settings, with the reason shown when their checkpoint cannot run on it.
 - **Hugging Face token set once.** Server Settings > Models has a Hugging Face token row (save or clear), like the classic page. Downloads, update checks and uploads use that stored token; the per-form token fields are gone. A token an older version kept in this browser moves to the server once and is then deleted from the browser.
 - **Quantizer: one Precision choice.** The Enhanced and Rotated checkboxes became one oQ / oQe / oQh select, oQe by default like the classic page. Levels read oQ4e or oQ4h to match; oQh stays greyed out with the reason when the model or level cannot take it. With oQh picked, paired CUDA helpers (if any) can share the search.

@@ -50,7 +50,7 @@ function harness({ dirtyKeys = ['max_context_window'], putFails = null,
         toast: t => log.toasts.push(t),
         modelSettingsFields: async () => new Set(['mtp_adaptive_max_depth']),
     };
-    const C = { t: k => k };
+    const C = { t: k => k, tf: (k, d) => d };
     const window = { UpliftModelSpec: {
         validate: () => validationErrors,
         buildPayload: v => v,

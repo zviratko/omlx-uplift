@@ -50,7 +50,8 @@ async function openPruneDialog() {
     const box = document.createElement('div');
     box.className = 'modal nasa';
     const h = document.createElement('h3');
-    h.textContent = `Prune model settings (${orphans.length + profs.length})`;
+    h.textContent = C.tf('uplift.helper.prune_title', 'Prune model settings ({count})')
+        .replace('{count}', orphans.length + profs.length);
     const sub = document.createElement('div');
     sub.className = 'se-hint';
     sub.textContent = C.tf('uplift.ui.stored_configuration_for_models_that_no_longer_e', 'Stored settings for models that no longer exist on disk.') + ' '
@@ -163,7 +164,7 @@ async function renderHelperModels() {
     const mk = models.filter(m => m.engine_type === 'markitdown' || m.model_type === 'markitdown');
     const helpers = models.filter(m => !mk.includes(m) && (m.is_helper ||
         /dflash|assistant/i.test(m.id)));
-    $('hm-sub').textContent = `${helpers.length} helpers · ${mk.length} markitdown`;
+    $('hm-sub').textContent = C.tf('uplift.helper.count', '{count} helpers').replace('{count}', helpers.length);
     $('hm-sub').dataset.count = helpers.length;
 
     // Integrations, same fields / labels / conditionals as the classic
@@ -252,7 +253,7 @@ async function renderHelperModels() {
     head.className = 'mk-head';
     const title = document.createElement('div');
     title.className = 'mk-title';
-    title.textContent = 'MarkItDown';
+    title.textContent = 'MarkItDown';   // i18n-exempt: product name
     head.append(title);
     for (const m of mk) {
         const state = document.createElement('span');
@@ -325,7 +326,7 @@ async function renderHelperModels() {
     cliTitle.textContent = C.tf('uplift.ui.cli_assistants', 'CLI Assistants');
     const cliHint = document.createElement('small');
     cliHint.className = 'dim';
-    cliHint.textContent = 'Model each launched CLI assistant defaults to (blank = ask every launch).';
+    cliHint.textContent = C.tf('uplift.helper.cli_model_hint', 'Model each launched CLI assistant defaults to (blank = ask every launch).');
     cliHead.append(cliTitle, cliHint);
     /* UP-26(2) ROUND 2, grouped (user 2026-11-01: "coding assistants should
        be grouped with their settings and the copy button; current layout
@@ -610,14 +611,14 @@ async function renderHelperModels() {
     exCard.className = 'mk-box';
     const exHead = document.createElement('div'); exHead.className = 'mk-head';
     const exTitle = document.createElement('div'); exTitle.className = 'mk-title';
-    exTitle.textContent = 'External engines';
+    exTitle.textContent = C.tf('settings.integrations.external_engines.section_label', 'External engines');
     const exChip = document.createElement('span');
     exChip.className = 'spill ' + (eng.available ? 'on' : 'off');
-    exChip.textContent = 'Splash';
+    exChip.textContent = 'Splash';   // i18n-exempt: product name
     exHead.append(exTitle, exChip);
     const exDesc = document.createElement('small'); exDesc.className = 'fhint dim';
-    exDesc.textContent = 'Serve a model with another inference engine running in ' +
-        'its own process. Choose the engine per model in Model Settings \u2192 Advanced.';
+    exDesc.textContent = C.tf('settings.integrations.external_engines.description',
+        'Serve a model with another inference engine running in its own process. Choose the engine per model in Model Settings \u2192 Advanced.');
     const exGrid = document.createElement('div'); exGrid.className = 'mk-fields';
     const optErr = document.createElement('small');
     optErr.className = 'fhint warn';
@@ -626,7 +627,7 @@ async function renderHelperModels() {
     const binField = document.createElement('div');
     binField.className = 'field';
     const binLab = document.createElement('span');
-    binLab.textContent = 'Splash';
+    binLab.textContent = 'Splash';   // i18n-exempt: product name
     binField.append(binLab);
     if (eng.available && !_splashUI.editing) {
         const p = document.createElement('small'); p.className = 'fhint dim';
@@ -638,7 +639,7 @@ async function renderHelperModels() {
         badge.textContent = ((eng.label || 'Splash') + ' ' + (eng.version || '')).trim();
         const change = document.createElement('button');
         change.type = 'button'; change.className = 'se-btn';
-        change.textContent = 'Change';
+        change.textContent = C.tf('settings.integrations.splash.change', 'Change');
         change.onclick = () => {
             _splashUI.draft = integ.splash_path || eng.path || '';
             _splashUI.error = ''; _splashUI.editing = true;
@@ -648,9 +649,8 @@ async function renderHelperModels() {
         binField.append(ctl, p, h);
     } else {
         const h = document.createElement('small'); h.className = 'fhint dim';
-        h.textContent = 'Path to the splash or splash-m1 launcher. Install it ' +
-            'with brew install incoai/tap/splash (M3 or later), or splash-m1 ' +
-            'on M1/M2 Macs.';
+        h.textContent = C.tf('settings.integrations.splash.binary_hint',
+            'Path to the splash or splash-m1 launcher. Install it with brew install incoai/tap/splash (M3 or later), or splash-m1 on M1/M2 Macs.');
         binField.append(h);
         if (!eng.available && eng.reason) {
             const rs = document.createElement('small'); rs.className = 'fhint warn';
@@ -669,14 +669,14 @@ async function renderHelperModels() {
         inp.oninput = () => { _splashUI.draft = inp.value; };
         const apply = document.createElement('button');
         apply.type = 'button'; apply.className = 'se-btn';
-        apply.textContent = 'Apply';
+        apply.textContent = C.tf('settings.integrations.splash.apply', 'Apply');
         apply.disabled = _splashUI.saving || !_splashUI.draft.trim();
         apply.onclick = () => applySplashPath(inp.value);
         ctl.append(inp, apply);
         if (integ.splash_path) {
             const auto = document.createElement('button');
             auto.type = 'button'; auto.className = 'se-btn';
-            auto.textContent = 'Detect automatically';
+            auto.textContent = C.tf('settings.integrations.splash.use_auto', 'Detect automatically');
             auto.disabled = _splashUI.saving;
             auto.onclick = () => applySplashPath('');
             ctl.append(auto);
@@ -684,7 +684,7 @@ async function renderHelperModels() {
         if (_splashUI.editing) {
             const cancel = document.createElement('button');
             cancel.type = 'button'; cancel.className = 'se-btn';
-            cancel.textContent = 'Cancel';
+            cancel.textContent = C.tf('uplift.layout.cancel', 'Cancel');
             cancel.onclick = () => {
                 _splashUI.editing = false; _splashUI.error = '';
                 renderHelperModels();
@@ -751,9 +751,8 @@ async function renderHelperModels() {
         'Needs the oMLX SSD cache.',
         splashNumber('splash_ssd_cache_gb', 0));
     const ssdWarn = document.createElement('small'); ssdWarn.className = 'fhint warn';
-    ssdWarn.textContent = 'Applies to each Splash model, and a model\'s cache ' +
-        'stays after it unloads, so the total can grow to this size times the ' +
-        'number of Splash models you use. Set a size when you use more than one.';
+    ssdWarn.textContent = C.tf('uplift.helper.ssd_warn',
+        'Applies to each Splash model, and a model\'s cache stays after it unloads, so the total can grow to this size times the number of Splash models you use. Set a size when you use more than one.');
     ssdField.append(ssdWarn);
     exGrid.append(ssdField);
 
@@ -812,7 +811,7 @@ async function renderHelperModels() {
     box.append(exCard);
     renderTransformersCard(box, integ, trx);
 
-    $('hm-sub').textContent = `${helpers.length} helpers · integrations editable${HG.GW_LIVE ? ' (live)' : ' (shadow)'}`;
+    $('hm-sub').textContent = C.tf('uplift.helper.count', '{count} helpers').replace('{count}', helpers.length);
     $('hm-sub').dataset.count = helpers.length;
 
     const host = $('hm-list');
@@ -859,7 +858,7 @@ async function renderHelperModels() {
         if (!users.length) {
             const hint = document.createElement('span');
             hint.className = 'dim'; hint.style.fontSize = '10px';
-            hint.textContent = 'assign it in a model\'s settings (DFlash / MTP / SpecPrefill)';
+            hint.textContent = C.tf('uplift.helper.unused_hint', 'Assign it in a model\'s settings (DFlash / MTP / SpecPrefill)');
             act.append(hint);
         }
         row.append(act);
@@ -898,7 +897,7 @@ function renderTransformersCard(box, integ, status) {
 
     const head = document.createElement('div'); head.className = 'mk-head';
     const title = document.createElement('div'); title.className = 'mk-title';
-    title.textContent = 'Transformers';
+    title.textContent = 'Transformers';   // i18n-exempt: product name
     const exp = document.createElement('span'); exp.className = 'spill off';
     exp.textContent = trxKey('experimental', 'Experimental');
     head.append(title, exp);

@@ -258,7 +258,8 @@ async function pollLogs() {
         }
         pre.append(frag);
         if (logsFollow || atBottom) pre.scrollTop = pre.scrollHeight;
-        $('logs-sub').textContent = `${rows.length} records${d.log_file ? ' \u00b7 ' + d.log_file : ''}`;
+        $('logs-sub').textContent = C.tf('uplift.logs.count', '{count} records').replace('{count}', rows.length)
+            + (d.log_file ? ' \u00b7 ' + d.log_file : '');
     } catch (_) { /* keep tail */ }
 }
 $('logs-level').onchange = () => pollLogs();

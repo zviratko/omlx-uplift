@@ -31,6 +31,13 @@
 })(typeof self !== 'undefined' ? self : this, function () {
 'use strict';
 
+// localized label when the page core is loaded; the English text in node
+// golden tests (this file loads before core in no fixed order)
+function wt(key, en) {
+    const core = typeof window !== 'undefined' ? window.UpliftCore : null;
+    return core && core.tf ? core.tf(key, en) : en;
+}
+
 function build(kind, o) {
     o = o || {};
     let input;
@@ -96,13 +103,14 @@ function build(kind, o) {
         // three-state: override-on / override-off / inherit (empty)
         input = document.createElement('select');
         const on = document.createElement('option');
-        on.value = 'true';  on.textContent = 'Yes (override)';
+        on.value = 'true';  on.textContent = wt('uplift.w.yes_override', 'Yes (override)');
         const off = document.createElement('option');
-        off.value = 'false'; off.textContent = 'No (override)';
+        off.value = 'false'; off.textContent = wt('uplift.w.no_override', 'No (override)');
         const inh = document.createElement('option');
         const bv = o.baseVal;
         inh.value = '';
-        inh.textContent = 'Inherited: ' + (bv === true ? 'Yes' : bv === false ? 'No' : '—');
+        inh.textContent = wt('uplift.w.inherited', 'Inherited: {value}').replace('{value}',
+            bv === true ? wt('uplift.w.yes', 'Yes') : bv === false ? wt('uplift.w.no', 'No') : '\u2014');
         input.append(inh, on, off);
         const cur = o.value;
         input.value = cur === true || cur === 'true' ? 'true'

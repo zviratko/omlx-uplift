@@ -53,7 +53,7 @@ function renderTemplatesBox(force) {
             const name = document.createElement('span'); name.className = 'uname';
             const head1 = document.createElement('span'); head1.className = 'nrow1';
             const badge = document.createElement('span');
-            badge.className = 'typebadge t-tpl'; badge.textContent = 'TEMPLATE';
+            badge.className = 'typebadge t-tpl'; badge.textContent = C.tf('uplift.mm.template_badge', 'TEMPLATE');
             const nmain = document.createElement('span'); nmain.className = 'nmain';
             const uid = MM_GLUE.cell(t.display_name || t.name); uid.className = 'uid';
             // round 8 item 4: show the friendly name like models do — the
@@ -67,7 +67,7 @@ function renderTemplatesBox(force) {
             box.className = 'settings-box hrow tpl-box solo';
             const aDel = document.createElement('span'); aDel.className = 'act-col';
             const del = document.createElement('button');
-            del.className = 'se-btn act danger'; del.textContent = 'DELETE SETTINGS';
+            del.className = 'se-btn act danger'; del.textContent = C.tf('uplift.mm.delete_settings', 'DELETE SETTINGS');
             del.title = C.tf('uplift.ui.delete_global_template',
                 'Delete this global template (stored settings bundle)');
             // UP-30 (classic template pills :139-154): TWO-STEP inline
@@ -105,7 +105,7 @@ function renderTemplatesBox(force) {
             aDel.append(del, yes, no);
             const aEdit = document.createElement('span'); aEdit.className = 'act-col right';
             const ed = document.createElement('button');
-            ed.className = 'se-btn act edit'; ed.textContent = 'EDIT';
+            ed.className = 'se-btn act edit'; ed.textContent = C.tf('uplift.voices.edit', 'EDIT');
             ed.title = C.tf('uplift.ui.edit_global_template', 'Edit this template');
             ed.onclick = () => MMF.openEditor(null, null, t.name);
             aEdit.append(ed);

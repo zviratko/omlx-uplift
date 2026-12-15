@@ -1767,7 +1767,8 @@ function initDownloader() {
         mk('›', s.page[DL.tab] + 1, s.page[DL.tab] === pages);
         mk('»', pages, s.page[DL.tab] === pages);
         const info = document.createElement('span'); info.className = 'pinfo';
-        info.textContent = `${s.page[DL.tab]} / ${pages} · ${rows.length} models`;
+        info.textContent = C.tf('uplift.dl.pager_info', '{page} / {pages} \u00b7 {count} models')
+            .replace('{page}', s.page[DL.tab]).replace('{pages}', pages).replace('{count}', rows.length);
         pg.append(info);
         renderMsHistory();
     }

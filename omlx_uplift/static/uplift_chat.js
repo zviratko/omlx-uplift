@@ -2249,7 +2249,7 @@ function ensureVendor() {
         if (W().customElements && W().customElements.get('deep-chat')) return res();
         var m = document.createElement('script');
         m.type = 'module';
-        m.textContent = "import '" + base() +
+        m.textContent = "import '" + base() +   // i18n-exempt: module source, not UI text
             "/vendor/deep-chat/deep-chat-2.5.1.bundle.js';" +
             "window.dispatchEvent(new Event('uplift-deepchat-ready'));";
         m.onerror = function () { rej(new Error('deep-chat module failed')); };
@@ -4051,7 +4051,7 @@ function mount() {
         }
     }).catch(function (e) {
         var b = gid('chat-native-boot');
-        if (b) b.textContent = 'chat: ' + errText(e);
+        if (b) b.textContent = t('uplift.chat.boot_error', 'Chat failed to load: {msg}').replace('{msg}', errText(e));
     });
 }
 

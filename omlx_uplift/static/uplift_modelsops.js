@@ -132,7 +132,7 @@ function renderQuantizer() {
         selLevel.value = '4';
         qzField(g, 'oQ Level', selLevel, null, 'lvl');
         const start = document.createElement('button');
-        start.className = 'se-btn'; start.textContent = 'Start';
+        start.className = 'se-btn'; start.textContent = C.tf('models.oq.start_button', 'Start');
 
         // Precision: one select for oQ / oQe / oQh, default oQe (classic
         // oqPrecision). The hint line carries the help of the current pick.
@@ -197,7 +197,7 @@ function renderQuantizer() {
         adv.className = 'qz-adv';
         adv.style.gridArea = 'adv';
         const advT = document.createElement('div');
-        advT.className = 'qz-adv-title'; advT.textContent = 'Advanced Settings';
+        advT.className = 'qz-adv-title'; advT.textContent = C.tf('models.oq.advanced_settings', 'Advanced Settings');
         const advBody = document.createElement('div');
         advBody.className = 'qz-adv-body';
         adv.append(advT, advBody);
@@ -229,7 +229,7 @@ function renderQuantizer() {
         const cbNgram = rowNgram._cb;
         rowNgram._hint.classList.add('h3');   // 3-line copy holds its slot
         const selCombine = qzSelect('None');
-        const rowCombine = qzField(advBody, 'Combine other model\u2019s MTP head', selCombine,
+        const rowCombine = qzField(advBody, C.tf('models.oq.combine_mtp_donor', 'Combine other model\'s MTP head'), selCombine,
             'Graft the MTP head from a same-architecture donor checkpoint (e.g. the base model of a fine-tune).', 'comb');
         const rowText = qzCheck(advBody, 'Text Only',
             'Excludes vision encoder weights. Output is a text-only model (~2-3% smaller).', 'txt');
@@ -293,11 +293,12 @@ function renderQuantizer() {
                             ? (bytes / 1024 ** 3).toFixed(1) + ' GB'
                             : Math.round(bytes / 1024 ** 2) + ' MB';
                     }
-                    est.textContent = `est: ${e.output_size_formatted || C.fmtBytes(e.output_size_bytes)}` +
-                        ` \u00b7 ${e.effective_bpw} bpw \u00b7 stream ${mem}`;
+                    est.textContent = C.tf('uplift.mo.estimate_line', 'est: {size} \u00b7 {bpw} bpw \u00b7 stream {mem}')
+                        .replace('{size}', e.output_size_formatted || C.fmtBytes(e.output_size_bytes))
+                        .replace('{bpw}', e.effective_bpw).replace('{mem}', mem);
                 }).catch(err => {
                     if (rev !== estRev) return;
-                    est.textContent = 'estimate: ' + D.errText(err);
+                    est.textContent = C.tf('uplift.mo.estimate_error', 'estimate: {msg}').replace('{msg}', D.errText(err));
                 });
             }, 300);
         }
@@ -427,14 +428,14 @@ function renderQuantizer() {
             let comb = [];
             if (m && m.model_type === 'gemma4') {
                 comb = st.all.filter(x => x.model_type === 'gemma4_assistant');
-                rowCombine.querySelector('span').textContent = 'Combine assistant model as MTP head';
+                rowCombine.querySelector('span').textContent = C.tf('models.oq.combine_assistant', 'Combine assistant model as MTP head');
                 rowCombine._hintEn =
                     'Merge a separate gemma4_assistant checkpoint into the output as a Lightning MTP head.';
             } else if (m && oqMtpFamily(m.model_type) && !(hasMtp && cbMtp.checked)) {
                 comb = st.all.filter(x => x.path !== m.path && x.has_mtp_heads &&
                     oqMtpFamily(x.model_type) === oqMtpFamily(m.model_type) &&
                     (!x.hidden_size || !m.hidden_size || x.hidden_size === m.hidden_size));
-                rowCombine.querySelector('span').textContent = 'Combine other model\u2019s MTP head';
+                rowCombine.querySelector('span').textContent = C.tf('models.oq.combine_mtp_donor', 'Combine other model\'s MTP head');
                 rowCombine._hintEn =
                     'Graft the MTP head from a same-architecture donor checkpoint (e.g. the base model of a fine-tune).';
             }
@@ -481,7 +482,7 @@ function renderQuantizer() {
             st.models = st.all.filter(m => !m.is_quantized);
             fill(selModel, st.models,
                 m => `${m.source_repo_id || m.name} (${m.size_formatted})`);
-            $('qz-sub').textContent = `${st.models.length} quantizable models`;
+            $('qz-sub').textContent = C.tf('uplift.mo.quantizable_count', '{count} quantizable models').replace('{count}', st.models.length);
             refreshLevelLabels();
             updateConditional();
         }).catch(e => QG.emptyMsg(host, D.errText(e)));
@@ -594,7 +595,7 @@ function renderUploader() {
     const list = document.createElement('div');
     list.className = 'admin-table qz-list';
     const listT = document.createElement('div');
-    listT.className = 'se-hint'; listT.textContent = 'oQ Models';
+    listT.className = 'se-hint'; listT.textContent = C.tf('uplift.mo.oq_models', 'oQ models');
     host.append(listT, list);
     const tasksT = document.createElement('h3');
     tasksT.textContent = C.tf('uplift.ui.upload_queue', 'Upload Queue'); tasksT.style.margin = '16px 0 6px';
@@ -602,7 +603,7 @@ function renderUploader() {
     function loadModels() {
         QG.fetchJson(`${API}/admin/api/upload/oq-models`).then(d => {
             st.models = d.oq_models || [];
-            $('up-sub').textContent = `${st.models.length} oQ models`;
+            $('up-sub').textContent = C.tf('uplift.mo.oq_count', '{count} oQ models').replace('{count}', st.models.length);
             list.innerHTML = '';
             if (!st.models.length) { D.emptyMsg(list, C.t('uplift.mo.none_found')); return; }
             for (const m of st.models) {
@@ -611,7 +612,7 @@ function renderUploader() {
                 row.append(name, QG.cell(m.size_formatted || C.fmtBytes(m.size || 0)));
                 const act = document.createElement('span'); act.className = 'rowacts';
                 const b = document.createElement('button');
-                b.className = 'se-btn act'; b.textContent = 'upload';
+                b.className = 'se-btn act'; b.textContent = C.tf('models.uploader.upload_button', 'Upload');
                 b.disabled = !st.validated;
                 b.onclick = () => uploadModal(m);
                 act.append(b); row.append(act);
@@ -648,7 +649,7 @@ function renderUploader() {
         overlay.className = 'modal-overlay';
         const box = document.createElement('div');
         box.className = 'modal nasa';
-        const h = document.createElement('h3'); h.textContent = 'Upload to HuggingFace';
+        const h = document.createElement('h3'); h.textContent = C.tf('models.uploader.modal_title', 'Upload to HuggingFace');
         const repo = document.createElement('input');
         repo.type = 'text'; repo.value = st.ns + '/' + m.name;
         const readme = qzSelect('Auto-generate basic README');
@@ -657,7 +658,7 @@ function renderUploader() {
         const cbRe = document.createElement('input'); cbRe.type = 'checkbox';
         const cbPr = document.createElement('input'); cbPr.type = 'checkbox';
         const bCancel = document.createElement('button'); bCancel.textContent = C.tf('uplift.layout.cancel', 'Cancel');
-        const bGo = document.createElement('button'); bGo.className = 'danger'; bGo.textContent = 'Upload';
+        const bGo = document.createElement('button'); bGo.className = 'danger'; bGo.textContent = C.tf('models.uploader.modal_confirm', 'Upload');
         bCancel.onclick = () => overlay.remove();
         bGo.onclick = () => {
             if (!repo.value.trim()) { QG.toast(C.t('uplift.toast.repo_name_required')); return; }

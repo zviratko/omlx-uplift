@@ -330,7 +330,7 @@ function renderReqFeed() {
         if (r.loopHint) {                          // RL-4: sanctioned amber
             const chip = document.createElement('span');
             chip.className = 'spill miss';
-            chip.textContent = 'LOOP?';
+            chip.textContent = C.tf('uplift.req.loop_chip', 'LOOP?');
             chip.title = C.t('uplift.req.loop_hint');
             row.append(chip);
         }

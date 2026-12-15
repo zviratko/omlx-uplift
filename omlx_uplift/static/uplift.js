@@ -2407,7 +2407,7 @@ function render(s) {
     // (session-scope /admin/api/stats never carries it — see ticket verdict).
     // STATS-SSE: the stream's 'sa' field paints the same node (paintAlltimeSub).
     paintAlltimeSub();
-    $('chip-uptime').textContent = `up ${C.fmtDuration(s.uptime)}`;
+    $('chip-uptime').textContent = C.tf('uplift.chip.uptime', 'up {duration}').replace('{duration}', C.fmtDuration(s.uptime));
     // Exact current counts (owner 2026-12-15); the old 12-snapshot mean
     // took ~24 s to show one new request.
     $('v-active2').textContent = s.active !== null ? String(s.active) : '—';
@@ -2742,7 +2742,7 @@ function ifSlot(model, rid) {
     pbar.append(pc, pl);
     const meta = document.createElement('span'); meta.className = 'if-meta';
     const chip = document.createElement('span'); chip.className = 'spill miss if-loop';
-    chip.textContent = 'LOOP?'; chip.title = C.t('uplift.req.loop_hint'); chip.style.display = 'none';
+    chip.textContent = C.tf('uplift.req.loop_chip', 'LOOP?'); chip.title = C.t('uplift.req.loop_hint'); chip.style.display = 'none';
     const idEl = document.createElement('span'); idEl.className = 'if-id';
     idEl.textContent = rid === 'rank0' ? 'rank0' : rid.slice(0, 8);
     idEl.title = rid;
@@ -3123,8 +3123,8 @@ function renderRequestStats(s) {
         // Sample size is capped by the store's retention (in the source),
         // not by a query limit.
         $('reqstats-note').textContent =
-            `server stats · ${n} requests` +
-            (server.source ? ` · ${server.source}` : '');
+            C.tf('uplift.req.note_server', 'server stats \u00b7 {n} requests').replace('{n}', n) +
+            (server.source ? ` \u00b7 ${server.source}` : '');
         return;
     }
     const promptSamples = tracker.samples.prompt, complSamples = tracker.samples.completion;
@@ -3140,8 +3140,9 @@ function renderRequestStats(s) {
         `${layout.percentile} completion tok`);
     const n = Math.max(promptSamples.length, complSamples.length);
     $('reqstats-note').textContent =
-        `avg: usage aggregates (${S.usageRange}) · p: session samples (${n}, cap 2000)` +
-        (n === 0 ? ' — waiting for requests to complete while this page is open' : '');
+        C.tf('uplift.req.note_session', 'avg: usage aggregates ({range}) \u00b7 p: session samples ({n}, cap 2000)')
+            .replace('{range}', S.usageRange).replace('{n}', n) +
+        (n === 0 ? ' \u2014 ' + C.tf('uplift.req.note_waiting', 'waiting for requests to complete while this page is open') : '');
 }
 let fillSelectDone = false;
 function fillSelectOnce() {
@@ -3248,7 +3249,8 @@ async function pollStats() {
     } catch (err) {
         if (++failCount >= 2) {
             document.body.classList.add('stale');
-            $('banner-text').textContent = `Cannot reach API at ${API || location.origin}: ${D.errText(err)}`;
+            $('banner-text').textContent = C.tf('uplift.banner.api_unreachable', 'Cannot reach API at {url}: {msg}')
+                .replace('{url}', API || location.origin).replace('{msg}', D.errText(err));
             $('banner').classList.add('show');
         }
     } finally { statsBusy = false; }

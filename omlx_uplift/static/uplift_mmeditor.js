@@ -669,7 +669,7 @@ function seReloadBadge(keys, title) {
     // wording for a control whose reload is conditional (context scaling).
     const b = document.createElement('span');
     b.className = 'se-reload-badge';
-    b.textContent = '⟳ RELOAD';
+    b.textContent = '\u27f3 ' + C.tf('models.manager.reload', 'Reload').toUpperCase();
     b.title = title || C.tf('uplift.se.reload_badge.title',
         'Changing this setting rebuilds the loaded engine (model reload).');
     return b;
@@ -1025,7 +1025,7 @@ function renderEditorFields(container) {
         const exp = document.createElement('label'); exp.className = 'se-prof-expose';
         const cb = document.createElement('input'); cb.type = 'checkbox';
         cb.checked = !!t.expose_as_model;
-        const lbl = document.createElement('span'); lbl.textContent = ' EXPOSE AS API MODEL ';
+        const lbl = document.createElement('span'); lbl.textContent = ' ' + C.tf('uplift.se.expose_api', 'EXPOSE AS API MODEL') + ' ';
         cb.onchange = () => { t.expose_as_model = cb.checked; seUpdateSaveBtn(); };
         const api = document.createElement('input'); api.type = 'text';
         api.placeholder = 'api_name'; api.value = t.api_name || '';
@@ -1391,7 +1391,7 @@ function renderEditorFields(container) {
             }
 
         const dfh = document.createElement('div');
-        dfh.className = 'se-subhead'; dfh.textContent = 'DFlash';
+        dfh.className = 'se-subhead'; dfh.textContent = 'DFlash';   // i18n-exempt: feature name
         sect.__body.append(dfh);
         g = grid();
             if (seValues.dflash_enabled !== undefined) {
@@ -1899,7 +1899,7 @@ function renderEditorFields(container) {
         // own input event so dirty-marking and tab bookkeeping stay exact.
         const expandB = document.createElement('button');
         expandB.type = 'button'; expandB.className = 'se-btn act';
-        expandB.textContent = 'EXPAND ⤢'; expandB.title = C.tf('uplift.ui.edit_the_grammar_in_a_larger_window', 'Edit the grammar in a larger window');
+        expandB.textContent = C.tf('uplift.se.expand', 'EXPAND') + ' \u2922'; expandB.title = C.tf('uplift.ui.edit_the_grammar_in_a_larger_window', 'Edit the grammar in a larger window');
         expandB.onclick = () => openGrammarPop(ggInp, expandB);
         // R10-9: preset examples. Shape is server-pluggable later: keep it
         // a list of {id, display_name, grammar} so a route can replace this.
@@ -1916,7 +1916,7 @@ function renderEditorFields(container) {
         const presetSel = document.createElement('select');
         presetSel.title = C.tf('uplift.ui.insert_an_example_grammar', 'Insert an example grammar');
         const ph = document.createElement('option');
-        ph.value = ''; ph.textContent = 'Insert example…';
+        ph.value = ''; ph.textContent = C.tf('uplift.se.insert_example', 'Insert example…');
         presetSel.append(ph, ...GRAMMAR_PRESETS.map(p => {
             const o = document.createElement('option');
             o.value = p.id; o.textContent = p.display_name; return o; }));
@@ -1983,7 +1983,7 @@ function renderEditorFields(container) {
     /* chat-template kwargs: classic ms-advanced — join the open box */
     if (!S.isDiffusion(m)) {
         const kwh = document.createElement('div');
-        kwh.className = 'se-subhead'; kwh.textContent = 'Chat Template Kwargs';
+        kwh.className = 'se-subhead'; kwh.textContent = C.tf('modal.model_settings.chat_template_kwargs', 'Chat Template Kwargs');
         sect.__body.append(kwh);
         renderCtKwargs(sect.__body);
 
@@ -2103,7 +2103,7 @@ function renderEditorFields(container) {
     if (m.ane_prefill_backend && !S.isDiffusion(m)) renderAne(container, gAne);
     if (!S_.isDiffusion(m)) {
         const sph = document.createElement('div');
-        sph.className = 'se-subhead'; sph.textContent = 'SpecPrefill';
+        sph.className = 'se-subhead'; sph.textContent = 'SpecPrefill';   // i18n-exempt: feature name
         sect.__body.append(sph);
         g = grid();
             if (seValues.specprefill_enabled !== undefined) {
@@ -2425,7 +2425,7 @@ function renderCtKwargs(container) {   // R10-5: container is the section body
     });
     if (!entries.length) {
         const empty = document.createElement('div');
-        empty.className = 'se-hint'; empty.textContent = 'No kwargs configured';
+        empty.className = 'se-hint'; empty.textContent = C.tf('modal.model_settings.no_kwargs', 'No kwargs configured');
         g.append(empty);
     }
     const add = document.createElement('button');
@@ -2492,7 +2492,7 @@ function editorNode() {
     changes.id = 'se-changes'; changes.className = 'changelist ed'; changes.hidden = true;
     bodyRow.append(nav, scroll, changes);
     const save = document.createElement('button');
-    save.className = 'se-btn'; save.textContent = 'Save'; save.id = 'se-save';
+    save.className = 'se-btn'; save.textContent = C.tf('modal.model_settings.save', 'Save'); save.id = 'se-save';
     // item 3: separate honest reload action — hidden until runtime-signature
     // settings are actually queued on the base tab of a loaded model
     const restart = document.createElement('button');
@@ -2500,7 +2500,7 @@ function editorNode() {
     restart.hidden = true;
     restart.onclick = () => restartModel();
     const close = document.createElement('button');
-    close.className = 'se-btn'; close.textContent = 'Close'; close.id = 'se-cancel';
+    close.className = 'se-btn'; close.textContent = C.tf('modal.model_settings.actions.close', 'Close'); close.id = 'se-cancel';
     const msg = document.createElement('span');
     msg.className = 'stat-sub'; msg.id = 'se-msg';
     bar.append(save, restart, close, msg);
@@ -2721,7 +2721,7 @@ function openGrammarPop(srcTa, btn) {
     const ok = document.createElement('button');
     ok.className = 'se-btn'; ok.textContent = 'OK';
     const cancel = document.createElement('button');
-    cancel.className = 'se-btn'; cancel.textContent = 'Cancel';
+    cancel.className = 'se-btn'; cancel.textContent = C.tf('uplift.layout.cancel', 'Cancel');
     const stat = document.createElement('span'); stat.className = 'stat-sub';
     const count = () => { stat.textContent = ta.value.split('\n').length + ' lines · '
                                    + ta.value.length + ' chars'; };
@@ -2822,7 +2822,7 @@ async function openEditor(model, profileName, templateName) {
         seRenderTabs(panel);
         seUpdateSaveBtn();
     };
-    if (!row) $('se-msg') && ($('se-msg').textContent = `Model ${model} not listed`);
+    if (!row) $('se-msg') && ($('se-msg').textContent = C.tf('uplift.se.not_listed', 'Model {model} not listed').replace('{model}', model));
     const overlay = document.createElement('div');
     overlay.className = 'modal-overlay editor-overlay';
     overlay.append(panel);
@@ -2860,7 +2860,7 @@ async function openTemplateEditor(name) {
     seActiveTab = 'base';
     const panel = editorNode();
     panel.querySelector('.editor-head').textContent =
-        'GLOBAL TEMPLATE  ' + (tpl.display_name || tpl.name);
+        C.tf('uplift.se.global_template', 'GLOBAL TEMPLATE') + '  ' + (tpl.display_name || tpl.name);
     const pr = panel.querySelector('.se-profs'); if (pr) pr.hidden = true;
     const tabs = panel.querySelector('.se-tabs'); if (tabs) tabs.hidden = true;
     renderEditorFields(panel.querySelector('#se-fields'));
@@ -2892,14 +2892,14 @@ async function saveTemplateEditor(tpl, panel) {
             if (allowed.has(k) && v !== null && v !== undefined) settings[k] = v;
         await D.putJson(`${API}/admin/api/profile-templates/${encodeURIComponent(tpl.name)}`,
             { settings });   // putJson throws with the flattened detail on !ok
-        msg.textContent = 'saved ✓';
+        msg.textContent = seSavedText();
         MM_GLUE.toast(C.tf('uplift.mm.tpl_saved', 'Template saved: ') + (tpl.display_name || tpl.name));
         seOrig = JSON.parse(JSON.stringify(seValues));
         seUpdateSaveBtn();
         MM_TPL.render(true);
         setTimeout(closeEditor, 1000);
     } catch (err) {
-        msg.textContent = 'error: ' + D.errText(err);
+        msg.textContent = seErrorText(D.errText(err));
         MM_GLUE.toast(C.tf('uplift.mm.tpl_save_fail', 'Template save failed: ') + D.errText(err));
         if (sb) sb.disabled = false;   // reactivates for a retry
     }
@@ -2971,12 +2971,12 @@ function seRenderTabs(panel) {
     // New profile: focused input with incremental "Model profile X", values
     // inherited from the tab we were on, dropdown of global templates + models
     const nb = document.createElement('button');
-    nb.className = 'se-tab se-new'; nb.textContent = '+ NEW PROFILE';
+    nb.className = 'se-tab se-new'; nb.textContent = C.tf('modal.model_settings.profiles.new_profile', '+ New profile').toUpperCase();
     nb.onclick = () => seNewProfile(panel);
     strip.append(nb);
     const drop = document.createElement('select');
     drop.className = 'se-tab-drop';
-    const ph = document.createElement('option'); ph.value = ''; ph.textContent = 'apply from…';
+    const ph = document.createElement('option'); ph.value = ''; ph.textContent = C.tf('uplift.se.apply_from', 'apply from…');
     drop.append(ph);
     // grouped: bundled GLOBAL PRESETS (qwen3.5/…, gemma4, llama4 …), then
     // user templates, then copy-from-other-model
@@ -3228,7 +3228,7 @@ function renderDivergenceBanner() {
     const line = document.createElement('div');
     line.className = 'se-div-head';
     const names = diverging.map(d => d.api_name || d.display_name).join(', ');
-    line.textContent = '⚠ RUNTIME DIVERGENCE — ';
+    line.textContent = '\u26a0 ' + C.tf('uplift.se.runtime_divergence', 'RUNTIME DIVERGENCE') + ' \u2014 ';
     const b = document.createElement('b');
     b.textContent = diverging.length === 1
         ? C.tf('uplift.se.divergence.one', 'profile ') + names
@@ -3283,7 +3283,7 @@ function renderReqDivergenceBanner() {
     const line = document.createElement('div');
     line.className = 'se-div-head';
     const names = diverging.map(d => d.api_name || d.display_name).join(', ');
-    line.textContent = '⚠ REQUEST DIVERGENCE — ';
+    line.textContent = '\u26a0 ' + C.tf('uplift.se.request_divergence', 'REQUEST DIVERGENCE') + ' \u2014 ';
     const b = document.createElement('b');
     b.textContent = diverging.length === 1
         ? C.tf('uplift.se.divergence.one', 'profile ') + names
@@ -3668,7 +3668,7 @@ async function seLoadProfiles(model, host) {
     const row = document.createElement('div');
     row.className = 'se-prof-row';
     const sel = document.createElement('select');
-    const none = document.createElement('option'); none.value = ''; none.textContent = 'profiles…';
+    const none = document.createElement('option'); none.value = ''; none.textContent = C.tf('uplift.se.profiles_ph', 'profiles…');
     // UP-30 (classic pill :276-332): exposed profiles read as API pills, an
     // engine-field one carrying the amber ⚠ warning instead of the green
     // plain-API — the server computes has_engine_fields on every row
@@ -3701,8 +3701,8 @@ async function seLoadProfiles(model, host) {
     // delete (never window.confirm) + the classic drift dot for the profile
     // whose tab is open with unsaved changes.
     const editB = document.createElement('button');
-    editB.className = 'se-btn'; editB.textContent = 'Edit';
-    const delB = document.createElement('button'); delB.className = 'se-btn'; delB.textContent = 'Delete';
+    editB.className = 'se-btn'; editB.textContent = C.tf('chat.composer.edit_profile', 'Edit');
+    const delB = document.createElement('button'); delB.className = 'se-btn'; delB.textContent = C.tf('modal.model_settings.profiles.delete', 'Delete');
     const noB = document.createElement('button'); noB.className = 'se-btn';
     noB.textContent = C.tf('models.manager.delete_no', 'No'); noB.hidden = true;
     const driftDot = document.createElement('span');
@@ -3746,7 +3746,7 @@ async function seLoadProfiles(model, host) {
     editB.onclick = () => seProfileEditDialog(dlg, model, host, sel.value);
     const saveAs = document.createElement('input');
     saveAs.type = 'text'; saveAs.placeholder = 'save current as…'; saveAs.className = 'se-prof-name';
-    const saveB = document.createElement('button'); saveB.className = 'se-btn'; saveB.textContent = 'Save';
+    const saveB = document.createElement('button'); saveB.className = 'se-btn'; saveB.textContent = C.tf('modal.model_settings.profiles.save', 'Save');
     // FE-2: private `write` closure deleted — it was a fetchJson clone
     // with worse error messages (no url, no err.status). All five call
     // sites pass explicit method/headers/body opts straight to fetchJson.
@@ -3810,11 +3810,11 @@ async function seLoadProfiles(model, host) {
         const trow = document.createElement('div');
         trow.className = 'se-prof-row';
         const tsel = document.createElement('select');
-        const tnone = document.createElement('option'); tnone.value = ''; tnone.textContent = 'templates…';
+        const tnone = document.createElement('option'); tnone.value = ''; tnone.textContent = C.tf('uplift.se.templates_ph', 'templates…');
         tsel.append(tnone, ...tpls.map(t => { const o = document.createElement('option');
             o.value = t.name; o.textContent = t.display_name || t.name; return o; }));
-        const tApply = document.createElement('button'); tApply.className = 'se-btn'; tApply.textContent = 'Apply';
-        const tSnap = document.createElement('button'); tSnap.className = 'se-btn'; tSnap.textContent = 'Snapshot as';
+        const tApply = document.createElement('button'); tApply.className = 'se-btn'; tApply.textContent = C.tf('modal.model_settings.actions.apply', 'Apply');
+        const tSnap = document.createElement('button'); tSnap.className = 'se-btn'; tSnap.textContent = C.tf('uplift.se.snapshot_as', 'Snapshot as');
         const uniFields = async () => {
             try { return (await MM_GLUE.fetchJson(`${API}/admin/api/profile-fields`)).universal || []; } catch (_) { return []; }
         };
@@ -3855,7 +3855,7 @@ async function seLoadProfiles(model, host) {
             } catch (e) { MM_GLUE.toast(C.t('uplift.toast.template_error', {msg: D.errText(e)})); }
         };
         const tt = document.createElement('div');
-        tt.className = 'se-hint'; tt.textContent = 'Templates (global)';
+        tt.className = 'se-hint'; tt.textContent = C.tf('modal.model_settings.profiles.templates_row', 'Templates (global)');
         host.append(tt);
         trow.append(tsel, tApply, tSnap);
         host.append(trow);
@@ -4740,8 +4740,8 @@ async function commitBaseTab(panel, msg) {
         seCommitSaved(t0, Object.keys(deferAdd));
         seMarkPendingRows();
         msg.textContent = reloadStep
-            ? 'saved ✓ — ' + Object.keys(seDeferred).length + ' setting(s) apply on RESTART MODEL'
-            : 'saved ✓';
+            ? seSavedText() + ' — ' + seRestartText(Object.keys(seDeferred).length)
+            : seSavedText();
         MM_GLUE.toast(C.t('uplift.toast.settings_saved_model', {model: seModel}));
         seUpdateSaveBtn();
         refreshDivergence();
@@ -4754,7 +4754,7 @@ async function commitBaseTab(panel, msg) {
     seReloadVerdict(await MM_GLUE.putModelSettings(seModel, payload));
     await seClearDeferred(seModel);
     seCommitSaved(t0, []);
-    msg.textContent = 'saved ✓';
+    msg.textContent = seSavedText();
     MM_GLUE.toast(C.t('uplift.toast.settings_saved_model', {model: seModel}));
     seUpdateSaveBtn();
     refreshDivergence();
@@ -4828,16 +4828,15 @@ async function saveEditor() {
                 + failed.map(x => x[0] + ' (' + x[1] + ')').join(', '));
             msg.textContent = parts.join(' — ');
             if (baseReload && Object.keys(seDeferred).length)
-                msg.textContent += ' · ' + Object.keys(seDeferred).length
-                    + ' setting(s) apply on RESTART MODEL';
+                msg.textContent += ' · ' + seRestartText(Object.keys(seDeferred).length);
             if (baseReload && baseTab) seActivateTab(panel, baseTab);  // RESTART lives on the base tab
             seRenderTabs(panel); seUpdateSaveBtn();
         } else if (failed.length === 1) {
             // single target that failed via a soft path (validation short-
             // circuit already wrote its message) — keep the old bare-error
             // label shape, no 'failed: X ()' wrapper
-            if (!/^error: |^saved/i.test(msg.textContent || ''))
-                msg.textContent = 'error: ' + failed[0][1];
+            if (!seMsgIsFinal(msg))
+                msg.textContent = seErrorText(failed[0][1]);
         } else if (!ttsAttempted && saved.length === 1 && targets[0].id === 'base'
                    && !baseReload && seTabs.every(t => !seTabHasChanges(t))) {
             setTimeout(closeEditor, 1200);   // old single-base close behavior
@@ -4861,7 +4860,7 @@ async function restartModel(msg) {
     if (b) b.disabled = true;
     const full = window.UpliftModelSpec.buildPayload(seValues, seFormModel);
     msg = msg || panel.querySelector('#se-msg');
-    msg.textContent = 'saving + reloading…';
+    msg.textContent = C.tf('uplift.se.saving_reloading', 'saving + reloading…');
     try {
         await MM_GLUE.putModelSettings(seModel, full);
         try { await MM_GLUE.postModelAction(seModel, 'unload'); }
@@ -4871,7 +4870,7 @@ async function restartModel(msg) {
         MM_GLUE.toast(C.t('uplift.toast.reloaded_with_settings', {model: seModel}));
         closeEditor();
     } catch (e) {
-        msg.textContent = 'error: ' + D.errText(e);
+        msg.textContent = seErrorText(D.errText(e));
         MM_GLUE.toast(C.t('uplift.toast.reload_failed', {msg: D.errText(e)}));
         if (b) b.disabled = false;
     }
@@ -4891,7 +4890,7 @@ async function saveProfileTab(panel) {
     try {
         await saveProfileCommit(panel, t, name, msg);
     } catch (e) {
-        msg.textContent = 'error: ' + D.errText(e);
+        msg.textContent = seErrorText(D.errText(e));
         MM_GLUE.toast(C.t('uplift.toast.profile_save_failed', {msg: D.errText(e)}));
     } finally {
         // the tab's TOTAL, not the dirty-key set: a kwargs-only edit on a
@@ -4971,12 +4970,25 @@ async function saveProfileCommit(panel, t, name, msg) {
     t._ovSnap = JSON.parse(JSON.stringify(ov));   // saved overrides are the new original
     const mirror = (MM_DATA.profiles || []).find(x => x.name === name);
     if (mirror) mirror.settings = JSON.parse(JSON.stringify(ov));
-    msg.textContent = 'saved ✓';
+    msg.textContent = seSavedText();
     seRenderTabs(panel); seUpdateSaveBtn();
     return 'saved';
 }
 
 
+/* Editor status line texts. seMsgIsFinal() tells a final saved/error line
+   apart from progress text in any language (it used to match the English
+   'error: ' / 'saved' words, which broke on translated boards). */
+function seSavedText() { return C.tf('uplift.se.saved', 'saved \u2713'); }
+function seErrorText(m) { return C.tf('uplift.se.error', 'error: {msg}').replace('{msg}', m); }
+function seRestartText(n) {
+    return C.tf('uplift.se.apply_on_restart', '{n} setting(s) apply on RESTART MODEL').replace('{n}', n);
+}
+function seMsgIsFinal(msg) {
+    const t = msg.textContent || '';
+    return t.startsWith(seSavedText())
+        || t.startsWith(C.tf('uplift.se.error', 'error: {msg}').split('{msg}')[0]);
+}
 window.Uplift.mmEditor = {
     openEditor: openEditor,
     closeEditor: closeEditor,

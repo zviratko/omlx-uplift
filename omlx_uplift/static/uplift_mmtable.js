@@ -71,7 +71,7 @@ function paintLoading(sw, title) {
     if (!pill) return () => {};
     const seg = document.createElement('span');
     seg.className = 'lsw-seg load';
-    seg.textContent = 'LOADING';
+    seg.textContent = C.tf('models.status.loading', 'Loading').toUpperCase();
     seg.title = title;
     pill.replaceWith(seg);
     return () => { seg.replaceWith(pill); };
@@ -170,8 +170,10 @@ async function renderModelAdmin(force) {
     const loadedN = models.filter(m => m.loaded).length;
     if (onManager) MM_TPL.render(force);   // POLL-BATCH: force = entry/write
     // stored/missing never follow the filters; shown counts every visible row
-    $('models-admin-sub').textContent = `${loadedN}/${models.length} loaded \u00b7 `
-        + `${idx.stored} stored \u00b7 ${shown.length + missing.length} shown`;
+    $('models-admin-sub').textContent = C.tf('uplift.mm.sub_counts',
+        '{loaded}/{total} loaded \u00b7 {stored} stored \u00b7 {shown} shown')
+        .replace('{loaded}', loadedN).replace('{total}', models.length)
+        .replace('{stored}', idx.stored).replace('{shown}', shown.length + missing.length);
     // the counter lives UNDER the Prune button — it is that button's
     // subject, not a table stat (round 4); round 5: honest wording, it
     // counts stored records whose model is not on disk
@@ -315,21 +317,21 @@ async function renderModelAdmin(force) {
         const sw = document.createElement('span'); sw.className = 'lsw';
         if (m.is_loading) {
             const seg = document.createElement('span');
-            seg.className = 'lsw-seg load'; seg.textContent = 'LOADING';
+            seg.className = 'lsw-seg load'; seg.textContent = C.tf('models.status.loading', 'Loading').toUpperCase();
             if (m.loading_remaining_seconds_estimate > 0)
-                seg.textContent = 'LOADING ~' + Math.ceil(m.loading_remaining_seconds_estimate) + 's';
+                seg.textContent = C.tf('models.status.loading', 'Loading').toUpperCase() + ' ~' + Math.ceil(m.loading_remaining_seconds_estimate) + 's';
             sw.append(seg);
         } else if (m.loaded) {
             // round 6: the lone IDLE half is gone — LOADED itself is the
             // unload control (same pattern as PRESENT being the load control)
             const lo = document.createElement('button');
-            lo.className = 'lsw-seg on'; lo.textContent = 'LOADED';
+            lo.className = 'lsw-seg on'; lo.textContent = C.tf('models.status.loaded', 'Loaded').toUpperCase();
             lo.title = 'Model is loaded — click to unload';
             tapBtn(lo, () => MM_GLUE.postModelAction(m.id, 'unload'));
             sw.append(lo);
         } else {
             const pr = document.createElement('button');
-            pr.className = 'lsw-seg present'; pr.textContent = 'PRESENT';
+            pr.className = 'lsw-seg present'; pr.textContent = C.tf('uplift.mm.present', 'PRESENT');
             pr.title = 'On disk, not loaded — click to load';
             tapBtn(pr, () => {
                 // The native load POST BLOCKS until the engine is ready and it
@@ -462,7 +464,7 @@ async function renderModelAdmin(force) {
             // so both share the exact same left x.
             if (e.alias) {
                 const al = document.createElement('button');
-                al.className = 'lamp alias-lamp on'; al.textContent = 'ALIAS:' + e.alias;
+                al.className = 'lamp alias-lamp on'; al.textContent = C.tf('uplift.mm.alias_chip', 'ALIAS:{alias}').replace('{alias}', e.alias);
                 al.title = 'API name "' + e.alias + '" — click to copy';
                 tapBtn(al, () => copyText(e.alias));
                 head1.append(al, copyBtn(e.alias, 'Copy alias "' + e.alias + '"'));
@@ -477,7 +479,7 @@ async function renderModelAdmin(force) {
             const acts = document.createElement('span'); acts.className = 'act-col';
             acts.append(st);                            // state above DELETE, same left x
             const ds = document.createElement('button');
-            ds.className = 'se-btn act danger'; ds.textContent = 'DELETE SETTINGS';
+            ds.className = 'se-btn act danger'; ds.textContent = C.tf('uplift.mm.delete_settings', 'DELETE SETTINGS');
             ds.title = C.tf('uplift.ui.delete_stored_settings_for_this_missing_model', 'Delete stored settings for this missing model');
             ds.onclick = () => confirmDialog('Delete settings',
                 `Remove stored configuration for ${e.id}? The model is not on disk; `
@@ -487,7 +489,7 @@ async function renderModelAdmin(force) {
             acts.append(ds);
             const aEdit = document.createElement('span'); aEdit.className = 'act-col right';
             const ed = document.createElement('button');
-            ed.className = 'se-btn act edit'; ed.textContent = 'EDIT';
+            ed.className = 'se-btn act edit'; ed.textContent = C.tf('uplift.voices.edit', 'EDIT');
             ed.title = C.tf('uplift.ui.edit_stored_settings_missing',
                 'Edit the stored settings (the model is not on disk; nothing reloads)');
             ed.onclick = () => MMF.openEditor(e.id);
@@ -509,7 +511,7 @@ async function renderModelAdmin(force) {
                     const mk = MM_GLUE.cell(p.display_name || p.name); mk.className = 'alias-name';
                     const edit = document.createElement('button');
                     edit.type = 'button'; edit.className = 'se-btn act edit alias-edit';
-                    edit.textContent = 'EDIT';
+                    edit.textContent = C.tf('uplift.voices.edit', 'EDIT');
                     edit.title = C.tf('uplift.ui.edit_profile', 'Edit this profile');
                     edit.onclick = (ev) => { ev.stopPropagation(); MMF.openEditor(e.id, p.name); };
                     const copyT = e.id + ':' + (p.display_name || p.name);   // friendly, not slug
@@ -567,9 +569,9 @@ function attachVoiceBadges(table) {
             const chip = document.createElement('span');
             chip.className = 'lamp voices-lamp';
             const shown = names.slice(0, 3);
-            chip.textContent = 'VOICES:' + shown.join(',')
-                + (names.length > shown.length
-                    ? ',+' + (names.length - shown.length) : '');
+            chip.textContent = C.tf('uplift.mm.voices_chip', 'VOICES:{list}').replace('{list}',
+                shown.join(',') + (names.length > shown.length
+                    ? ',+' + (names.length - shown.length) : ''));
             chip.title = C.tf('uplift.voices.tts_badge_title',
                 'Voices saved on this model: {names}')
                 .replace('{names}', names.join(', '));
@@ -604,7 +606,7 @@ function confirmDialog(title, msg, act, okMsg) {
     const cancel = document.createElement('button'); cancel.textContent = C.tf('uplift.layout.cancel', 'Cancel');
     cancel.onclick = () => overlay.remove();
     const ok = document.createElement('button');
-    ok.className = 'danger'; ok.textContent = 'Confirm';
+    ok.className = 'danger'; ok.textContent = C.tf('uplift.action.confirm', 'Confirm');
     ok.onclick = async () => {
         ok.disabled = true; cancel.disabled = true;
         try {

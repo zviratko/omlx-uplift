@@ -67,6 +67,24 @@ function bareStringArg(src, idx) {
     return m ? m[2] : null;
 }
 
+// rule C: a direct `.textContent = 'English words'` assignment (I18N-2:
+// 62 such labels painted English on every translated board). A literal
+// counts when it holds a word of 4+ letters; brand/feature names and
+// non-UI text opt out with an `i18n-exempt` marker on the line.
+const TEXT_ASSIGN = /\.textContent\s*=\s*([`'"])([^`'"\n]*[A-Za-z]{4,}[^`'"\n]*)\1/g;
+function lintTextAssign(src, name) {
+    const bad = [];
+    for (const m of src.matchAll(TEXT_ASSIGN)) {
+        const lineStart = src.lastIndexOf('\n', m.index) + 1;
+        const lineEnd = src.indexOf('\n', m.index);
+        const line = src.slice(lineStart, lineEnd < 0 ? undefined : lineEnd);
+        if (/i18n-exempt/.test(line)) continue;
+        if (whitelisted(m[2])) continue;
+        bad.push(`${name}:${src.slice(0, m.index).split('\n').length} textContent = '${m[2].slice(0, 50)}'`);
+    }
+    return bad;
+}
+
 function lintJs(src, name) {
     const bad = [];
     for (const m of src.matchAll(JS_SITES)) {
@@ -105,6 +123,27 @@ test('static/*.js: toast/emptyMsg/cell text args are translated or exempt', () =
     for (const f of fs.readdirSync(STATIC_DIR).filter(f => f.endsWith('.js')))
         bad.push(...lintJs(fs.readFileSync(path.join(STATIC_DIR, f), 'utf8'), f));
     assert.deepEqual(bad, [], `bare literals into toast/emptyMsg/cell:\n${bad.join('\n')}`);
+});
+
+test('static/*.js: no English literal assigned straight to textContent', () => {
+    const bad = [];
+    for (const f of fs.readdirSync(STATIC_DIR).filter(f => f.endsWith('.js')))
+        bad.push(...lintTextAssign(fs.readFileSync(path.join(STATIC_DIR, f), 'utf8'), f));
+    assert.deepEqual(bad, [], `textContent literals that bypass i18n:\n${bad.join('\n')}`);
+});
+
+test('rule C catches planted textContent literals', () => {
+    const leak = `
+        a.textContent = 'Prune model settings';
+        b.textContent = \`\${n} helpers\`;
+        c.textContent = "Detect automatically";`;
+    assert.equal(lintTextAssign(leak, 'x.js').length, 3);
+    const ok = `
+        a.textContent = C.tf('uplift.x', 'Prune model settings');
+        b.textContent = 'Splash';   // i18n-exempt: product name
+        c.textContent = '\u2014';
+        d.textContent = 'GiB';`;
+    assert.deepEqual(lintTextAssign(ok, 'x.js'), []);
 });
 
 // ---- self-test: planted violations must fire (protocol v2 RED evidence) --

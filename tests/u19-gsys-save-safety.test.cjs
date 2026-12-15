@@ -115,7 +115,7 @@ test('SSD Write Buffer: a plain number saves as MB, never raw bytes', () => {
 
 test('save feedback: SAVING state on the button while the POST runs', () => {
     assert.match(gsys, /sb\.classList\.add\('saving'\);/);
-    assert.match(gsys, /sb\.textContent = 'SAVING…';/);
+    assert.match(gsys, /sb\.textContent = C\.tf\('uplift\.layout\.saving', 'Saving\\u2026'\)\.toUpperCase\(\);/);
     assert.match(gsys, /sb\.disabled = false; sb\.classList\.remove\('saving'\);/);
     const css = fs.readFileSync(
         path.join(__dirname, '..', 'omlx_uplift', 'static', 'uplift.css'), 'utf8');
