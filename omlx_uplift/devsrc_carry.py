@@ -1,0 +1,435 @@
+"""dev-src build result, log streaming, build flags, uplift keg carry, dep guard, and formula helpers."""
+
+from __future__ import annotations
+
+import os
+import re
+import subprocess
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+# ---------------------------------------------------------------------------
+# BE-1: the real dev-build engine (was cli.cmd_dev_install's body, which the
+# dashboard executed in-process as print code + 'RESULT:' scraping). Pure
+# data in/out: messages ride BuildResult.lines, callers decide what to
+# print (CLI) or what to surface (dashboard). The patch FileHandler is
+# added/removed around the whole pipeline in try/finally — the old early
+# returns leaked a handler into the long-running server per failed build.
+# ---------------------------------------------------------------------------
+
+@dataclass
+class BuildResult:
+    ok: bool
+    stage: str                       # config|clone|worktree|fetch|curated-
+                                     # sync|log|materialize|dry-run|build|ok
+    returncode: int
+    lines: list = field(default_factory=list)   # [(out|err, text)]
+    log_path: str | None = None
+    materialize: dict | None = None  # materialize() result dict
+    regate_failures: dict | None = None
+    upstreamed: dict | None = None
+    tip: str | None = None
+    sync_ref: str | None = None
+    base_sha: str | None = None
+    n_applied: int = 0
+    n_skipped: int = 0
+    cfg: dict | None = None      # refreshed dev.json after a successful build
+    on_line: object = None       # optional (stream, text) progress callback
+    fh: object = None            # dev-install.log mirror writer (PROCESS-LOG-1)
+
+
+def _emit(res: BuildResult, stream: str, text: str) -> None:
+    from . import devsrc as _ds
+    res.lines.append((stream, text))
+    # PROCESS-LOG-1 (user 2026-10-18: "the log holds only useless past
+    # information"): the whole milestone stream — clone, fetch, every patch
+    # commit, the exact brew command, stash lines, exit codes — belongs in
+    # dev-install.log, not just on the console that scrolls away. Module
+    # logging alone made the file a failure-only archive.
+    fh = getattr(res, "fh", None)
+    if fh:
+        try:
+            import time as _time
+            fh.write(_time.strftime("[%H:%M:%S] ") + stream.upper()
+                     + ": " + text + "\n")
+            fh.flush()
+        except OSError:
+            pass
+    if res.on_line:
+        try:
+            res.on_line(res, stream, text)
+        except Exception:                        # noqa: BLE001 — progress only
+            _ds._log.debug("build progress callback failed", exc_info=True)
+
+
+_ANSI_RE = re.compile(
+    r"\x1b\[[0-9;:<=>?!\$]*[a-zA-Z]"        # CSI (incl. DEC private + $y)
+    r"|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)"    # OSC
+    r"|\x1b[@-Z\\-_]"                        # other single-char ESC seqs
+    r"|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")    # stray control chars
+
+
+def _sanitize(line: str) -> str:
+    """PROCESS-LOG-1: brew probes the terminal even with stdout piped; the
+    raw bytes (mode queries, pixel-report escapes) landed in the 'clean'
+    log. A process log for investigation must be readable in a plain
+    editor, so every escape sequence is stripped at the stream boundary."""
+    return _ANSI_RE.sub("", line)
+
+
+def _stream_build(res: BuildResult, cmd: list, env: dict | None = None) -> int:
+    """BUILD-PROGRESS-1 (user 2026-10-10: "omlx-dev (re)build from the
+    dashboard should log the progress"): run brew with its output piped
+    and merged, forwarding every line through _emit as it arrives. The
+    old subprocess.run inherited the SERVER's stdout — brew's output went
+    to the omlx log, invisible to the dashboard, which sat on 'BUILDING'
+    with an empty log for minutes. on_line (set by the CLI and the
+    dashboard router) streams the same lines live.
+
+    Lines carry a [mm:ss] elapsed stamp: brew's quiet-mode progress is
+    sparse, and the timestamps are what make 'stuck' visible as such.
+    A reader exception never kills the build — fall through to wait().
+    Returns the process exit code."""
+    import time as _time
+
+    t0 = _time.monotonic()
+    try:
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True,
+                                errors="replace", bufsize=1, env=env)
+    except OSError as exc:
+        _emit(res, "err", f"brew could not start: {exc}")
+        return 127
+    try:
+        for raw in proc.stdout:
+            line = _sanitize(raw.rstrip("\r\n"))
+            if not line.strip():
+                continue
+            el = int(_time.monotonic() - t0)
+            _emit(res, "out", f"[{el // 60:02d}:{el % 60:02d}] {line}")
+    except Exception as exc:                    # noqa: BLE001 — progress only
+        _emit(res, "err", f"build output reader stopped: {exc}")
+    return proc.wait()
+
+
+def _explicit_flags(with_custom_kernel: bool, with_grammar: bool,
+                    with_python312: bool = False) -> set:
+    return ({"--with-custom-kernel"} if with_custom_kernel else set()) | \
+           ({"--with-grammar"} if with_grammar else set()) | \
+           ({"--with-python312"} if with_python312 else set())
+
+
+def _effective_build_flags(cfg: dict | None, explicit: set,
+                           brewutil) -> set:
+    """Formula options for one build (SYNC-1 2026-10-22 resolution):
+    explicit CLI/dashboard flag > saved bootstrap answer (dev.json
+    'build_options'; [] means the user chose a plain build) > brew receipt
+    inheritance (user decision 2026-09-24 — kept for configs that predate
+    build_options: dev receipt first, else the vanilla omlx one, which is
+    simply empty on a dev-only box)."""
+    if explicit:
+        return set(explicit)
+    saved = (cfg or {}).get("build_options")
+    if saved is not None:
+        return set(saved)
+    return (brewutil.receipt_used_options("omlx-dev")
+            or brewutil.receipt_used_options("omlx"))
+
+
+def _uplift_carry_needed(brewutil=None) -> tuple | None:
+    """(engine_minor, uplift_minor) when BOTH are known and differ — the
+    signal that a dev build just moved the engine python out from under
+    the deployed uplift keg. None (skip) when either keg or its probe is
+    absent: fresh machines install uplift after the engine anyway."""
+    bu = brewutil or _brewutil_ref()
+    eng_py = bu.default_target_python("omlx-dev")
+    up_py = bu.brew_formula_python("omlx-uplift")
+    if not eng_py or not up_py:
+        return None
+    eng = bu.python_minor(str(eng_py))
+    up = bu.python_minor(str(up_py))
+    if eng and up and eng != up:
+        return (eng, up)
+    return None
+
+
+def _brewutil_ref():
+    from . import brewutil as _bu
+    return _bu
+
+
+def _remount_cmd(runner=subprocess.run) -> list:
+    """The remount must NOT go through PATH: the swap just unlinked and
+    re-linked the bin shim, and brew re-installing the SAME HEAD sha can
+    leave a dangling symlink (exec -> ENOENT, seen on a user machine 2026-10-27).
+    Newest keg's own interpreter is the ground truth; fall back to PATH
+    only if the cellar cannot be read."""
+    from . import devsrc as _ds
+    try:
+        r = runner(["brew", "--cellar", "omlx-uplift"],
+                   capture_output=True, text=True, timeout=60)
+        cellar = Path(r.stdout.strip()) if r.returncode == 0 else None
+        if cellar and cellar.is_dir():
+            cands = [p for p in cellar.glob("*/libexec/bin/python")
+                     if p.exists()]
+            if cands:
+                newest = max(cands, key=lambda p: p.stat().st_mtime)
+                return [str(newest), "-m", "omlx_uplift.cli", "install"]
+    except Exception:
+        _ds._log.debug("brew cellar probe failed", exc_info=True)
+    return ["omlx-uplift", "install"]
+
+
+def _carry_steps(runner=subprocess.run) -> list:
+    """The documented HEAD-lane uplift swap, in order. fetch first (stale
+    cache-clone trap), uninstall before install (a same-sha HEAD install
+    is a silent no-op), remount via the fresh keg (see _remount_cmd)."""
+    return [
+        (["brew", "fetch", "--HEAD", "omlx-uplift"], "refresh tap clone"),
+        (["brew", "uninstall", "omlx-uplift"], "remove old keg"),
+        (["brew", "install", "--HEAD", "--quiet", "omlx-uplift"],
+         "rebuild following the engine"),
+        (_remount_cmd(runner), "remount .pth (minor guard applies)"),
+    ]
+
+
+def _do_carry_uplift_keg(runner=subprocess.run) -> bool:
+    """Worker: runs the swap sequentially; prints progress for the
+    parent. THIS RUNS IN A CHILD INTERPRETER (see _carry_uplift_keg): the
+    venv it lives in is the very keg being deleted mid-flight — imports
+    must be complete before brew starts unlinking, and they are (this
+    function's module graph loaded at child startup)."""
+    import os
+
+    env = dict(os.environ, HOMEBREW_NO_INSTALL_CLEANUP="1")
+    for cmd, why in _carry_steps(runner):
+        print(f"uplift carry: {' '.join(cmd[:3])} ({why})", flush=True)
+        try:
+            r = runner(cmd, capture_output=True, text=True, env=env,
+                       timeout=900)
+        except Exception as exc:
+            print(f"uplift carry FAILED ({why}): {exc}", flush=True)
+            return False
+        if r.returncode != 0:
+            blob = (getattr(r, "stdout", "") or "") + \
+                   (getattr(r, "stderr", "") or "")
+            # a never-installed uplift keg must not break the carry
+            if cmd[1] == "uninstall" and "not installed" in blob:
+                continue
+            tail = blob.strip().splitlines()
+            print("uplift carry FAILED: " + (tail[-1][:200] if tail
+                                             else f"rc={r.returncode}"),
+                  flush=True)
+            return False
+    print("uplift carry: done", flush=True)
+    return True
+
+
+def _carry_uplift_keg(emit, *, runner=subprocess.run) -> bool:
+    """Parent: delegate the swap to a child interpreter so the running
+    CLI (installed IN the keg brew is about to delete) never lazy-imports
+    from under its own feet."""
+    code = ("import sys; from omlx_uplift import devsrc; "
+            "sys.exit(0 if devsrc._do_carry_uplift_keg() else 1)")
+    try:
+        r = runner([sys.executable, "-c", code], capture_output=True,
+                   text=True, timeout=1800)
+    except Exception as exc:
+        emit("err", f"uplift carry: child failed: {exc}")
+        return False
+    for ln in (r.stdout or "").splitlines():
+        emit("out", ln)
+    for ln in (r.stderr or "").splitlines():
+        emit("err", ln)
+    return r.returncode == 0
+
+
+def _base_pyproject(cfg: dict, path: str) -> tuple[str | None, str]:
+    """(pyproject.toml text, label) AT THE SYNC REF the build cuts from.
+
+    The working tree is useless here: it still sits on the previous uplift-dev
+    tip, so its pins are one base behind (UP-60)."""
+    from . import devsrc as _ds
+    ref = cfg.get("sync_ref") or "origin/main"
+    try:
+        pr = _ds._git(["rev-parse", ref], cwd=path)
+        sha = pr.stdout.strip() if pr.returncode == 0 else None
+        if not sha:
+            return None, f"{ref}:pyproject.toml"
+        pr = _ds._git(["show", f"{sha}:pyproject.toml"], cwd=path)
+        if pr.returncode == 0:
+            text = pr.stdout.decode("utf-8", "replace") if isinstance(
+                pr.stdout, bytes) else str(pr.stdout)
+            return text, f"{sha[:12]}:pyproject.toml"
+    except Exception:
+        _ds._log.debug("pyproject read from git failed", exc_info=True)
+    return None, f"{ref}:pyproject.toml"
+
+
+def _prebuild_dependency_guard(cfg: dict, path: str, res, *,
+                               skip_guard: bool = False) -> str | None:
+    """UP-60 guard #1: refuse a build whose dependency coordinates disagree.
+
+    Returns an error string when the build must stop, None to continue. Findings
+    are printed as they are found (the caller only sets the stage), and
+    `--force` downgrades them to warnings — an operator who knows better must
+    still be able to build."""
+    from . import devguard
+
+    text, label = _base_pyproject(cfg, path)
+    findings = devguard.pre_build_findings(text, source_label=label)
+    # 'unverifiable' is a finding WITHOUT a contradiction: a box with no tap
+    # checkout and no network (CI, a fresh machine) must still build — blocking
+    # there would trade a rare skew for a permanently unusable install path.
+    blockers = [fd for fd in findings if fd.kind != "unverifiable"]
+    for fd in findings:
+        if fd.kind == "unverifiable":
+            for ln in fd.render().splitlines():
+                _emit(res, "warn", ln)
+    if not blockers:
+        _emit(res, "detail",
+              ("dependency guard: tap formula, parent formula and source pins "
+               "agree") if not findings else
+              "dependency guard: nothing contradicts, but not everything "
+              "could be compared")
+        return None
+    head = ("dependency guard: SKIPPED on request (--force)" if skip_guard
+            else "dependency guard: this build would install mismatched "
+                 "dependencies - refusing")
+    _emit(res, "warn" if skip_guard else "err", head)
+    for fd in blockers:
+        for ln in fd.render().splitlines():
+            _emit(res, "warn" if skip_guard else "err", ln)
+    if skip_guard:
+        _emit(res, "detail", "dependency guard findings (forced): "
+                              + "; ".join(fd.kind for fd in blockers))
+        return None
+    _emit(res, "err", f"  investigation: {res.log_path}")
+    _emit(res, "err", "  build anyway with: omlx-uplift dev install --force")
+    return ("dependency coordinates disagree between the tap formula and the "
+            "source tree being built (UP-60)")
+
+
+def _vanilla_keg_site_packages() -> str | None:
+    """site-packages of the VANILLA omlx keg (the runtime overlay tree),
+    or None. The dev-build paths run inside the omlx-dev interpreter,
+    where importing omlx resolves to the dev keg — asking IT for a root
+    would gate overlays against patched dev source. probe via subprocess
+    so the current process never imports the wrong omlx; a machine with
+    no vanilla keg gets None (the runtime half is simply skipped)."""
+    import os as _os
+    import subprocess
+
+    from . import brewutil
+    from . import patches as _patches_mod
+
+    root = _patches_mod._omlx_root()
+    if root and "omlx-dev" not in _os.path.normpath(root):
+        return _os.path.dirname(root)
+    py = brewutil.brew_formula_python("omlx")
+    if not py:
+        return None
+    try:
+        out = subprocess.run(
+            [str(py), "-c",
+             "import omlx, os; print(os.path.dirname(os.path.dirname(omlx.__file__)))"],
+            capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    cand = out.stdout.strip()
+    return cand if out.returncode == 0 and _os.path.isdir(cand) else None
+
+
+def _ensure_versioned_formula() -> str | None:
+    """KEG-VERSIONED guard: the per-build version is read by brew from the
+    TAP CHECKOUT's omlx-dev.rb. A checkout older than the scheme would keep
+    naming kegs HEAD-* and this build's plain `brew install` (no --HEAD)
+    would fail cryptically. One tap pull is attempted (it is the same git
+    repo the uplift formula ships from; --ff-only like `brew update` does);
+    returns a human error when the tap still predates the scheme, None ok."""
+    from . import devsrc as _ds
+    import subprocess
+
+    from . import paths as _paths
+
+    tap_root = os.path.join(_paths.brew_prefix(), "Library", "Taps",
+                            "zviratko", "homebrew-uplift")
+    formula = os.path.join(tap_root, "Formula", "omlx-dev.rb")
+
+    def versioned() -> bool:
+        try:
+            with open(formula, encoding="utf-8") as fh:
+                return "build_version" in fh.read()
+        except OSError:
+            return False
+
+    if versioned():
+        return None
+    try:
+        subprocess.run(["git", "-C", tap_root, "pull", "--ff-only"],
+                       capture_output=True, timeout=90)
+    except Exception:
+        _ds._log.debug("tap pull failed", exc_info=True)
+    if versioned():
+        return None
+    return (f"the tap's omlx-dev formula at {formula} predates versioned "
+            "kegs — update it (brew update, or git -C "
+            f"{tap_root} pull --ff-only) and re-run; refusing a build "
+            "brew would install under 'HEAD' again")
+
+
+def _mount_proof(brewutil, emit) -> bool | None:
+    """Mount retry + import proof at build close. True proved, None
+    nothing to prove (no keg python resolvable — test/CI harnesses),
+    False broken mount (emit names the fix). The .pth alone proves
+    nothing: probe the target env the way the server boots it, same
+    contract as cmd_install's mount check."""
+    dtp = getattr(brewutil, "default_target_python", None)
+    eng_py = dtp("omlx-dev") if dtp else None
+    if eng_py is None:
+        emit("warn", "mount proof skipped: no omlx-dev keg python "
+                     "resolvable from this process")
+        return None
+    if not brewutil.mount_into_dev_keg():
+        emit("err", "uplift .pth NOT mounted into the new keg (python "
+                    "minor mismatch survived the carry) — connect Uplift "
+                    "by hand: omlx-uplift install --formula omlx-dev")
+        return False
+    from .cli import _verify_mount
+    ok, detail = _verify_mount(str(eng_py))
+    if ok:
+        emit("out", "mount check: OK (omlx.server imports with Uplift "
+                    "mounted)")
+        return True
+    emit("err", "build OK and the keg is active, but the UPLIFT MOUNT "
+                f"PROOF FAILED — /uplift/ will 404 until fixed:\n  "
+                f"{detail}\n  retry by hand: omlx-uplift install "
+                "--formula omlx-dev")
+    return False
+
+
+def _build_patches_from_commits(commits: list[dict], patchsource) -> list[dict]:
+    """VER-1: the enabled_build_patches shape ({id, version, diff_bytes})
+    for versions that ACTUALLY materialized (commits carry the fallback v
+    when the desired one did not apply) — the re-gate must judge what the
+    brew build sees, not what the store wanted. 'already-present' commits
+    carry no new bytes (base has them); they gate from the stored file too
+    so the loop keeps its per-patch order signal."""
+    from . import devsrc as _ds
+    from . import patches as _patches_mod
+
+    store = _patches_mod.PatchStore()
+    manifest = store.load()
+    out = []
+    for c in commits:
+        entry = store.find(manifest, c["id"])
+        if not entry:
+            continue
+        ver = store.get_version(entry, c.get("v")) or {}
+        data = _ds._read_stored_diff(store, ver) if ver.get("patch_file") else None
+        if data is None:
+            continue
+        out.append({"id": c["id"], "version": c.get("v"), "diff_bytes": data})
+    return out
+

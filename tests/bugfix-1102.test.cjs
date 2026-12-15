@@ -285,7 +285,8 @@ test('BUG1: the upgrade log says retired instead of re-gate failed', () => {
     // the line the user read came from the generic error branch; the drift
     // loop now has its own verdict for a retirement, and the error branch
     // keeps its wording for a source that really did fail
-    const dev = fs.readFileSync(path.join(STATIC_DIR, '..', 'devsrc.py'), 'utf8');
+    // _refresh_patch_sources and _run_dev_build_body moved to devsrc_build.py when devsrc.py was split.
+    const dev = fs.readFileSync(path.join(STATIC_DIR, '..', 'devsrc_build.py'), 'utf8');
     const a = dev.indexOf('def _refresh_patch_sources');
     const drift = dev.slice(a, dev.indexOf('def _run_dev_build_body', a));
     assert.ok(a > 0, 'drift pass region must exist (renamed — update test)');
