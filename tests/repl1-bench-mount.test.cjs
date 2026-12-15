@@ -807,3 +807,37 @@ test('UP-57: model change reaches syncCacheOff on the select reference', () => {
     assert.equal(hot.disabled, true,
         'the dead gid+rAF path could never deliver this');
 });
+
+test('perf bench defaults: full pp ladder, tg512, batches 2x/4x/8x (owner 2026-12-15)', () => {
+    const { win, byId } = mountLoad();
+    win.UpliftNativeBench.mount();
+    const inputs = (id) => {
+        const out = [];
+        (function walk(n) {
+            if (!n) return;
+            if (n.tagName === 'input') out.push(n);
+            for (const k of n.children || []) walk(k);
+        })(byId[id]);
+        return out;
+    };
+    const pp = inputs('bench-tp-pp');
+    assert.equal(pp.length, 8, 'every prefill chip renders');
+    assert.ok(pp.every(c => c.checked),
+        'every prefill size is on by default (owner 2026-12-15)');
+    const gen = inputs('bench-tp-gen');
+    assert.deepEqual(gen.filter(c => c.checked).map(c => String(c.value)), ['512'],
+        'tg512 is the only default-checked generation length');
+    const bs = inputs('bench-tp-bs');
+    assert.deepEqual(bs.map(c => [String(c.value), c.checked]),
+        [['2', true], ['4', true], ['8', true]],
+        'batch 2x, 4x and 8x are all on by default');
+    let hit = '';
+    (function walk(n) {
+        if (!n) return;
+        const s = String(n.textContent || '');
+        if (/Batch tests use/.test(s)) hit = s;
+        for (const k of n.children || []) walk(k);
+    })(byId['bench-subpanel']);
+    assert.ok(hit.includes('tg512') && !hit.includes('tg128'),
+        'the batch hint is seeded from the default gen length: ' + hit);
+});

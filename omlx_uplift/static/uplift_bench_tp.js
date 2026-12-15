@@ -47,6 +47,11 @@ var W = CORE.W, dom = CORE.dom, errText = CORE.errText, api = CORE.api,
 // must never offer what the runner rejects, so these two numbers are one
 // contract read from both ends — change them together.
 var PF_MIN_TOKENS = 1024;       // MIN_PREFILL_TOKENS — floor, NO ceiling
+// Default generation length of the tp form (owner 2026-12-15). The batch
+// hint must be seeded from it at build time, not only relabelled on
+// change - with 512 pre-checked, the raw 'tg128' locale string would lie
+// on first render.
+var DEFAULT_GEN = 512;
 var PF_MAX_PARALLEL = 256;      // MAX_PARALLEL (typo guard, not a product cap)
 var _pfEs = null, _pfPoll = null;
 
@@ -648,16 +653,18 @@ var TP = {
         CORE.PROMPT_LENGTHS.forEach(function (pp) {
             var lb = el('label', 'chip');
             var cb = el('input'); cb.type = 'checkbox'; cb.value = String(pp);
-            if (pp === 1024 || pp === 4096) cb.checked = true;
+            // default: every prefill size on (owner request 2026-12-15) -
+            // the full pp ladder in one run is the useful first picture
+            cb.checked = true;
             lb.append(cb, document.createTextNode(' pp' + pp.toLocaleString()));
             ppBox.appendChild(lb);
         });
         var genBox = el('div', 'bench-chips'); genBox.id = 'bench-tp-gen';
-        CORE.GEN_LENGTHS.forEach(function (tg, i) {
+        CORE.GEN_LENGTHS.forEach(function (tg) {
             var lb = el('label', 'chip');
             var rb = el('input'); rb.type = 'radio'; rb.name = 'bench-tp-gen';
             rb.value = String(tg);
-            if (i === 0) rb.checked = true;
+            if (tg === DEFAULT_GEN) rb.checked = true;  // default tg512 (owner 2026-12-15)
             lb.append(rb, document.createTextNode(' tg' + tg));
             genBox.appendChild(lb);
         });
@@ -669,6 +676,7 @@ var TP = {
         CORE.BATCH_SIZES.forEach(function (bs) {
             var lb = el('label', 'chip');
             var cb = el('input'); cb.type = 'checkbox'; cb.value = String(bs);
+            cb.checked = true;  // default: 2x, 4x and 8x all on (owner 2026-12-15)
             lb.append(cb, document.createTextNode(' ' + bs + '×'));
             bsBox.appendChild(lb);
         });
@@ -712,7 +720,8 @@ var TP = {
         // track the chosen generation length so the form can't lie. All 10
         // locales carry the 'tg128' token in this string — replace is a
         // no-op if a future locale does not.
-        var batchHint = el('p', 'native-stub-note', t('bench.config.batch_hint', 'Batch tests use pp1024 / tg128'));
+        var batchHint = el('p', 'native-stub-note', t('bench.config.batch_hint', 'Batch tests use pp1024 / tg128')
+            .replace('tg128', 'tg' + DEFAULT_GEN.toLocaleString()));
         // CACHE-OFF (user item 3, client half): per-run cache overrides,
         // rebuilt on every panel render. HOT is ON by default (user
         // 2026-11-16: cold-cache measurement is what a benchmark should
