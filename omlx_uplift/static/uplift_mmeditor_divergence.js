@@ -57,19 +57,8 @@ function refreshDivergence() {
                        api_name: p.api_name || null, diff });
     }
     MM_DATA.divergence = out;
-    // REQ-DIV: the same preview for request-time keys. baseP is built from
-    // the base tab's QUEUED state, so a not-yet-saved base edit that WOULD
-    // make a snapshot stale warns before the SAVE, not after.
-    const reqOut = [];
-    for (const p of (MM_DATA.profiles || [])) {
-        const diff = S.requestDiff(baseP, p.settings || {}, CORE.seFormModel, CORE.SE_GS);
-        if (diff.length)
-            reqOut.push({ name: p.name, display_name: p.display_name || p.name,
-                          api_name: p.api_name || null, diff });
-    }
-    MM_DATA.reqDivergence = reqOut;
     renderDivergenceBanner();
-    renderReqDivergenceBanner();
+    renderApplyEditsLine();
 }
 function renderDivergenceBanner() {
     const panel = document.querySelector('.modal.editor');
@@ -126,47 +115,31 @@ function renderDivergenceBanner() {
    profile keeps because they do not feed the runtime signature (sampling,
    thinking, ...) are untouched; a profile deliberately differing in a
    load-time value is served by NOT clicking this. */
-function renderReqDivergenceBanner() {
+/* Owner 2026-12-15: request-time differences are what profiles are FOR, so
+   there is no REQUEST DIVERGENCE warning any more. What stays is the verb:
+   with base edits queued and profiles present, one neutral line offers
+   APPLY BASE EDITS -> PROFILES (the runtime banner carries the same button
+   when it shows, so this line only appears without it). */
+function renderApplyEditsLine() {
     const panel = document.querySelector('.modal.editor');
     if (!panel) return;
-    let host = panel.querySelector('.se-reqdivergence');
+    let host = panel.querySelector('.se-applyedits');
     const fields = panel.querySelector('#se-fields');
     if (!fields) return;
-    const diverging = MM_DATA.reqDivergence || [];
-    if (!diverging.length) { if (host) host.remove(); return; }
+    const apply = (MM_DATA.divergence || []).length ? null : seDivergenceEditApplyBtn(panel);
+    if (!apply) { if (host) host.remove(); return; }
     if (!host) {
         host = document.createElement('div');
-        host.className = 'se-reqdivergence';
+        host.className = 'se-applyedits';
         fields.prepend(host);
     }
     host.textContent = '';
     const line = document.createElement('div');
     line.className = 'se-div-head';
-    const names = diverging.map(d => d.api_name || d.display_name).join(', ');
-    line.textContent = '\u26a0 ' + C.tf('uplift.se.request_divergence', 'REQUEST DIVERGENCE') + ' \u2014 ';
-    const b = document.createElement('b');
-    b.textContent = diverging.length === 1
-        ? C.tf('uplift.se.divergence.one', 'profile ') + names
-        : C.tf('uplift.se.divergence.many', 'profiles ') + names;
-    const expl = document.createElement('span');
-    expl.textContent = C.tf('uplift.se.reqdivergence.expl',
-        ': request-time values here differ from the base model. A profile keeps its own snapshot; the change shown reflects the base settings queued right now.');
-    const show = document.createElement('button');
-    show.type = 'button'; show.className = 'se-btn se-div-show';
-    show.textContent = C.tf('uplift.se.divergence.show', '(show)');
-    show.onclick = () => {
-        const det = host.querySelector('.se-div-detail');
-        if (det) { det.remove(); show.textContent = C.tf('uplift.se.divergence.show', '(show)'); return; }
-        show.textContent = C.tf('uplift.se.divergence.hide', '(hide)');
-        host.append(seDivergenceDetail(diverging));
-    };
-    line.append(b, expl, show);
-    const applyR = seDivergenceEditApplyBtn(panel);
-    if (applyR) line.append(applyR);
-    line.append(seDivergenceSyncBtn(diverging, panel, true));
+    line.append(apply);
     host.append(line);
 }
-function seDivergenceSyncBtn(diverging, panel, isReq) {
+function seDivergenceSyncBtn(diverging, panel) {
     const btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'se-btn se-div-show se-div-sync';
     const label = () => C.tf('uplift.se.divergence.sync', 'SYNC BASE → PROFILES');
@@ -177,8 +150,6 @@ function seDivergenceSyncBtn(diverging, panel, isReq) {
     btn.textContent = label();
     btn.title = C.tf('uplift.se.divergence.sync.title',
         'Reset differing load-time settings on these profiles to match the base model so they inherit from it again. Other overrides stay untouched. RESETS ALL DIFFERING VALUES, not just your current edits - to push only one edited value, use APPLY BASE EDITS.');
-    if (isReq) btn.title = C.tf('uplift.se.reqdivergence.sync.title',
-        'Clear differing request-time values from these profiles so they inherit the base model again. Other profile settings stay untouched, and pending base edits are NOT saved. RESETS ALL DIFFERING VALUES, not just your current edits - to push only one edited value, use APPLY BASE EDITS.');
     btn.onclick = async () => {
         if (!armed) {
             armed = true;
@@ -192,11 +163,9 @@ function seDivergenceSyncBtn(diverging, panel, isReq) {
         btn.disabled = true;
         const names = diverging.map(d => d.api_name || d.display_name).join(', ');
         try {
-            const n = await seSyncBaseToProfiles(diverging, isReq);
-            if (n) MM_GLUE.toast(C.tf(isReq ? 'uplift.se.reqdivergence.synced'
-                                            : 'uplift.se.divergence.synced',
-                isReq ? 'Base request-time settings synced to '
-                      : 'Base load-time settings synced to ') + n + ' profile(s): ' + names);
+            const n = await seSyncBaseToProfiles(diverging);
+            if (n) MM_GLUE.toast(C.tf('uplift.se.divergence.synced',
+                'Base load-time settings synced to ') + n + ' profile(s): ' + names);
             else MM_GLUE.toast(C.tf('uplift.se.divergence.sync.none',
                 'Nothing to sync - profiles already match the base'));
         } catch (err) {
@@ -210,7 +179,7 @@ function seDivergenceSyncBtn(diverging, panel, isReq) {
     };
     return btn;
 }
-async function seSyncBaseToProfiles(diverging, isReq) {
+async function seSyncBaseToProfiles(diverging) {
     if (!CORE.seModel) throw new Error('no model loaded in editor');
     const fields = await MM_GLUE.modelSettingsFields();
     let n = 0;
@@ -412,7 +381,7 @@ function seDivergenceDetail(diverging) {
 
 return {
     seBasePayload, seProfilePayload, refreshDivergence,
-    renderDivergenceBanner, renderReqDivergenceBanner,
+    renderDivergenceBanner, renderApplyEditsLine,
     seDivergenceSyncBtn, seSyncBaseToProfiles, seApplyBaseEditsToProfiles,
     seWriteProfileSettings, seDivergenceEditApplyBtn, seDivergenceDetail,
 };

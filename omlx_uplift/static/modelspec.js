@@ -1318,23 +1318,12 @@
         return dropPostTipKeys(out, fields);
     }
 
-    /* REQ-DIV: request-time settings a profile snapshot can carry (classic's
-       UNIVERSAL_PROFILE_FIELDS — the server merges exactly these per request;
-       engine keys belong to runtimeDiff instead). A profile is a SNAPSHOT:
-       it does NOT follow the base. Inheritance semantics decide the rows:
-       - a key the profile does NOT store is truly inherited from the base —
-         it can never diverge, whatever the base holds;
-       - a key the profile DOES stores diverges when it differs from the
-         base's EFFECTIVE value: the stored base value, else the
-         server-reported fallback (effDefault: global sampling / native ctx /
-         thinking_default); when even that cannot say (min_p,
-         presence_penalty), claim nothing;
-       - a gated knob whose master switch is off on BOTH sides does nothing
-         anywhere — no row (DIV-1 rule, request edition);
-       - numeric equality is display equality (0 vs 0.0 is not drift).
-       basePayload is the modelspec payload of the base tab's CURRENT
-       (queued) state, so the host previews divergence BEFORE the save that
-       would make it real. profSettings is the profile's raw stored dict. */
+    /* Request-time settings a profile can carry (classic's
+       UNIVERSAL_PROFILE_FIELDS: the server merges exactly these per request;
+       engine keys belong to runtimeDiff). The editor tags a profile row
+       '(= base)' when its stored value equals the base's effective value
+       (eqBase). There is no request-divergence warning: profiles differ
+       from the base on purpose (owner 2026-12-15). */
     const REQUEST_DIFF_KEYS = [
         'max_context_window', 'max_tokens', 'temperature', 'top_p', 'top_k',
         'min_p', 'repetition_penalty', 'presence_penalty', 'force_sampling',
@@ -1349,13 +1338,6 @@
         'specprefill_enabled', 'specprefill_draft_model',
         'specprefill_keep_pct', 'specprefill_threshold',
     ];
-    const REQ_CHILD_MASTER = {
-        thinking_budget_tokens: 'thinking_budget_enabled',
-        guided_grammar: 'guided_grammar_enabled',
-        specprefill_draft_model: 'specprefill_enabled',
-        specprefill_keep_pct: 'specprefill_enabled',
-        specprefill_threshold: 'specprefill_enabled',
-    };
     function _reqNullish(v) { return v === null || v === undefined || v === ''; }
     function _reqEq(a, b) {
         if (a === b) return true;
@@ -1383,40 +1365,13 @@
         const d = effDefault(k, model, gs);
         return d && d.value !== undefined && d.value !== null ? d.value : null;
     }
-    function requestDiff(basePayload, profSettings, model, gs) {
-        const prof = profSettings || {};
-        const base = basePayload || {};
-        const out = [];
-        for (const k of REQUEST_DIFF_KEYS) {
-            if (_reqNullish(prof[k])) continue;       // inherited: cannot diverge
-            const eb = _reqEff(base[k], k, model, gs);
-            if (eb === null) continue;                // base value unreportable
-            if (_reqEq(eb, prof[k])) continue;
-            const m = REQ_CHILD_MASTER[k];
-            if (m) {
-                const off = v => v === undefined || v === null || v === false || v === '' || v === 0;
-                if (off(prof[m]) && off(base[m])) continue;   // dead knob both sides
-            }
-            out.push({ key: k, base: eb, other: prof[k] });
-        }
-        // kwargs dicts: one honest lump row each, like the manager chips
-        for (const k of ['chat_template_kwargs', 'forced_ct_kwargs']) {
-            const ov = prof[k];
-            if (ov === null || ov === undefined) continue;
-            if (Array.isArray(ov) && !ov.length) continue;
-            if (typeof ov === 'object' && !Array.isArray(ov) && !Object.keys(ov).length) continue;
-            if (!_reqEq(base[k] === undefined ? null : base[k], ov))
-                out.push({ key: k, base: base[k] === undefined ? null : base[k], other: ov });
-        }
-        return out;
-    }
     /* REQ-DIV display: does a profile's STORED value equal the base's
        EFFECTIVE value (i.e. the snapshot currently behaves like
        inheritance)? Strict rule without server data (stored-vs-stored);
        with model+gs the base side may resolve through effDefault. Equal
-       snapshot rows are dimmed with an '(inherited)' tag — when base moves,
-       requestDiff starts reporting the row and the tag lifts (it compares
-       against the ORIGINAL base, so the queued edit shows the drift). */
+       snapshot rows are dimmed with an '(= base)' tag; when the base moves,
+       the tag lifts (it compares against the ORIGINAL base, so a queued
+       edit shows the drift). */
     function eqBase(val, baseVal, k, model, gs) {
         if (_reqNullish(val)) return false;
         if (!_reqNullish(baseVal)) return _reqEq(val, baseVal);
@@ -1496,7 +1451,7 @@
              specprefillEffectiveDraft, specprefillQueuedRebuild,
              specprefillReloadPossible,
              YARN_MODEL_TYPES, yarnFamily, yarnFactor, ctxRebuilds,
-             effDefault, requestDiff, eqBase, REQUEST_DIFF_KEYS,
+             effDefault, eqBase, REQUEST_DIFF_KEYS,
              isDflashDraftModel, isVlmMtpDraftModel, isSpecPrefillDraftModel,
              specprefillCandidates, dflashCandidates, vlmMtpDrafters,
              profileRecord, GiB };

@@ -162,7 +162,7 @@ function load(routes) {
         buildPayload: v => Object.assign({}, v),
         validate: () => [],
         adaptToServerSettings: o => o,
-        runtimeDiff: () => [], requestDiff: () => [], mergeRawKwargs: () => [],
+        runtimeDiff: () => [], mergeRawKwargs: () => [],
         llmLike: () => true, isDiffusion: () => false, showsA8Prefill: () => false,
         MODEL_TYPE_OPTIONS: [], TYPE_ONLY_KEYS: new Set(),
         VLM_MTP_DRAFTER_CONFIG_MODEL_TYPES: new Set(),

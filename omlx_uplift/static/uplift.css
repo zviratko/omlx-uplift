@@ -1057,20 +1057,13 @@ main.grid-stack > .grid-stack-item > .grid-stack-item-content > .card-frame.fill
 .se-typenote { border: 1px solid var(--edge); background: var(--row2);
     padding: 7px 10px; margin: 8px 0; font-size: 12px; }
 .se-typenote .se-typenote-sticky { color: var(--accent); margin-top: 4px; }
-/* REQ-DIV: request-time snapshot drift — its OWN class (the runtime
-   renderer adds/removes .se-divergence by that name; a shared class would
-   let either banner wipe the other — the pending-banner lesson repeated).
-   NEUTRAL frame (user 2026-10-11): stored-equals-base drift is EXPECTED
-   for snapshots and not an alarm — same language as .se-typenote (edge +
-   row stripe ground), text stays --ink. The red banner above is the only
-   severity colour in this pair. */
-.se-reqdivergence { border: 1px solid var(--edge);
-    background: var(--row2); padding: 7px 10px; margin: 8px 0;
+/* APPLY BASE EDITS -> PROFILES line (no warning): its OWN class, because the
+   runtime renderer adds/removes .se-divergence by that name. Neutral frame:
+   profiles differing from the base is expected (owner 2026-12-15). */
+.se-applyedits { border: 1px solid var(--edge);
+    background: var(--row2); padding: 6px 10px; margin: 8px 0;
     font-size: 12px; }
-.se-reqdivergence .se-div-head { color: var(--ink); }
-.se-reqdivergence .se-div-prof { color: var(--dim); }
-.se-reqdivergence .se-div-new { color: var(--ink); }
-.se-reqdivergence .se-div-detail { border-top-color: var(--edge); }
+.se-applyedits .se-div-head { color: var(--ink); }
 .se-div-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
     color: var(--div-red, var(--red)); font-weight: 600; }
 /* U85: the apply-base-edits picker lives inline in the banner row */

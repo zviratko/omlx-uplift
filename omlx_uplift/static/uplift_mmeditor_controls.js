@@ -507,9 +507,8 @@ function seTypeNote(container) {
    A profile is a snapshot, but a stored value that EQUALS the base's
    current effective value behaves exactly like inheritance today. Those
    rows carry a dim '(= base)' tag; the moment a base edit (queued or
-   saved) breaks the equality the tag lifts and REQUEST DIVERGENCE names
-   the row — the user sees the snapshot turn stale instead of discovering
-   it at request time. Server-key -> editor-state-key twins for the few
+   saved) breaks the equality the tag lifts, so the row no longer claims
+   to match the base (no warning: profiles differ on purpose). Server-key -> editor-state-key twins for the few
    renamed fields; everything else is name-identical. */
 const SE_REQ_TWINS = { thinking_budget_enabled: 'enableThinkingBudget',
                        max_tool_result_tokens: 'enableToolResultLimit',
@@ -554,7 +553,7 @@ function seTagInheritedRows() {
             tag.textContent = C.tf('uplift.se.reqdivergence.equal',
                 '(= base)');
             tag.title = C.tf('uplift.se.reqdivergence.equal.title',
-                'This profile stores its own copy of this value, so it only matches the base right now. Editing the base makes it out of date, and the REQUEST DIVERGENCE banner will flag it.');
+                'This profile stores its own copy of this value, so it only matches the base right now. A later base edit does not change it; use APPLY BASE EDITS to push one.');
             row.querySelector('span:first-child').append(' ', tag);
         } else if (!eq && tag) tag.remove();
     }

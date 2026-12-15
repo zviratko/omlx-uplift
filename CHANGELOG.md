@@ -13,6 +13,7 @@ users never see.
 
 ## Unreleased
 
+- **No more "REQUEST DIVERGENCE" warning in the model editor.** Profiles differing from the base model in sampling and other request-time values is what they are for. After you edit the base, a plain "APPLY BASE EDITS → PROFILES" line still offers to push that edit. The red RUNTIME DIVERGENCE warning (a profile that forces a model reload) stays.
 - **Three silent dashboard breakages fixed.** The model editor no longer fails to open for a model that runs on an external engine (it now shows the "settings do not apply" note like the classic page); clicking a patch version on the Patches page shows its stored diff again; opening Voices directly by link no longer claims that no speech model is installed.
 - **Model editor opens again for models with a reasoning-effort setting.** It failed with "Can't find variable: seFormModel" (a regression from the editor file split, never released).
 - **Fewer English leftovers on translated boards.** About 80 labels, buttons and status lines in the model editor, model list, Helpers, quantizer, uploader and status header were hard-coded English; they now follow the board language (all 11 languages), and a test stops new ones.

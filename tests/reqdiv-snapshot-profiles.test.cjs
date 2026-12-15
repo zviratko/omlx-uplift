@@ -1,14 +1,12 @@
-/* REQ-DIV: modelspec.requestDiff / eqBase — the snapshot profile semantics.
+/* REQ-DIV: modelspec.eqBase - the '(= base)' tag on profile rows.
 
    A profile is a SNAPSHOT of the base at save time. The server merges
-   profile.settings over base.settings per request, so:
-   - a key the profile does not store IS truly inherited -> never a row;
-   - a key the profile stores diverges when it differs from the base's
-     EFFECTIVE value (stored base value, else the server-reported fallback);
-   - a stored value that EQUALS the base behaves like inheritance today —
-     eqBase says so, and the editor tags the row (= base).
-   This file pins the semantics against the real-world shape of a
-   classic-created full-snapshot profile on the dev store. */
+   profile.settings over base.settings per request, so a stored value that
+   EQUALS the base's effective value (stored base value, else the
+   server-reported fallback) behaves like inheritance today; the editor tags
+   that row '(= base)'. Values that differ are expected (that is what
+   profiles are for, owner 2026-12-15): there is no request-divergence
+   warning, and requestDiff was removed with it. */
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -20,94 +18,36 @@ const GS = { sampling: { temperature: 1.0, top_p: 0.95, top_k: 0,
              idle_timeout: { idle_timeout_seconds: null } };
 const MODEL = { model_context_length: 131072, thinking_default: true };
 
-// base payload shape (buildPayload output): stored values, null = unset
-function baseP(over) {
-    return Object.assign({ max_context_window: 262145, max_tokens: 65536,
-        temperature: null, top_p: 0.95, top_k: 20, min_p: null,
-        presence_penalty: null, enable_thinking: true,
-        thinking_budget_enabled: false, thinking_budget_tokens: 0,
-        guided_grammar_enabled: false, guided_grammar: null,
-        chat_template_kwargs: null, forced_ct_kwargs: null }, over || {});
-}
-const keys = d => d.map(r => r.key);
-
-test('truly inherited keys (not stored by the profile) never produce rows', () => {
-    const prof = { top_p: 0.95 };                  // temperature NOT stored
-    const d = S.requestDiff(baseP({ temperature: 0.3 }), prof, MODEL, GS);
-    assert.deepEqual(keys(d), [], 'base moved under an unsaved temperature edit: '
-        + 'profile does not store temperature, so it inherits — no drift');
-});
-
-test('stored value equal to effective base -> no row; eqBase says inherited-like', () => {
-    const prof = { temperature: 1, top_p: 0.95, top_k: 20, presence_penalty: 1.5,
-                   max_context_window: 262145 };
-    const d = S.requestDiff(baseP(), prof, MODEL, GS);
-    assert.deepEqual(keys(d), [], 'snapshot matches base on every stored key');
+test('stored value equal to the stored base value is (= base)', () => {
     assert.ok(S.eqBase(1, 1, 'temperature', MODEL, GS), '1 stored vs 1');
-    assert.ok(S.eqBase(1.0, null, 'top_k', MODEL,
-        { sampling: Object.assign({}, GS.sampling, { top_k: 1 }) }), 'stored vs fallback');
     assert.ok(!S.eqBase(0.7, 1, 'temperature', MODEL, GS), '0.7 vs base 1');
 });
 
-test('the real general-thinking drift: base ctx moved to 262145, snapshot has 262144', () => {
-    const prof = { max_context_window: 262144, temperature: 1, top_p: 0.95,
-                   presence_penalty: 1.5 };
-    const d = S.requestDiff(baseP(), prof, MODEL, GS);
-    assert.deepEqual(keys(d), ['max_context_window'],
-        'only ctx drifts; presence 1.5-vs-unset stays silent (no reported ' +
-        'fallback to compare against — honesty rule)');
+test('base unset: compare against the reported fallback, else claim nothing', () => {
+    assert.ok(S.eqBase(1.0, null, 'top_k', MODEL,
+        { sampling: Object.assign({}, GS.sampling, { top_k: 1 }) }), 'stored vs fallback');
+    assert.ok(!S.eqBase(1.5, null, 'presence_penalty', MODEL, GS),
+        'no reported fallback for presence_penalty: never claims equality');
 });
 
-test('presence/min_p: base unset with NO reported fallback -> no claim', () => {
-    const d = S.requestDiff(baseP({ presence_penalty: null, min_p: null }),
-        { presence_penalty: 1.5, min_p: 0.1 }, MODEL, GS);
-    assert.deepEqual(keys(d).filter(k => k === 'presence_penalty' || k === 'min_p'),
-        [], 'engine-internal defaults are not server data — claim nothing');
+test('a value the profile does not store is never tagged', () => {
+    assert.ok(!S.eqBase(null, 1, 'temperature', MODEL, GS));
+    assert.ok(!S.eqBase(undefined, 1, 'temperature', MODEL, GS));
 });
 
-test('base unset but fallback REPORTED: stale snapshot surfaces as drift', () => {
-    // base stores no temperature (falls back to global 1.0); profile
-    // snapshot froze 0.7 — requests under the profile serve 0.7
-    const d = S.requestDiff(baseP({ temperature: null }),
-        { temperature: 0.7 }, MODEL, GS);
-    assert.deepEqual(keys(d), ['temperature']);
-    assert.equal(d[0].base, 1.0, 'row shows the EFFECTIVE base value');
-    assert.equal(d[0].other, 0.7);
+test('the request-divergence warning and its helper are gone', () => {
+    assert.strictEqual(S.requestDiff, undefined);
+    assert.ok(Array.isArray(S.REQUEST_DIFF_KEYS) && S.REQUEST_DIFF_KEYS.includes('temperature'),
+        'the key list stays: it decides which rows can carry the (= base) tag');
 });
 
-test('gated knob with master off on BOTH sides is no row (DIV-1, request edition)', () => {
-    const d = S.requestDiff(
-        baseP({ thinking_budget_enabled: false, thinking_budget_tokens: 0 }),
-        { thinking_budget_enabled: false, thinking_budget_tokens: 4096 }, MODEL, GS);
-    assert.ok(!keys(d).includes('thinking_budget_tokens'));
-    const d2 = S.requestDiff(
-        baseP({ thinking_budget_enabled: true, thinking_budget_tokens: 2048 }),
-        { thinking_budget_enabled: true, thinking_budget_tokens: 4096 }, MODEL, GS);
-    assert.ok(keys(d2).includes('thinking_budget_tokens'), 'both masters on: real drift');
-});
-
-test('enable_thinking falls back to the model default the entry reports', () => {
-    const d = S.requestDiff(baseP({ enable_thinking: null }),
-        { enable_thinking: false }, MODEL, GS);
-    assert.deepEqual(keys(d), ['enable_thinking'], 'thinking_default true vs snapshot false');
-    const noDefault = S.requestDiff(baseP({ enable_thinking: null }),
-        { enable_thinking: false }, { model_context_length: 8192 }, GS);
-    assert.ok(!keys(noDefault).includes('enable_thinking'), 'no reported default: no claim');
-});
-
-test('kwargs compare as one honest lump row', () => {
-    const d = S.requestDiff(baseP({ chat_template_kwargs: { reasoning_effort: 'low' } }),
-        { chat_template_kwargs: { reasoning_effort: 'high' } }, MODEL, GS);
-    assert.ok(keys(d).includes('chat_template_kwargs'));
-    const same = S.requestDiff(baseP({ chat_template_kwargs: { a: 1, b: 2 } }),
-        { chat_template_kwargs: { b: 2, a: 1 } }, MODEL, GS);
-    assert.ok(!keys(same).includes('chat_template_kwargs'), 'key order is not drift');
-});
-
-test('0 vs 0.0 vs false-ish: display equality rules', () => {
-    const d = S.requestDiff(baseP({ min_p: null }), { min_p: 0 }, MODEL, GS);
-    // min_p base unset AND unreported -> no claim regardless of the 0
-    assert.ok(!keys(d).includes('min_p'));
-    const d2 = S.requestDiff(baseP({ temperature: 0 }), { temperature: 0.0 }, MODEL, GS);
-    assert.deepEqual(keys(d2), [], '0 === 0.0 is not drift');
+test('editor: no request-divergence banner, the APPLY BASE EDITS line stays', () => {
+    const fs = require('node:fs'), path = require('node:path');
+    const dv = fs.readFileSync(path.join(__dirname, '..', 'omlx_uplift', 'static',
+        'uplift_mmeditor_divergence.js'), 'utf8');
+    assert.doesNotMatch(dv, /request_divergence|renderReqDivergenceBanner|reqDivergence/);
+    assert.match(dv, /function renderApplyEditsLine\(\) \{/);
+    // shown only when the runtime banner (which carries the same button) is not
+    assert.match(dv, /const apply = \(MM_DATA\.divergence \|\| \[\]\)\.length \? null : seDivergenceEditApplyBtn\(panel\);/);
+    assert.match(dv, /renderDivergenceBanner\(\);\s*renderApplyEditsLine\(\);/);
 });

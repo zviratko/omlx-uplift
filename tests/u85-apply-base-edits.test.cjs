@@ -55,7 +55,7 @@ function harness({ profiles, tabs = [], baseTab = null, seBaseVals = {},
                    seFormModel = { id: 'M1' } } = {}) {
     const log = { put: [], post: [], cleared: [] };
     const MM_DATA = { profiles: JSON.parse(JSON.stringify(profiles)),
-        divergence: [], reqDivergence: [] };
+        divergence: [] };
     const D = {
         putJson: async (p, b) => { log.put.push([p, JSON.parse(JSON.stringify(b))]);
             if (putFail) throw Object.assign(new Error('server ' + putFail), { status: putFail });

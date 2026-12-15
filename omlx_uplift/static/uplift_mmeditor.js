@@ -416,7 +416,6 @@ const MM_DATA = {
     presets: null,     // bundled global presets, lazily fetched + cached
     templates: MM_STATE._mmTemplates || [],     // profile-templates (renderTemplatesBox also fills)
     divergence: [],    // [{name, display_name, api_name, diff:[…]}]
-    reqDivergence: [], // REQ-DIV: same shape, request-time keys
 };
 /* Sampling keys are inheritable on profile tabs (empty = follow base). */
 const SE_INHERIT_KEYS = new Set(['temperature', 'top_p', 'top_k',

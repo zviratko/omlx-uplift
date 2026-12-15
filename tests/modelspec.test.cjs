@@ -509,22 +509,6 @@ test('run34: reload badge can apply with a stored draft or an ANE-k2 model', () 
     assert.strictEqual(S.specprefillReloadPossible(
         base({ config_model_type: 'k2_horizon' }), {}), true);
 });
-test('run34: requestDiff rows for the alias-tunable family', () => {
-    const d = S.requestDiff({ specprefill_enabled: true, specprefill_draft_model: 'd',
-                              specprefill_threshold: 1024, specprefill_keep_pct: 0.2 },
-                            { specprefill_draft_model: 'e',
-                              specprefill_threshold: 65536, specprefill_keep_pct: 0.4 });
-    assert.deepStrictEqual(d.map(r => r.key).sort(),
-        ['specprefill_draft_model', 'specprefill_keep_pct', 'specprefill_threshold']);
-    // an alias flipping its own activation diverges as a REQUEST row
-    const a = S.requestDiff({ specprefill_enabled: true, specprefill_draft_model: 'd' },
-                            { specprefill_enabled: false });
-    assert.deepStrictEqual(a.map(r => r.key), ['specprefill_enabled']);
-    // dead family both sides: master off everywhere -> no knob rows (DIV-1)
-    const dead = S.requestDiff({ specprefill_enabled: false, specprefill_threshold: 1024 },
-                               { specprefill_threshold: 65536 });
-    assert.deepStrictEqual(dead, []);
-});
 test('run34: specprefill_auto_enabled is gone from every surface', () => {
     const st = S.buildState(base(), {});
     assert.ok(!('specprefill_auto_enabled' in st));
