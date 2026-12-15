@@ -43,7 +43,9 @@ const seUpdateSaveBtn = (...a) => CORE.seUpdateSaveBtn(...a);
 
 function renderEditorFields(container) {
     const S = window.UpliftModelSpec;
-    let seValues = CORE.seValues;
+    // live form state is read through CORE every time (never a local copy):
+    // the core reassigns it on tab switches and applies, and a handler that
+    // kept an old reference would write into a dead object
     const m = CORE.seFormModel || {};
     // UX-1 (user 2026-10-03): pull live values into the tab BEFORE reading
     // it back. workVals used to refresh only on tab switch, so every
@@ -57,8 +59,7 @@ function renderEditorFields(container) {
         const mergedState = Object.assign({}, CORE.seBaseVals,
             JSON.parse(JSON.stringify(tab.workVals || {})));
         seNormalizeKwargs(mergedState);   // R10-6: raw kwargs shape -> editor entries
-        seValues = mergedState;
-        CORE.seValues = seValues;
+        CORE.seValues = mergedState;
         CORE.seOrig = tab.origVals || Object.assign({}, CORE.seBaseVals);
     }
     container.textContent = '';
@@ -122,7 +123,7 @@ function renderEditorFields(container) {
     // UP-18 (3): classic effectiveExternalEngine — a GGUF runs on an
     // external engine even when its setting picks none (dashboard.js:4358).
     const eeEngines = (m && m.external_engines) || [];
-    const extEngActive = () => !!seValues.external_engine
+    const extEngActive = () => !!CORE.seValues.external_engine
         || (gguf && eeEngines.length > 0);
     const aliasRow = () => seBind('text', 'model_alias', { label: 'Model Alias' });
     const typeRow = () => seBind('select', 'model_type_override', {
@@ -146,13 +147,13 @@ function renderEditorFields(container) {
                         if (!S.TYPE_ONLY_KEYS.has(k)) continue;
                         const orig = (t.id !== 'base' && SE_INHERIT_KEYS.has(k))
                             ? seOvSnap(t)[k] : ((t.origVals || CORE.seOrig)[k]);
-                        seValues[k] = orig === undefined
+                        CORE.seValues[k] = orig === undefined
                             ? (t.id !== 'base' ? undefined : CORE.seOrig[k]) : orig;
                         t.dirty.delete(k);
                         if (t.id !== 'base' && orig === undefined)
                             delete t.overrides[k];
                     }
-                    if (seIsBaseTab()) t.workVals = Object.assign({}, seValues);
+                    if (seIsBaseTab()) t.workVals = Object.assign({}, CORE.seValues);
                 }
             }
             renderEditorFields(root);
@@ -170,7 +171,7 @@ function renderEditorFields(container) {
         g = grid();
         if (seIsBaseTab() || !seTab().template) g.append(aliasRow());
         if (!gguf) g.append(typeRow());   // UP-18 (3): GGUF hides Model Type
-        if (seValues.reasoning_parser !== undefined || m.reasoning_parsers) {
+        if (CORE.seValues.reasoning_parser !== undefined || m.reasoning_parsers) {
             const seen = new Set();
             const rp = [{ value: '', label: 'None' }];
             const addp = (value, label) => {
@@ -180,7 +181,7 @@ function renderEditorFields(container) {
             (CORE.GRAMMAR_PARSERS || []).forEach(p => addp(p.value,
                 p.label + (p.models && p.models.length ? ' (' + p.models.join(', ') + ')' : '')));
             (m.reasoning_parsers || []).forEach(v => addp(v));
-            addp(seValues.reasoning_parser || '');
+            addp(CORE.seValues.reasoning_parser || '');
             g.append(seBind('select', 'reasoning_parser', { label: 'Reasoning Parser', options: rp }));
         }
         // UP-54 (upstream 153aaee #4826 + its older embedding twin): classic's
@@ -210,7 +211,7 @@ function renderEditorFields(container) {
         const nlEngines = m.external_engines || [];
         if (nlEngines.length) {
             const usable = nlEngines.find(e => e.compatible);
-            const cur = seValues.external_engine || '';
+            const cur = CORE.seValues.external_engine || '';
             const opts = [{ value: '', label: 'Native oMLX engine' }];
             if (usable) opts.push({ value: usable.id, label: usable.label });
             else if (cur) opts.push({ value: cur, label: cur });   // keep a stored pick visible
@@ -269,7 +270,7 @@ function renderEditorFields(container) {
        inherit option claims less when the server says less - it names the
        model default without asserting whether it is on or off. */
     if (!S.isDiffusion(m)) {
-        const tv = seValues.enable_thinking;
+        const tv = CORE.seValues.enable_thinking;
         g.append(seBind('select', 'enable_thinking', {
             label: C.tf('uplift.ui.enable_thinking', 'Enable Thinking'), disabled: !!m.thinking_forced,
             hint: C.tf('modal.model_settings.enable_thinking_hint',
@@ -282,7 +283,7 @@ function renderEditorFields(container) {
         const sel = g.lastChild.querySelector('select');
         sel.value = tv === true ? 'true' : tv === false ? 'false' : '';
         sel.addEventListener('change', () => {
-            seValues.enable_thinking = sel.value === '' ? null : sel.value === 'true'; });
+            CORE.seValues.enable_thinking = sel.value === '' ? null : sel.value === 'true'; });
     }
     g.append(seBind('number', 'ttl_seconds', { label: 'TTL (Seconds)',
         min: 0, step: 60, disabled: !!(m && m.pinned),   // UP-18 (6): classic MO:385
@@ -336,7 +337,7 @@ function renderEditorFields(container) {
         // round 6 item 4: DFlash keeps its band header INSIDE the
         // Acceleration box (classic moved it here); a fresh grid below a
         // subhead never breaks the pair tracks (UX-5 rule).
-            if (seValues.mtp_enabled !== undefined) {
+            if (CORE.seValues.mtp_enabled !== undefined) {
                 // UX-5: one band [toggle | depth] (both keys share reload
                 // semantics); no re-render, no reflow
                 // MTP-HEAD (user 2026-10-21): a model WITHOUT an MTP head
@@ -353,14 +354,14 @@ function renderEditorFields(container) {
                 const mtpCompat = !(m && m.mtp_compatible === false);
                 // UP-18 (1): classic MO:538 — expert offload locks MTP only
                 // when the server says this model cannot pair them.
-                const mtpOffloadLock = !!seValues.moe_expert_offload_enabled
+                const mtpOffloadLock = !!CORE.seValues.moe_expert_offload_enabled
                     && !(m && m.moe_offload_allows_mtp === true);
                 // SYNC-1 (upstream 95e0fd6 #4819): classic MO:854 adds the
                 // fp16 recast to the MTP lock — the recast owns the
                 // activation path this model drafts through.
-                const mtpFp16Lock = seValues.activation_fp16_enabled === true;
+                const mtpFp16Lock = CORE.seValues.activation_fp16_enabled === true;
                 const mtpLock = (mtpNoHead || mtpOffloadLock || mtpFp16Lock)
-                    && seValues.mtp_enabled !== true;
+                    && CORE.seValues.mtp_enabled !== true;
                 const mtpWhy = mtpNoHead
                     ? (m.mtp_compatibility_reason || 'Not compatible with this model')
                     : mtpFp16Lock
@@ -422,18 +423,18 @@ function renderEditorFields(container) {
             }
 
             const drafterType = (m.config_model_type || '').toLowerCase().replace(/-/g, '_');
-            if (seValues.vlm_mtp_enabled !== undefined &&
+            if (CORE.seValues.vlm_mtp_enabled !== undefined &&
                 S_.VLM_MTP_DRAFTER_CONFIG_MODEL_TYPES.has(drafterType)) {
                 // UP-18 (2): classic MO:692-697 — VLM MTP is locked for a
                 // PAROQUANT checkpoint (reason tooltip) and while offload,
                 // DFlash or SpecPrefill occupy the spec slot.
-                const pq = !!seValues.is_paroquant;
-                const vlmLock = pq || !!seValues.moe_expert_offload_enabled
-                    || !!seValues.dflash_enabled || !!seValues.specprefill_enabled;
+                const pq = !!CORE.seValues.is_paroquant;
+                const vlmLock = pq || !!CORE.seValues.moe_expert_offload_enabled
+                    || !!CORE.seValues.dflash_enabled || !!CORE.seValues.specprefill_enabled;
                 const vlmRow = seBind('bool', 'vlm_mtp_enabled', { label: 'VLM MTP',
                     disabled: vlmLock,
                     hint: 'Uses an external drafter from mlx-vlm (Gemma 4 assistant or Qwen MTP) instead of the built-in Lightning MTP drafter.' });
-                if (vlmLock) vlmRow.title = pq ? (seValues.paroquant_reason || 'Paroquant checkpoint')
+                if (vlmLock) vlmRow.title = pq ? (CORE.seValues.paroquant_reason || 'Paroquant checkpoint')
                     : 'Another offload or speculative path is enabled.';
                 g.append(vlmRow);
                 const sb = seGate(sub(g), 'vlm_mtp_enabled');
@@ -449,7 +450,7 @@ function renderEditorFields(container) {
         dfh.className = 'se-subhead'; dfh.textContent = 'DFlash';   // i18n-exempt: feature name
         sect.__body.append(dfh);
         g = grid();
-            if (seValues.dflash_enabled !== undefined) {
+            if (CORE.seValues.dflash_enabled !== undefined) {
                 // UX-2: the whole knob family is always rendered and greyed
                 // while DFlash is off (old reflow popped it into existence,
                 // and on a profile tab the toggle snapped back — stale workVals)
@@ -481,7 +482,7 @@ function renderEditorFields(container) {
                     hint: C.tf('modal.model_settings.dflash_draft_quant_help', 'Loads the draft model as 4-bit. The draft also uses less memory.') }));
             }
     }
-    if (seValues.deepseek_v41_ced_prefill_supported)
+    if (CORE.seValues.deepseek_v41_ced_prefill_supported)
         g.append(seBind('bool', 'deepseek_v41_ced_prefill_enabled',
             { label: C.tf('modal.model_settings.deepseek_v41_ced_prefill', 'CED Prefill Acceleration (DeepSeek V4.1)'),
               hint: C.tf('modal.model_settings.deepseek_v41_ced_prefill_hint',
@@ -490,7 +491,7 @@ function renderEditorFields(container) {
     // Decode row is gone - upstream retired the setting (the wide-proj fused
     // GDN decode is always on), removed it from ModelSettingsRequest and
     // deleted classic's row and i18n keys. Never re-add it.
-    if (S.showsA8Prefill(m, seValues)) {
+    if (S.showsA8Prefill(m, CORE.seValues)) {
         // SYNC-1 fire 13 (upstream 18fe1c3 #4946): field family renamed to
         // a8_prefill_* and widened to DeepSeek V4.1 — labels now reuse
         // classic's own modal.model_settings.qwen_oq_a8* keys (translated in
@@ -509,7 +510,7 @@ function renderEditorFields(container) {
         const a8Hint = C.tf('modal.model_settings.qwen_oq_a8_hint',
             'Runs prefill with INT8 activations on supported Qwen, DeepSeek V4.1 and MiniMax M3 models. Requires M5 or newer and the native kernels. Output quality may change, and it cannot be combined with ANE prefill. Applies after the model reloads.');
         const a8HelperOnly = !!((m && m.a8_prefill_supported !== true)
-                                && seValues.prefill_helper_node_id);
+                                && CORE.seValues.prefill_helper_node_id);
         seFam(g, 'a8_prefill_enabled',
             seBind('bool', 'a8_prefill_enabled',
                 { label: C.tf('modal.model_settings.qwen_oq_a8', 'INT8 Activation Prefill'),
@@ -529,16 +530,16 @@ function renderEditorFields(container) {
     g = grid();
     if (m.qwen4_ple_ssd_offload_supported || m.deepseek_v41_engram_ssd_offload_supported
             || m.hy4_engram_ssd_offload_supported
-            || seValues.qwen4_ple_ssd_offload || seValues.deepseek_v41_engram_ssd_offload
-            || seValues.hy4_engram_ssd_offload) {
+            || CORE.seValues.qwen4_ple_ssd_offload || CORE.seValues.deepseek_v41_engram_ssd_offload
+            || CORE.seValues.hy4_engram_ssd_offload) {
         // classic #4415 merged the two per-family rows into ONE 'SSD
         // N-gram Offload' (ssdNgramOffloadKey): the server keeps both
         // keys, a model exposes at most one family — resolve the same way.
         // SYNC-1 run 32 (upstream b43daeb0 #5475, classic dashboard.js:3453):
         // Hy4 Flash Engram joins the ladder last; it has no forced state.
-        const isQwen = m.qwen4_ple_ssd_offload_supported || !!seValues.qwen4_ple_ssd_offload;
+        const isQwen = m.qwen4_ple_ssd_offload_supported || !!CORE.seValues.qwen4_ple_ssd_offload;
         const isDs = !isQwen && (m.deepseek_v41_engram_ssd_offload_supported
-            || !!seValues.deepseek_v41_engram_ssd_offload);
+            || !!CORE.seValues.deepseek_v41_engram_ssd_offload);
         const k = isQwen ? 'qwen4_ple_ssd_offload'
             : isDs ? 'deepseek_v41_engram_ssd_offload' : 'hy4_engram_ssd_offload';
         const forced = isQwen ? m.qwen4_ple_ssd_offload_forced
@@ -552,11 +553,11 @@ function renderEditorFields(container) {
     if (m.moe_expert_offload_supported && !S.isDiffusion(m)) {
         // UP-18 (1): classic MO:845 — the OFFLOAD toggle is locked while an
         // incompatible spec path is on (MTP only when the model disallows).
-        const offLock = (!!seValues.mtp_enabled && !(m.moe_offload_allows_mtp === true))
-            || !!seValues.vlm_mtp_enabled || !!seValues.dflash_enabled
+        const offLock = (!!CORE.seValues.mtp_enabled && !(m.moe_offload_allows_mtp === true))
+            || !!CORE.seValues.vlm_mtp_enabled || !!CORE.seValues.dflash_enabled
             // SYNC-1 (upstream 95e0fd6 #4819, MO:857): mutual lock with the
             // fp16 recast — the server 400s the pair (validate mirrors it).
-            || seValues.activation_fp16_enabled === true;
+            || CORE.seValues.activation_fp16_enabled === true;
         const offRow = seBind('bool', 'moe_expert_offload_enabled', {
             label: 'MoE Expert Offload',
             disabled: offLock,
@@ -588,7 +589,7 @@ function renderEditorFields(container) {
                 .replace('{reserve}', fmtB(fit.reserve_bytes));
             let fitUrl = null;
             const loadFit = () => {
-                const p = S.buildPayload(seValues, seModelEntry());
+                const p = S.buildPayload(CORE.seValues, seModelEntry());
                 const q = new URLSearchParams();
                 for (const k of ['mtp_enabled', 'qwen4_ple_ssd_offload',
                                  'deepseek_v41_engram_ssd_offload'])
@@ -644,7 +645,7 @@ function renderEditorFields(container) {
             loadFit();
         }
     }
-    if (seValues.turboquant_kv_enabled !== undefined) {
+    if (CORE.seValues.turboquant_kv_enabled !== undefined) {
         // U41: no diffusion gate — classic shows TurboQuant for every model
         // (parity, user: "turboquant toggle is missing in model settings")
         // U41: classic's fixed ladder, not a 0.25-step free number
@@ -667,31 +668,31 @@ function renderEditorFields(container) {
             // UP-18 (2): classic MO:881-886 — a PAROQUANT checkpoint
             // cannot carry a quantized KV cache (reason tooltip); VLM
             // MTP also owns the memory/spec slot.
-            disabled: !!seValues.is_paroquant || !!seValues.vlm_mtp_enabled,
+            disabled: !!CORE.seValues.is_paroquant || !!CORE.seValues.vlm_mtp_enabled,
             hint: C.tf('modal.model_settings.turboquant_kv_hint',
                 'Compress KV cache using vector quantization. Lower bits = more compression, higher bits = better quality. Supports 2 to 8 bits.') });
-        if (seValues.is_paroquant || seValues.vlm_mtp_enabled)
-            tqBoolRow.title = seValues.is_paroquant
-                ? (seValues.paroquant_reason || 'Paroquant checkpoint')
+        if (CORE.seValues.is_paroquant || CORE.seValues.vlm_mtp_enabled)
+            tqBoolRow.title = CORE.seValues.is_paroquant
+                ? (CORE.seValues.paroquant_reason || 'Paroquant checkpoint')
                 : 'VLM MTP cannot be combined with KV cache compression.';
         const tqFam = seFam(g, 'turboquant_kv_enabled', tqBoolRow,
             [tqSchemeRow, tqBitsRow]);
         const tqBitsCtl = tqBitsRow.querySelector('select');
         const kvSchemeSync = () => {
-            const s = seValues.turboquant_kv_scheme || 'turboquant';
+            const s = CORE.seValues.turboquant_kv_scheme || 'turboquant';
             const pin = s === 'affine4' ? 4 : s === 'affine8' ? 8 : null;
             // UX-Z (user 2026-10-20): an affine format IS its bit depth —
             // classic hides the ladder under affine (x-show scheme ===
             // 'turboquant'); a greyed but visible Bits row read as a second
             // setting ('Affine8 turns into two settings').
             tqBitsRow.hidden = pin !== null;
-            if (pin !== null && Number(seValues.turboquant_kv_bits) !== pin) {
+            if (pin !== null && Number(CORE.seValues.turboquant_kv_bits) !== pin) {
                 tqBitsCtl.value = String(pin);
                 tqBitsCtl.dispatchEvent(new Event('change'));   // normal write path (dirty + save state)
             }
             // re-assert AFTER the dispatch: the bits change runs
             // seRefreshGates, which re-enables every active-gate control
-            tqBitsCtl.disabled = pin !== null || seValues.turboquant_kv_enabled !== true;
+            tqBitsCtl.disabled = pin !== null || CORE.seValues.turboquant_kv_enabled !== true;
         };
         // bubble listener on the band: covers scheme changes, master
         // re-enables and bits edits alike (seRefreshGates from unrelated
@@ -747,7 +748,7 @@ function renderEditorFields(container) {
         function eeSyncNote() {
             // classic externalEngineNote(): the SELECTED engine's note, and
             // only while it is compatible (MO:1031 + dashboard.js)
-            const sel = eeList.find(z => z.id === (seValues.external_engine || ''));
+            const sel = eeList.find(z => z.id === (CORE.seValues.external_engine || ''));
             const note = sel && sel.compatible ? (sel.note || '') : '';
             eeNoteLine.textContent = note;
             eeNoteLine.hidden = !note;
@@ -814,7 +815,7 @@ function renderEditorFields(container) {
         // history preserves think-tags). Upstream #3525; additive,
         // same keys as the API.
             {
-                const cv = seValues.cache_reasoning_output;
+                const cv = CORE.seValues.cache_reasoning_output;
                 g.append(seBind('select', 'cache_reasoning_output', {
                     label: C.tf('uplift.ui.cache_reasoning_output', 'Cache Reasoning Output'),
                     hint: 'Cache <think> output for the next turn. Auto = only when history keeps it.',
@@ -825,7 +826,7 @@ function renderEditorFields(container) {
                 const sel = g.lastChild.querySelector('select');
                 sel.value = cv === true ? 'true' : cv === false ? 'false' : '';
                 sel.addEventListener('change', () => {
-                    seValues.cache_reasoning_output =
+                    CORE.seValues.cache_reasoning_output =
                         sel.value === '' ? null : sel.value === 'true'; });
             }
 
@@ -839,8 +840,8 @@ function renderEditorFields(container) {
        code — and puts NO diffusion gate on these two rows, so they live
        BETWEEN the diffusion-gated blocks. ---- */
     {
-        const gpuSup = seValues.gpu_power_limit_supported === true;
-        const gpuOn = seValues.enableGpuPowerLimit === true;
+        const gpuSup = CORE.seValues.gpu_power_limit_supported === true;
+        const gpuOn = CORE.seValues.enableGpuPowerLimit === true;
         const gpuWattsRow = seBind('number', 'gpu_power_limit_w', {
             label: C.tf('uplift.ui.gpu_power_limit_watts', 'Power limit (W)'),
             min: 2, max: 1000, step: 1 });
@@ -915,16 +916,16 @@ function renderEditorFields(container) {
         det.append(gnote);
         gpuFam.append(det);
     }
-    if (seValues.activation_fp16_supported) {
+    if (CORE.seValues.activation_fp16_supported) {
         // classic MO:1095: offload locks the recast (and the recast locks
         // offload); the row renders only when the server says this GPU
         // generation + checkpoint bf16 leaves can take it
-        const fpLock = seValues.moe_expert_offload_enabled === true;
+        const fpLock = CORE.seValues.moe_expert_offload_enabled === true;
         const fpRow = seBind('bool', 'activation_fp16_enabled', {
             label: C.tf('modal.model_settings.activation_fp16', 'Float16 Activations'),
             hint: C.tf('modal.model_settings.activation_fp16_hint',
                 "Converts the bfloat16 scales, norms and embeddings of this model to float16 at load. M1 and M2 GPUs emulate bfloat16, so prefill and decode run faster. Output can differ slightly from bfloat16. Not available with MoE expert offload."),
-            disabled: fpLock && !seValues.activation_fp16_enabled });
+            disabled: fpLock && !CORE.seValues.activation_fp16_enabled });
         if (fpLock) {
             fpRow.title = 'MoE expert offload is on — disable it before the float16 recast.';
             const fi = fpRow.querySelector('input');
@@ -984,7 +985,7 @@ function renderEditorFields(container) {
             if (ggInp.disabled) {
                 const en = document.querySelector(
                     '#se-fields [data-key="guided_grammar_enabled"] input[type=checkbox]');
-                if (en && !en.checked) en.click();   // flips seValues + enables textarea
+                if (en && !en.checked) en.click();   // flips CORE.seValues + enables textarea
             }
             ggInp.value = p.grammar;
             ggInp.dispatchEvent(new Event('input', { bubbles: true }));
@@ -1019,7 +1020,7 @@ function renderEditorFields(container) {
     }
 
     if (!S.isDiffusion(m))
-            if (seValues.reasoning_parser !== undefined || m.reasoning_parsers) {
+            if (CORE.seValues.reasoning_parser !== undefined || m.reasoning_parsers) {
                 // R10-7: classic fills this list from /admin/api/grammar/parsers
                 // (xgrammar builtin registry); model-reported list is usually empty.
                 const seen = new Set();
@@ -1031,7 +1032,7 @@ function renderEditorFields(container) {
                 (CORE.GRAMMAR_PARSERS || []).forEach(p => add(p.value,
                     p.label + (p.models && p.models.length ? ' (' + p.models.join(', ') + ')' : '')));
                 (m.reasoning_parsers || []).forEach(v => add(v));
-                add(seValues.reasoning_parser || '');
+                add(CORE.seValues.reasoning_parser || '');
                 g.append(seBind('select', 'reasoning_parser', { label: 'Reasoning Parser', options: rp }));
             }
 
@@ -1052,7 +1053,7 @@ function renderEditorFields(container) {
            so the user can always see and clear what is stored. ---- */
         {
             const adapters = seLoraAdapters();
-            const cur = seValues.lora_adapter || '';
+            const cur = CORE.seValues.lora_adapter || '';
             // classic loraAdapterOptions: a saved path outside the model
             // folders still shows as selected.
             const listed = cur && !adapters.some(a => a.path === cur)
@@ -1122,10 +1123,10 @@ function renderEditorFields(container) {
             seFam(g, 'enableIndexCache',
                 (() => {
                     const icBool = seBind('bool', 'enableIndexCache', { label: 'Index Cache',
-                        disabled: !!seValues.is_paroquant,   // UP-18 (2), MO:1546-1551
+                        disabled: !!CORE.seValues.is_paroquant,   // UP-18 (2), MO:1546-1551
                         hint: 'Skip redundant indexer computation in DSA layers (DeepSeek V3/GLM-5).' });
-                    if (seValues.is_paroquant)
-                        icBool.title = seValues.paroquant_reason || 'Paroquant checkpoint';
+                    if (CORE.seValues.is_paroquant)
+                        icBool.title = CORE.seValues.paroquant_reason || 'Paroquant checkpoint';
                     return icBool;
                 })(),
                 [seBind('number', 'index_cache_freq',
@@ -1161,7 +1162,7 @@ function renderEditorFields(container) {
         sph.className = 'se-subhead'; sph.textContent = 'SpecPrefill';   // i18n-exempt: feature name
         sect.__body.append(sph);
         g = grid();
-            if (seValues.specprefill_enabled !== undefined) {
+            if (CORE.seValues.specprefill_enabled !== undefined) {
                 const pool = S_.specprefillCandidates(models, m.id).map(
                     x => ({ value: x.id, label: x.display_name || x.id }));
                 // UX-5 (user): ONE band, four cells, TWO balanced lines —
@@ -1169,10 +1170,10 @@ function renderEditorFields(container) {
                 // UP-18 (2): classic MO:1576-1581 — SpecPrefill is off
                 // limits for PAROQUANT checkpoints; VLM MTP takes the slot.
                 const spBool = seBind('bool', 'specprefill_enabled', { label: 'SpecPrefill',
-                    disabled: !!seValues.is_paroquant || !!seValues.vlm_mtp_enabled });
-                if (seValues.is_paroquant || seValues.vlm_mtp_enabled)
-                    spBool.title = seValues.is_paroquant
-                        ? (seValues.paroquant_reason || 'Paroquant checkpoint')
+                    disabled: !!CORE.seValues.is_paroquant || !!CORE.seValues.vlm_mtp_enabled });
+                if (CORE.seValues.is_paroquant || CORE.seValues.vlm_mtp_enabled)
+                    spBool.title = CORE.seValues.is_paroquant
+                        ? (CORE.seValues.paroquant_reason || 'Paroquant checkpoint')
                         : 'VLM MTP cannot be combined with SpecPrefill.';
                 const spDraft = seBind('select', 'specprefill_draft_model',
                     { label: C.tf('uplift.ui.draft_model', 'Drafter model'), options: [{ value: '', label: 'Select draft model...' }, ...pool], picker: true });
@@ -1318,7 +1319,7 @@ function renderAne(container, g) {
             inp.dispatchEvent(new Event('change'));  // normal write path (dirty + gates)
         };
         const setPlain = (key, val) => {
-            // rowless key: buildPayload reads seValues, so the tab override
+            // rowless key: buildPayload reads CORE.seValues, so the tab override
             // map plus the value write is the whole write path
             CORE.seValues[key] = val;
             const t = seTab();

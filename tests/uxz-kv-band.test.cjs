@@ -31,7 +31,7 @@ function region(a, b, label) {
     return src.slice(i, j);
 }
 const BLOCK = region(
-    'if (seValues.turboquant_kv_enabled !== undefined) {',
+    'if (CORE.seValues.turboquant_kv_enabled !== undefined) {',
     '/* ---- advanced (classic ms-advanced)', 'KV compression band');
 
 /* ---- fake DOM ---------------------------------------------------------- */
@@ -73,9 +73,9 @@ function run(seValues) {
         kids.forEach(k => { if (k._ctl) k._ctl._band = fam; });
         return fam;
     };
-    const body = new Function('seValues', 'seBind', 'seFam', 'C', 'g', 'document',
+    const body = new Function('CORE', 'seBind', 'seFam', 'C', 'g', 'document',
         'seRefreshGates', 'Event', BLOCK + '\nreturn;');
-    body(seValues, seBind, seFam, { tf: (k, f) => f }, fakeEl('div'),
+    body({ seValues }, seBind, seFam, { tf: (k, f) => f }, fakeEl('div'),
         { getElementById: () => null }, () => {}, Ev);
     return fields;
 }

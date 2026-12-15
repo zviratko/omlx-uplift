@@ -30,7 +30,7 @@ function region(a, b, label) {
     assert.ok(i > 0 && j > i, 'slice region must exist: ' + label);
     return src.slice(i, j);
 }
-const BLOCK = region('if (seValues.mtp_enabled !== undefined) {',
+const BLOCK = region('if (CORE.seValues.mtp_enabled !== undefined) {',
     'const drafterType', 'MTP band');
 
 function fakeEl(tag) {
@@ -64,9 +64,9 @@ function run(seValues, m) {
     // SAFETY: BLOCK is a VERBATIM slice of this repository's own checked-in
     // uplift_mmeditor.js (no external input is concatenated into the body)
     // — same sanctioned pattern as uxz-kv-band.test.cjs.
-    const body = new Function('seValues', 'seBind', 'seFam', 'C', 'g', 'm',
+    const body = new Function('CORE', 'seBind', 'seFam', 'C', 'g', 'm',
         'seRefreshGates', 'document', BLOCK + '\nreturn;');
-    body(seValues, seBind, seFam, { tf: (k, f) => f }, fakeEl('div'), m,
+    body({ seValues }, seBind, seFam, { tf: (k, f) => f }, fakeEl('div'), m,
         () => {}, { getElementById: () => null });
     return fields;
 }
