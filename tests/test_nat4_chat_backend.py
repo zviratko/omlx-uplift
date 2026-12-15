@@ -217,13 +217,15 @@ def test_key_handout_from_settings_file(client, monkeypatch, tmp_path):
     # machine (on the dev box the live-server branch could otherwise win
     # and leak the real key into the assertion)
     monkeypatch.setitem(sys.modules, "omlx.server", None)
-    fake = tmp_path / ".omlx" / "settings.json"
+    fake = tmp_path / ".omlx-dev" / "settings.json"
     fake.parent.mkdir()
     fake.write_text(json.dumps({"auth": {"api_key": "sekrit"}}))
-    monkeypatch.setattr(CH.Path, "home", classmethod(lambda cls: tmp_path))
-    r = client.get("/uplift/api/chat/key")
+    monkeypatch.setenv("OMLX_BASE_PATH", str(fake.parent))
+    r = client.post("/uplift/api/chat/key")
     assert r.status_code == 200
     assert r.json() == {"api_key": "sekrit"}
+    assert r.headers.get("cache-control") == "no-store"
+    assert client.get("/uplift/api/chat/key").status_code in (404, 405)
 
 
 def test_generation_overrides_persist_with_zero(client):

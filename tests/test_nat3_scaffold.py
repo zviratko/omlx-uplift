@@ -170,7 +170,7 @@ NAT3_ROUTES = [
     ("GET", "/bench/ane-tune/{tuning_id}/results"),
     ("POST", "/bench/ane-tune/{tuning_id}/cancel"),
     ("GET", "/bench/accuracy/{bench_id}/stream"),
-    ("GET", "/chat/key"),
+    ("POST", "/chat/key"),
     ("GET", "/chat/history"),
     ("GET", "/chat/history/export"),        # U77 literal BEFORE the dynamic
     ("GET", "/chat/history/{conv_id}"),

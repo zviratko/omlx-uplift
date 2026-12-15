@@ -35,11 +35,12 @@ import threading
 import time
 from pathlib import Path
 
-from fastapi import Depends, HTTPException, Request
+from fastapi import Depends, HTTPException, Request, Response
 
 from .. import tts_cache
 from .base import api_router, require_admin
 from ..atomicio import write_text_atomic
+from ..paths import server_base_dir
 
 _log = logging.getLogger("omlx_uplift.chat")
 
@@ -311,20 +312,14 @@ def _clean_message(m: dict) -> dict:
     return out
 
 
-@api_router.get("/chat/key")
-async def chat_key(is_admin: bool = Depends(require_admin)):
-    """Admin-gated API key handout (NAT-1 auth verdict: session gate,
-    NOT template injection).
+@api_router.post("/chat/key")
+def chat_key(response: Response, is_admin: bool = Depends(require_admin)):
+    """Admin-gated API key handout for the chat and STT panels, which
+    authenticate their own /v1 requests and sockets with it.
 
-    The NAT-1 note "exposure surface equal to classic's" held until upstream
-    b1fbfff3 (#5496, sync run 39): classic pulled the master key off its polled
-    GETs (/admin/api/stats now reports api_key_set, the settings GET reports
-    auth.api_key_set) and moved the reveal to an explicit
-    POST /admin/api/auth/api-key. This route is still a GET, so it is now a
-    WIDER surface than classic's for the same secret. Left as-is on purpose:
-    the chat and STT panels authenticate their own sockets with this value, so
-    the verb change is an auth-boundary decision, not a payload mirror. See
-    SYNC-1 run-39 watch item 8."""
+    POST + no-store, like classic's explicit reveal
+    (POST /admin/api/auth/api-key): a GET can be prefetched, cached or
+    replayed from history, and classic keeps the key off every GET."""
     key = ""
     try:
         from omlx.server import _server_state
@@ -334,12 +329,14 @@ async def chat_key(is_admin: bool = Depends(require_admin)):
     except Exception:
         _log.debug("server api key unreadable, settings file used", exc_info=True)
     if not key:
-        cfg = Path.home() / ".omlx" / "settings.json"
+        # the serving instance's own settings (~/.omlx-dev on the dev board)
+        cfg = server_base_dir() / "settings.json"
         try:
             key = str(json.loads(cfg.read_text())["auth"]["api_key"])
         except Exception:
             raise HTTPException(status_code=503,
                                 detail="API key unavailable (no server state)")
+    response.headers["Cache-Control"] = "no-store"
     return {"api_key": key}
 
 

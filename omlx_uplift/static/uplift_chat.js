@@ -3680,7 +3680,7 @@ function mount() {
     Promise.all([
         ensureVendor(),
         D().fetchJson(api() + '/models'),
-        D().fetchJson(api() + '/chat/key').then(function (k) { _key = k.api_key; }),
+        D().fetchJson(api() + '/chat/key', { method: 'POST' }).then(function (k) { _key = k.api_key; }),
         D().fetchJson(api() + '/chat/history'),
         // MATH: must settle before the element is made; LAST on purpose —
         // the unpack below reads res[1]/res[3] positionally.
