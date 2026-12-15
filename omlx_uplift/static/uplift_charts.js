@@ -1572,7 +1572,9 @@ function metricFetch(id, force) {
             // re-fetch this window on every 5 s tick for data that never
             // comes. Failed fetches keep the keys missing (retry next tick).
             for (const k of keys) if (!(k in cache.data)) cache.data[k] = [];
-            cache.bucket_s = d.bucket_s || 0;
+            // A tail answer is raw (bucket_s 0); only a full read says how
+            // the window's history was binned.
+            if (d.after === undefined) cache.bucket_s = d.bucket_s || 0;
             // newest ts + window-bounded trim: a week-long tab session may
             // tail-append thousands of points per key; the chart cutoff is
             // one window, keep exactly that much history in memory.
@@ -2112,12 +2114,11 @@ async function tgsStoredFetch() {
     finally { tgsStoredFetching = false; }
 }
 
-function refreshTgsChips() {
-    const chip = document.getElementById('chip-tgs');
-    if (!chip) return;                 // no header chrome (embed frame)
-    const now = Date.now();
-    if (now - tgsPaintAt < TGS_PAINT_MS) return;
-    tgsPaintAt = now;
+/* Current total token rates {inp, outp} (tok/s summed over every running
+   request): the 2 Hz live feed's mean over the card smoothing window, else
+   the stored 5 s lane. Shared by the header chip and the Generation tile
+   so the two numbers cannot disagree. */
+function liveTgs() {
     const kS = C.LAYOUT_SMOOTHES.includes(layout.tpsSmooth) ? layout.tpsSmooth : 1;
     let inp = LF.liveUsable(TGS_IN_KEY) ? tgsLiveMean(LF.liveCol(TGS_IN_KEY), kS) : null;
     let outp = LF.liveUsable(TGS_OUT_KEY) ? tgsLiveMean(LF.liveCol(TGS_OUT_KEY), kS) : null;
@@ -2126,6 +2127,16 @@ function refreshTgsChips() {
         if (outp === null && TGS_OUT_KEY in tgsStored) outp = tgsStored[TGS_OUT_KEY];
         if (inp === null || outp === null) tgsStoredFetch();   // self-throttled
     }
+    return { inp, outp };
+}
+
+function refreshTgsChips() {
+    const chip = document.getElementById('chip-tgs');
+    if (!chip) return;                 // no header chrome (embed frame)
+    const now = Date.now();
+    if (now - tgsPaintAt < TGS_PAINT_MS) return;
+    tgsPaintAt = now;
+    const { inp, outp } = liveTgs();
     const txt = tgsChipText(inp, outp,
         C.tf('uplift.label.total_in', 'in'),
         C.tf('uplift.label.total_out', 'out'),
@@ -2195,6 +2206,7 @@ window.Uplift.charts = {
     fitAllMetricPlots: fitAllMetricPlots, clearMainChartHover: clearMainChartHover,
     refreshPowerChips: refreshPowerChips,
     refreshTgsChips: refreshTgsChips,   // HDR-TGS header token-rate chip
+    liveTgs: liveTgs,                   // Generation tile reads the same rate
     refreshSysPct: refreshSysPct,   // POLL-BATCH-2: Status-entry catch-up
     /* U24 gated cards (macmon): the card DOM ALWAYS exists (boot creates it
        parked); this probe only FLIPS it visible once the series actually

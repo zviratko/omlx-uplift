@@ -2360,8 +2360,28 @@ counter('v-u-compl',    v => C.fmtCompact(v));
 /* toast is shared: 40+ call sites here plus every extracted module's glue
    (modelmgr/gsys/usage/reqsearch/feed) resolve it through the glues below. */
 /* ---------------- rendering ---------------- */
+/* Generation tile: the big number is the CURRENT decode rate summed over
+   every running request (generation.tokens_s, same source as the header
+   chip). Vanilla's avg_generation_tps divides tokens by the SUM of each
+   request's own duration, so with 4 parallel requests it reads one
+   request's speed, and it only moves when a request finishes; it stays
+   on the sub-line as the per-request average. Painted at 1 Hz from boot
+   and on every stats snapshot. */
+function paintGenTile() {
+    const { outp } = CH.liveTgs();
+    setCounter('v-gentps', outp);
+    const s = stats;
+    const bits = [];
+    if (s && s.genTps !== null)
+        bits.push(C.tf('uplift.label.per_request', 'per request') + ' ' + s.genTps.toFixed(1));
+    if (s && s.completionTokens !== null)
+        bits.push(C.tf('uplift.label.total_out', 'out') + ' ' + C.fmtCompact(s.completionTokens));
+    const txt = bits.join(' · ');
+    const sub = $('v-gen-sub');
+    if (sub.textContent !== txt) sub.textContent = txt;
+}
 function render(s) {
-    setCounter('v-gentps', s.genTps);
+    paintGenTile();
     setCounter('v-prefilltps', s.prefillTps);
     setCounter('v-requests', s.requests);
     setCounter('v-tokens-in', s.promptTokens);
@@ -2375,8 +2395,6 @@ function render(s) {
     // totals in their second half (same numbers as the tokens tile columns).
     $('v-prefill-sub').textContent = s.promptTokens !== null
         ? C.tf('uplift.label.total_in', 'in') + ' ' + C.fmtCompact(s.promptTokens) : '';
-    $('v-gen-sub').textContent = s.completionTokens !== null
-        ? C.tf('uplift.label.total_out', 'out') + ' ' + C.fmtCompact(s.completionTokens) : '';
     // U27: all-time served count from the slow 30 s scope=alltime poll
     // (session-scope /admin/api/stats never carries it — see ticket verdict).
     // STATS-SSE: the stream's 'sa' field paints the same node (paintAlltimeSub).
@@ -3383,7 +3401,7 @@ async function pollGatewayInfo() {
 window.Uplift._bootGlue = {
     fetchJson, applyPrefs, loadLocale, applyTab, restartPolling,
     pollStats, pollGatewayInfo, currentTab, currentSub, boardVisible, loadSkins,
-    renderSkinsMenu,
+    renderSkinsMenu, paintGenTile,
     renderTasks: function () {
         return window.Uplift.downloader
             ? window.Uplift.downloader.renderTasks.apply(null, arguments)

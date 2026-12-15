@@ -89,11 +89,14 @@ test('header carries the chip between temperature and uptime, hidden until data'
 
 test('paint drivers: one immediate call plus a 1 s interval, hidden-tab gated', () => {
     assert.match(boot, /^CH\.refreshTgsChips\(\);$/m, 'painted at boot, not only on a tick');
-    assert.match(boot, /setInterval\(\(\) => \{ if \(!document\.hidden\) CH\.refreshTgsChips\(\); \}, 1000\);/);
+    const tick = boot.slice(boot.indexOf('setInterval(() => {\n    if (document.hidden) return;\n    CH.refreshTgsChips();'));
+    assert.ok(tick.length > 0, 'the 1 s header tick exists');
+    assert.match(tick, /^setInterval\(\(\) => \{\n    if \(document\.hidden\) return;\n    CH\.refreshTgsChips\(\);\n    if \(boardVisible\(\)\) paintGenTile\(\);[^\n]*\n\}, 1000\);/,
+        'hidden-tab gated; the Generation tile rides the same tick on the board');
 });
 
 test('live lane is gated on liveUsable; the stored lane only fills a gap', () => {
-    const fn = charts.slice(charts.indexOf('function refreshTgsChips() {'),
+    const fn = charts.slice(charts.indexOf('function liveTgs() {'),
                             charts.indexOf('\nfunction pushStatusSample('));
     assert.ok(fn.length > 200, 'refreshTgsChips slice terminated at pushStatusSample');
     assert.match(fn, /LF\.liveUsable\(TGS_IN_KEY\) \? tgsLiveMean\(LF\.liveCol\(TGS_IN_KEY\), kS\) : null/);
@@ -133,4 +136,16 @@ test('exported on window.Uplift.charts (the only door uplift_boot has)', () => {
 test('idle state has its own CSS rule and derives from theme tokens', () => {
     assert.match(css, /^header\.top \.chip\.chip-idle \{ color: var\(--dim\); border-color: var\(--edge\); \}$/m,
         'new selector (css2-no-dup-selectors) and no literal colour');
+});
+
+test('Generation tile shows the live total rate; per-request average moves to the sub-line', () => {
+    const app = read('uplift.js');
+    const fn = app.slice(app.indexOf('function paintGenTile() {'), app.indexOf('\nfunction render(s) {'));
+    assert.ok(fn.length > 100, 'paintGenTile found');
+    assert.match(fn, /const \{ outp \} = CH\.liveTgs\(\);\n    setCounter\('v-gentps', outp\);/,
+        'big number = generation.tokens_s summed over running requests, same source as the chip');
+    assert.match(fn, /uplift\.label\.per_request[\s\S]*?s\.genTps/, 'vanilla per-request average on the sub-line');
+    assert.doesNotMatch(app, /setCounter\('v-gentps', s\.genTps\)/, 'the session average no longer drives the big number');
+    assert.match(html, /id="v-gentps">[^<]*<\/div><div class="stat-label" data-i18n="uplift\.label\.tokens_per_s_all">/);
+    assert.match(charts, /liveTgs: liveTgs,/, 'exported for uplift.js');
 });

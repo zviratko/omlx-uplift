@@ -25,7 +25,7 @@ const LF = window.Uplift.livefeed;   // FAST-1 live display feed
 const layout = window.Uplift.state.layout;
 const { fetchJson, applyPrefs, loadLocale, applyTab, restartPolling,
         pollStats, pollGatewayInfo, renderTasks, loadSkins, renderSkinsMenu,
-        currentTab, currentSub, boardVisible } = window.Uplift._bootGlue;
+        currentTab, currentSub, boardVisible, paintGenTile } = window.Uplift._bootGlue;
 fetchJson(`${API}/admin/api/device-info`).then(d => {
     // RAM is sold decimal but reported by the OS in binary; Apple's own
     // instruments say GiB (32 GB modules = 32 GiB on Apple Silicon).
@@ -222,7 +222,11 @@ setInterval(() => { if (!document.hidden) CH.refreshPowerChips(); }, 30000);
    feed has nothing to give). Header chrome lives on every tab, so this one
    is NOT boardVisible()-gated like the chart probes above. */
 CH.refreshTgsChips();
-setInterval(() => { if (!document.hidden) CH.refreshTgsChips(); }, 1000);
+setInterval(() => {
+    if (document.hidden) return;
+    CH.refreshTgsChips();
+    if (boardVisible()) paintGenTile();   // Generation tile: live total rate
+}, 1000);
 /* ---- PAT-4 patches page: extracted to uplift_patches.js (PH2-1 stage 8) and
    lazy-loaded on #settings/patches entry (FE-8); runPatches() in uplift.js
    calls initPatchesPage() once on load. ---- */
