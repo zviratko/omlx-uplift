@@ -12,8 +12,9 @@ const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const { editorSource } = require('./static-src.cjs');
 
-const STATIC = p => fs.readFileSync(
+const STATIC = p => p === 'uplift_mmeditor.js' ? editorSource() : fs.readFileSync(
     path.join(__dirname, '..', 'omlx_uplift', 'static', p), 'utf8');
 
 function classicEn() {
@@ -70,9 +71,9 @@ test('run61: A8 <-> ANE master mutual exclusion wired both ways', () => {
         'the a8 row lives in another section - lookup through the CONTAINER '
         + '(renderAne runs while the panel is detached; document lookups miss)');
     assert.match(src,
-        /if \(mi\) mi\.disabled = seValues\.a8_prefill_enabled === true;/);
+        /if \(mi\) mi\.disabled = (?:CORE\.)?seValues\.a8_prefill_enabled === true;/);
     assert.match(src,
-        /if \(ai\) ai\.disabled = seValues\.qwen35_ane_prefill_enabled === true;/);
+        /if \(ai\) ai\.disabled = (?:CORE\.)?seValues\.qwen35_ane_prefill_enabled === true;/);
     assert.match(src, /aneMasterRow\.addEventListener\('change', seAneA8Lock\);/);
     assert.match(src, /if \(a8Row\) a8Row\.addEventListener\('change', seAneA8Lock\);/);
     assert.match(src, /^\s+seAneA8Lock\(\);$/m, 'initial paint must apply the lock');

@@ -20,10 +20,10 @@ const test = require('node:test');
 const assert = require('node:assert');
 const path = require('path');
 const fs = require('node:fs');
-const { STATIC_DIR } = require('./static-src.cjs');
+const { STATIC_DIR, editorSource } = require('./static-src.cjs');
 const S = require(path.join(STATIC_DIR, 'modelspec.js'));
 
-const src = fs.readFileSync(path.join(STATIC_DIR, 'uplift_mmeditor.js'), 'utf8');
+const src = editorSource();
 
 function region(a, b, label) {
     const i = src.indexOf(a), j = src.indexOf(b, i);

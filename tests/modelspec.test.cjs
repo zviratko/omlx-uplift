@@ -233,8 +233,7 @@ test('buildState/buildPayload: dflash_verify_mode enum is adaptive|dflash|off', 
     assert.strictEqual(p.dflash_verify_mode, 'adaptive');
 });
 test('model editor verify-mode options match the tip enum (no ddtree)', () => {
-    const src = require('fs').readFileSync(require('path').join(__dirname, '..',
-        'omlx_uplift', 'static', 'uplift_mmeditor.js'), 'utf8');
+    const src = require('./static-src.cjs').editorSource();
     assert.ok(!/value:\s*'ddtree'/.test(src), "'ddtree' option must be gone");
     // SYNC-1 run 55 (upstream f7d853bf #6260): the whole tuning block is
     // retired from classic's modal and the uplift editor with it - the row
@@ -243,8 +242,7 @@ test('model editor verify-mode options match the tip enum (no ddtree)', () => {
         'the retired dflash_verify_mode row must be gone from the editor');
 });
 test('run 55: model editor keeps one quant row riding classic keys', () => {
-    const src = require('fs').readFileSync(require('path').join(__dirname, '..',
-        'omlx_uplift', 'static', 'uplift_mmeditor.js'), 'utf8');
+    const src = require('./static-src.cjs').editorSource();
     for (const dead of ['dflash_draft_quant_weight_bits',
                         'dflash_draft_quant_group_size',
                         'dflash_draft_window_size', 'dflash_block_size'])
@@ -758,7 +756,8 @@ test('external_engine: off by default; non-LLM payloads must not carry it', () =
 const qwen4Exp = (over = {}) => base(Object.assign(
     { config_model_type: 'qwen4_exp' }, over));
 test('wide_proj: no dead token survives modelspec.js or uplift_mmeditor.js', () => {
-    for (const f of ['modelspec.js', 'uplift_mmeditor.js']) {
+    const { EDITOR_FILES } = require('./static-src.cjs');
+    for (const f of ['modelspec.js', ...EDITOR_FILES]) {
         const src = require('fs').readFileSync(require('path').join(__dirname, '..',
             'omlx_uplift', 'static', f), 'utf8');
         assert.ok(!/qwen4_gdn_decode_wide_proj/.test(src),

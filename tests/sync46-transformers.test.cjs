@@ -8,10 +8,9 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
+const { editorSource } = require('./static-src.cjs');
 
-const MM = fs.readFileSync(
-    path.join(__dirname, '..', 'omlx_uplift', 'static', 'uplift_mmeditor.js'),
-    'utf8');
+const MM = editorSource();
 const GSPEC = require(
     path.join(__dirname, '..', 'omlx_uplift', 'static', 'uplift_gspec.js'));
 

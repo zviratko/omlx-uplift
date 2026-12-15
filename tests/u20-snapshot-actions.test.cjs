@@ -576,7 +576,7 @@ test('wire contract: exact classic endpoints, no raw fetch, no window.confirm/al
 });
 test('mount points: head buttons ride .editor-head; Load Defaults rides the generation section header', () => {
     assert.ok(/panel\.querySelector\('\.editor-head'\)\.append\(seSnapshotActions\(\)\);/.test(SRC));
-    assert.ok(/if \(seModel && !m\._template\) seGenDefaultsBtn\(sect\);/.test(SRC));
+    assert.ok(/if \((?:CORE\.)?seModel && !m\._template\) seGenDefaultsBtn\(sect\);/.test(SRC));
     assert.ok(/box.__head = h;/.test(SRC), 'seSection exposes its header for the button');
     assert.ok(/title\.querySelector\('\.se-section-t'\)/.test(SRC),
         'rail label reads the label span, never the whole header');

@@ -18,16 +18,16 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { STATIC_DIR } = require('./static-src.cjs');
+const { editorSource } = require('./static-src.cjs');
 const S = require('../omlx_uplift/static/modelspec.js');
 
-const src = fs.readFileSync(path.join(STATIC_DIR, 'uplift_mmeditor.js'), 'utf8');
+const src = editorSource();
 function region(a, b, label) {
     const i = src.indexOf(a), j = src.indexOf(b, i);
     assert.ok(i > 0 && j > i, 'CT2 slice region must exist: ' + label);
     return src.slice(i, j);
 }
-const CODE = region('function seSyncKwEntries', 'function editorNode',
+const CODE = region('function seSyncKwEntries', '/* END_CT_KWARGS */',
     'seSyncKwEntries + renderCtKwargs');
 
 /* ---- fake DOM (u85 shape + listeners, closest, dataset) ------------- */
@@ -53,11 +53,12 @@ function harness(entries, formModel) {
     const document = { createElement: el };
     const C = { tf: (k, d) => d };
     const fn = new Function('document', 'C', 'window', 'seValues', 'seTab',
-        'seFormModel', 'renderEditorFields',
+        'seFormModel', 'renderEditorFields', 'CORE',
         CODE + '\nreturn { renderCtKwargs, seSyncKwEntries };');
+    const fm = formModel || { id: 'M1' };
     const api = fn(document, C, { UpliftModelSpec: S }, seValues,
-        () => tab, formModel || { id: 'M1' },
-        () => { reRenders.n++; });
+        () => tab, fm,
+        () => { reRenders.n++; }, { seValues, seFormModel: fm });
     const container = el('div');
     api.renderCtKwargs(container);
     return { container, tab, seValues, api, reRenders };
@@ -119,6 +120,6 @@ test('typed forced entry (enable_thinking) keeps its select and checkbox', () =>
 
 test('the old read-only branch is gone from the shipped source', () => {
     assert.ok(!/\(forced\)/.test(src.slice(src.indexOf('function renderCtKwargs'),
-        src.indexOf('function editorNode'))),
+        src.indexOf('/* END_CT_KWARGS */'))),
         'no forced-entry early return may sneak back');
 });

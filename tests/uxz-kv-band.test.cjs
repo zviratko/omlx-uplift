@@ -20,9 +20,9 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { STATIC_DIR } = require('./static-src.cjs');
+const { STATIC_DIR, editorSource } = require('./static-src.cjs');
 
-const src = fs.readFileSync(path.join(STATIC_DIR, 'uplift_mmeditor.js'), 'utf8');
+const src = editorSource();
 const css = fs.readFileSync(path.join(STATIC_DIR, 'uplift.css'), 'utf8');
 
 function region(a, b, label) {

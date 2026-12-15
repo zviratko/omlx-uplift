@@ -6,13 +6,13 @@
    are SOURCE-SHAPE pins: the gating expressions and payload/param sites are
    the drift-sensitive parts a future classic move would silently break. */
 'use strict';
-const { benchSource } = require('./static-src.cjs');
+const { benchSource, editorSource } = require('./static-src.cjs');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 const S = require(path.join(__dirname, '..', 'omlx_uplift', 'static', 'modelspec.js'));
-const STATIC = p => fs.readFileSync(
+const STATIC = p => p === 'uplift_mmeditor.js' ? editorSource() : fs.readFileSync(
     path.join(__dirname, '..', 'omlx_uplift', 'static', p), 'utf8');
 
 /* ---- UP-54 (upstream 153aaee #4826): per-model context window ---- */

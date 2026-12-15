@@ -71,9 +71,9 @@ function runBench(ctx) {
 /* Model settings editor: uplift_mmeditor.js (core, loaded LAST) plus part
    files that register on UpliftEditorParts before it. Order = browser load
    order (uplift_modelmgr.js EDITOR_PARTS). */
-const EDITOR_FILES = ['uplift_mmeditor_controls.js', 'uplift_mmeditor_divergence.js',
-                      'uplift_mmeditor_profiles.js', 'uplift_mmeditor_apply.js',
-                      'uplift_mmeditor.js'];
+const EDITOR_FILES = ['uplift_mmeditor_controls.js', 'uplift_mmeditor_fields.js',
+                      'uplift_mmeditor_divergence.js', 'uplift_mmeditor_profiles.js',
+                      'uplift_mmeditor_apply.js', 'uplift_mmeditor.js'];
 
 function editorSource() {
     return EDITOR_FILES

@@ -6,8 +6,9 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
+const { editorSource } = require('./static-src.cjs');
 const rd = f => fs.readFileSync(path.join(__dirname, '..', 'omlx_uplift', 'static', f), 'utf8');
-const HLP = rd('uplift_helper.js'), MED = rd('uplift_mmeditor.js');
+const HLP = rd('uplift_helper.js'), MED = editorSource();
 const card = HLP.slice(HLP.indexOf('function renderTransformersCard('), HLP.indexOf('/* UP-26(3)'));
 
 test('card is fed by the global-settings GET and rendered after the Splash card', () => {

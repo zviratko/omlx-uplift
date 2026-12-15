@@ -13,7 +13,8 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const STATIC = p => fs.readFileSync(
+const { editorSource } = require('./static-src.cjs');
+const STATIC = p => p === 'uplift_mmeditor.js' ? editorSource() : fs.readFileSync(
     path.join(__dirname, '..', 'omlx_uplift', 'static', p), 'utf8');
 
 /* ---- the model-settings row ---- */
