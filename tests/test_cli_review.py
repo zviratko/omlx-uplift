@@ -36,8 +36,12 @@ def test_bad_action_is_one_short_error(monkeypatch):
 
 def test_help_lists_every_patch_and_dev_action():
     import re
-    src = open(cli.__file__, encoding="utf-8").read()
+    from pathlib import Path
+    # cmd_patches and cmd_dev moved to cli_patches.py and cli_dev.py when cli.py was split.
+    pkg = Path(cli.__file__).parent
+    sources = {"patch": pkg / "cli_patches.py", "dev": pkg / "cli_dev.py"}
     for cmd in ("patch", "dev"):
+        src = sources[cmd].read_text(encoding="utf-8")
         m = re.search(r'_Parser\(prog="omlx-uplift %s"\).*?choices=\[(.*?)\]'
                       % cmd, src, re.S)
         verbs = set(re.findall(r'"([a-z-]+)"', m.group(1)))
