@@ -1247,6 +1247,33 @@ function ptEditSource(p) {
     document.body.append(overlay);
 }
 
+/* Stored diff viewer (#pt-diff): the version label on a patch row and the
+   version chips in its details open it. PAT-TABLE (5d7e8db) dropped this
+   function but kept both click handlers, so those clicks did nothing. */
+async function ptShowDiff(id, v) {
+    try {
+        // domkit-exempt: binary - plain-text diff body, not a JSON envelope
+        const res = await fetch(`${API}/uplift/api/patches/diff/${encodeURIComponent(id)}/${encodeURIComponent(v)}`, { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const txt = await res.text();
+        $('pt-diff-title').textContent = `${id} · v${v}`;
+        const body = $('pt-diff-body');
+        body.textContent = '';
+        for (const line of txt.split('\n')) {
+            const s = document.createElement('span');
+            s.className = line.startsWith('+') && !line.startsWith('+++') ? 'pt-diff-add'
+                : line.startsWith('-') && !line.startsWith('---') ? 'pt-diff-del'
+                : line.startsWith('@@') ? 'pt-diff-hunk' : '';
+            s.textContent = line + '\n';
+            body.append(s);
+        }
+        $('pt-diff').hidden = false;
+        $('pt-diff').scrollIntoView({ block: 'nearest' });
+    } catch (e) {
+        PG.toast(ptMsg('uplift.patches.diff_fail', 'Could not load diff') + ': ' + D.errText(e), 5000);
+    }
+}
+
 /* ---- add flow: kind-aware inputs -> preview (per-file gate table) -> enable */
 
 function ptReadSource() {

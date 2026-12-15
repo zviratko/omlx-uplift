@@ -13,6 +13,7 @@ users never see.
 
 ## Unreleased
 
+- **Three silent dashboard breakages fixed.** The model editor no longer fails to open for a model that runs on an external engine (it now shows the "settings do not apply" note like the classic page); clicking a patch version on the Patches page shows its stored diff again; opening Voices directly by link no longer claims that no speech model is installed.
 - **Model editor opens again for models with a reasoning-effort setting.** It failed with "Can't find variable: seFormModel" (a regression from the editor file split, never released).
 - **Fewer English leftovers on translated boards.** About 80 labels, buttons and status lines in the model editor, model list, Helpers, quantizer, uploader and status header were hard-coded English; they now follow the board language (all 11 languages), and a test stops new ones.
 - **Transformers engine settings.** Models > Helpers has a Transformers card like the classic Integrations page: PyTorch runtime download and removal with progress, the engine switch, the optional newer transformers package and its switch, and a restart button when a change needs one. Embedding and reranker models can pick the engine in their settings, with the reason shown when their checkpoint cannot run on it.

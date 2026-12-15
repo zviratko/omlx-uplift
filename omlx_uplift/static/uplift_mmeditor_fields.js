@@ -125,6 +125,17 @@ function renderEditorFields(container) {
     const eeEngines = (m && m.external_engines) || [];
     const extEngActive = () => !!CORE.seValues.external_engine
         || (gguf && eeEngines.length > 0);
+    // classic's amber section note (external_engine_section_note): these
+    // in-process settings do not apply while an external engine serves the
+    // model. UP-18 called it but never defined it, so the editor threw for
+    // every model with an external engine (or a GGUF with one installed).
+    const eeNote = () => {
+        const p = document.createElement('p');
+        p.className = 'se-hint se-hint-warn se-ee-note';
+        p.textContent = C.tf('modal.model_settings.external_engine_section_note',
+            'These settings do not apply while an external engine serves this model.');
+        return p;
+    };
     const aliasRow = () => seBind('text', 'model_alias', { label: 'Model Alias' });
     const typeRow = () => seBind('select', 'model_type_override', {
         label: 'Model Type',

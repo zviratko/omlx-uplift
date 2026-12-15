@@ -1925,7 +1925,7 @@ async function renderVoices() {
         // direct #models/voices landing does not falsely claim 'no TTS
         // model installed'
         try {
-            const d = await D.fetchJson(`${API}/admin/api/models`);
+            const d = await D.fetchJson(`${S.API}/admin/api/models`);
             const all = d.models || [];
             _modelsSelf = all.filter(m =>
                 (m.engine_type || m.model_type) === 'audio_tts');

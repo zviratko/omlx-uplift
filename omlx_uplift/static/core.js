@@ -80,7 +80,6 @@ function normalize(raw) {
             sizeText: typeof m.actual_size_formatted === 'string' ? m.actual_size_formatted : '',
             pinned: m.pinned === true,
             active: num(m.active_requests) || 0,
-            waiting: num(m.waiting_requests) || 0,
             idleSeconds: num(m.idle_seconds),
             state: STATES.includes(modelState(m)) ? modelState(m) : 'Idle',
             // U16-rework: engine DFlash speculation observability (classic
