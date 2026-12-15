@@ -121,9 +121,11 @@ function renderTasks(hostId, kind) {
                     // The token is read AT CLICK TIME — a board painted
                     // before the operator pasted a key must not send an empty one
                     mkAct('RETRY', 'Resume this download from existing files', () => {
+                        // HF: no token in the body - the server uses the
+                        // token stored in Server Settings (upstream #5974)
                         const body = kind === 'ms'
                             ? { ms_token: dlMsToken() || null }
-                            : { hf_token: ($('dl-token') ? $('dl-token').value.trim() : '') };
+                            : {};
                         return DG.postJson(`${API}/admin/api/${kind}/retry/${tid}`, body)
                             .then(() => renderTasks(hostId, kind)).catch(e => DG.toast(C.tf('uplift.dl.retry_fail', 'retry: ') + D.errText(e)));
                     });
@@ -327,7 +329,29 @@ const HFS = {
     },
 };
 
-function dlToken() { return (D.$('dl-token') || {}).value?.trim() || ''; }
+/* The Hugging Face token lives in Server Settings now (upstream #5974):
+   every HF call sends an empty token and the server falls back to the
+   stored one. Kept as a function so the call sites stay one shape. */
+function dlToken() { return ''; }
+/* One-time move of the token older uplift builds kept in this browser
+   (localStorage 'uplift.hf_token'): when the server has none yet, it is
+   saved there; either way the browser copy is deleted, so a secret no
+   longer sits in page storage. */
+function migrateBrowserHfToken() {
+    let local = '';
+    try { local = (localStorage.getItem('uplift.hf_token') || '').trim(); } catch (_) {}
+    if (!local) return;
+    DG.fetchJson(`${API}/admin/api/global-settings`).then(gs => {
+        const isSet = !!((gs || {}).huggingface || {}).token_set;
+        const done = () => { try { localStorage.removeItem('uplift.hf_token'); } catch (_) {} };
+        if (isSet) { done(); return; }
+        return DG.postJson(`${API}/admin/api/global-settings`, { hf_token: local }).then(() => {
+            done();
+            DG.toast(C.tf('settings.model.hf_token', 'Hugging Face token') + ': '
+                + C.tf('settings.model.hf_token_saved', 'Saved'));
+        });
+    }).catch(() => { /* keep the browser copy; try again on the next visit */ });
+}
 
 // classic formatFileSize tiers (rows never read '0 MiB' for a 200-byte
 // file); large sizes keep the house binary-unit fmtBytes (GiB doctrine)
@@ -819,8 +843,8 @@ function swapProviderInputs(p) {
     const tk = D.$('dl-ms-token');
     if (tk) {
         // The field belongs to ModelScope and only to ModelScope: the shipped
-        // #dl-token (and its uplift.hf_token key) is NEVER written from here,
-        // so a key typed for one source can never ride along to the other.
+        // HF token (Server Settings) is never read or written from here, so a
+        // key typed for one source can never ride along to the other.
         try {
             if (p === 'ms') tk.value = localStorage.getItem(TOKEN_KEYS.ms) || '';
             else localStorage.setItem(TOKEN_KEYS.ms, String(tk.value || '').trim());
@@ -1850,12 +1874,7 @@ function initDownloader() {
     ensureDlChrome();
     if (!dlInit) {
         dlInit = true;
-        // token: persisted in this browser only (user preference: localStorage)
-        const tk = D.$('dl-token');
-        try { tk.value = localStorage.getItem('uplift.hf_token') || ''; } catch (_) {}
-        tk.addEventListener('change', () => {
-            try { localStorage.setItem('uplift.hf_token', tk.value.trim()); } catch (_) {}
-        });
+        migrateBrowserHfToken();
         // UP-22: the ModelScope token is its own value under its own key —
         // an HF token is never carried across to ms/download
         const mtk = D.$('dl-ms-token');

@@ -560,15 +560,17 @@ function renderQuantizer() {
 }
 
 
-/* ---- oQ uploader: faithful port. Token -> validate-token (shadow:
-   never forwarded, so a real token is never leaked to the real server's
-   response path; username/orgs are simulated), model list comes from
-   upload/oq-models, upload opens the same modal fields as the classic
-   page (repo name prefilled namespace/name, README source, re-download
-   notice only when no README source, private). -- */
+/* ---- oQ uploader: port of the classic page. The Hugging Face token is
+   stored once in Server Settings (upstream #5974): the tab validates the
+   STORED token on open (empty body), shows who it authenticates as, and
+   links to Server Settings when there is none. The model list comes from
+   upload/oq-models; upload opens the same modal fields as the classic page
+   (repo name prefilled namespace/name, README source, re-download notice,
+   private). -- */
 function renderUploader() {
     const host = $('up-form');
-    if (host.dataset.built) { MO.tasks('up-tasks', 'upload'); return; }
+    // a revisit re-validates: the token may have been set in Settings since
+    if (host.dataset.built) { host._revalidate && host._revalidate(); MO.tasks('up-tasks', 'upload'); return; }
     host.dataset.built = '1';
     host.innerHTML = '';
     const st = { validated: false, ns: '', models: [] };
@@ -577,23 +579,18 @@ function renderUploader() {
     host.append(g);
     const tokWrap = document.createElement('div');
     tokWrap.className = 'qz-inline';
-    const tok = document.createElement('input');
-    tok.type = 'password'; tok.placeholder = 'Enter HF write token (hf_...)';
-    const vbtn = document.createElement('button');
-    vbtn.className = 'se-btn';
-    // UP-5: JS-built label — tf() translates at build time (locale may
-    // already be loaded), the data-i18n tag covers a later locale switch
-    // via applyI18n's document-wide relabel pass.
-    vbtn.textContent = C.tf('uplift.action.validate', 'Validate');
-    vbtn.dataset.i18n = 'uplift.action.validate';
-    vbtn.dataset.en = 'Validate';
-    tokWrap.append(tok, vbtn);
-    // the status line rides the field's own hint slot (the old third flex
-    // child inside .qz-inline starved the password input to ~20px)
-    const rowTok = qzField(g, 'HuggingFace Token', tokWrap,
-        C.tf('uplift.ui.enter_a_token_to_list_uploadable_oq_models',
-            'Enter a token to list uploadable oQ models.'), 'tok');
-    const vmsg = rowTok._hint;
+    const who = document.createElement('span');
+    who.className = 'up-who';
+    who.textContent = C.tf('uplift.ui.validating', 'Validating…');
+    // classic models.uploader.open_settings: the only way to set the token
+    const toSettings = document.createElement('button');
+    toSettings.type = 'button'; toSettings.className = 'se-btn'; toSettings.hidden = true;
+    toSettings.textContent = C.tf('models.uploader.open_settings',
+        'Open Settings to set a Hugging Face token');
+    toSettings.onclick = () => { location.hash = 'settings/global'; };
+    tokWrap.append(who, toSettings);
+    const rowTok = qzField(g, C.tf('settings.model.hf_token', 'Hugging Face token'), tokWrap,
+        null, 'tok');
     const list = document.createElement('div');
     list.className = 'admin-table qz-list';
     const listT = document.createElement('div');
@@ -620,24 +617,31 @@ function renderUploader() {
                 act.append(b); row.append(act);
                 list.append(row);
             }
-            vbtn.disabledMsg = null;
         }).catch(e => QG.emptyMsg(list, D.errText(e)));
     }
 
-    vbtn.onclick = () => {
-        if (!tok.value.trim()) { vmsg.textContent = C.tf('uplift.ui.invalid_token_ensure_it_has_write_access', 'Invalid token. Make sure it has write access.'); return; }
-        vbtn.disabled = true; vmsg.textContent = C.tf('uplift.ui.validating', 'Validating…');
-        QG.postJson(`${API}/admin/api/upload/validate-token`, { hf_token: tok.value.trim() })
+    // classic validateUploadToken: validate the stored token, empty body
+    function validateStored() {
+        who.textContent = C.tf('uplift.ui.validating', 'Validating…');
+        who.classList.remove('warn-text');
+        toSettings.hidden = true;
+        QG.postJson(`${API}/admin/api/upload/validate-token`, {})
             .then(d => {
                 st.validated = true; st.ns = d.username || 'you';
-                vmsg.textContent = C.tf('uplift.ui.authenticated_as', 'Authenticated as ') + st.ns;
-                tok.value = tok.value;   // stays in the browser only
+                who.textContent = C.tf('models.uploader.validated', 'Authenticated as {username}')
+                    .replace('{username}', st.ns);
                 loadModels();
             })
-            .catch(e => { st.validated = false; vmsg.textContent = D.errText(e); })
-            .finally(() => { vbtn.disabled = false; });
-    };
-    tok.addEventListener('keydown', e => { if (e.key === 'Enter') vbtn.onclick(); });
+            .catch(e => {
+                st.validated = false;
+                who.textContent = D.errText(e);
+                who.classList.add('warn-text');
+                toSettings.hidden = false;
+                loadModels();     // list stays visible, upload buttons stay off
+            });
+    }
+    host._revalidate = validateStored;
+    validateStored();
 
     function uploadModal(m) {
         const overlay = document.createElement('div');
@@ -659,7 +663,8 @@ function renderUploader() {
             if (!repo.value.trim()) { QG.toast(C.t('uplift.toast.repo_name_required')); return; }
             bGo.disabled = true;
             QG.postJson(`${API}/admin/api/upload/start`, {
-                model_path: m.path, repo_id: repo.value.trim(), hf_token: tok.value.trim(),
+                // no token in the body: the server uses the stored one
+                model_path: m.path, repo_id: repo.value.trim(),
                 readme_source_path: '', auto_readme: true,
                 redownload_notice: cbRe.checked, private: cbPr.checked,
             }).then(() => {

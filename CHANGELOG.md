@@ -13,6 +13,7 @@ users never see.
 
 ## Unreleased
 
+- **Hugging Face token set once.** Server Settings > Models has a Hugging Face token row (save or clear), like the classic page. Downloads, update checks and uploads use that stored token; the per-form token fields are gone. A token an older version kept in this browser moves to the server once and is then deleted from the browser.
 - **Quantizer: one Precision choice.** The Enhanced and Rotated checkboxes became one oQ / oQe / oQh select, oQe by default like the classic page. Levels read oQ4e or oQ4h to match; oQh stays greyed out with the reason when the model or level cannot take it. With oQh picked, paired CUDA helpers (if any) can share the search.
 - **Skins idle lighter.** Nine skins animate the same way but on the GPU compositor instead of repainting every frame: on an idle Status page Shodan and Tron Grid drop from about a third of a CPU core to under a tenth, Halftone, Aperture, Discovery One, NERV, Lampion and MAGI's header lamp to near the plain skin. Three header-rule animations that never showed (Artelight, Halftone, Monitor-83) are gone.
 - **Patch page clicks are never lost.** A click while another patch action runs now waits its turn instead of doing nothing; the clicked button says "Working…" until its action ends, and the server saves the patch list one change at a time so two quick changes cannot overwrite each other.

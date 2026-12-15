@@ -2227,6 +2227,48 @@ const GS_SPEC = [
         // long cache path lost its BEGINNING; the rule lets it wrap instead
         body.append(gsRow('model', C.tf('uplift.gs.model.hf_path_label', 'HF cache path'), '', hfp));
     }},
+    // Hugging Face token stored once on the server for downloads and uploads
+    // (classic saveHfToken, upstream #5974). A direct one-key save, not the
+    // dirty queue: the GET reports only token_set, never the value, so the
+    // queue could not tell "set" from "clear". hf_token stays out of the
+    // full-payload save (GS_PAYLOAD_SKIP), which therefore never clears it.
+    {x: (body) => {
+        const hf = GS.huggingface || (GS.huggingface = {});
+        const wrap = document.createElement('div');
+        wrap.className = 'gs-hftok';
+        const inp = document.createElement('input');
+        inp.type = 'password'; inp.autocomplete = 'off';
+        const clr = document.createElement('button');
+        clr.type = 'button'; clr.className = 'se-btn act';
+        clr.textContent = C.tf('settings.model.hf_token_clear', 'Clear');
+        const paint = () => {
+            inp.placeholder = hf.token_set
+                ? C.tf('settings.model.hf_token_saved', 'Saved') : 'hf_...';
+            clr.hidden = !hf.token_set;
+        };
+        const save = tok => {
+            inp.disabled = true; clr.disabled = true;
+            GLUE.postJson(`${API}/admin/api/global-settings`, { hf_token: tok })
+                .then(() => {
+                    hf.token_set = !!tok;
+                    inp.value = '';
+                    paint();
+                    GLUE.toast(tok
+                        ? C.tf('settings.model.hf_token', 'Hugging Face token') + ': '
+                          + C.tf('settings.model.hf_token_saved', 'Saved')
+                        : C.tf('uplift.gs.model.hf_token_cleared', 'Hugging Face token removed.'));
+                })
+                .catch(e => GLUE.toast(D.errText(e), 'error'))
+                .finally(() => { inp.disabled = false; clr.disabled = false; });
+        };
+        inp.onchange = () => { const v = inp.value.trim(); if (v) save(v); };
+        clr.onclick = () => save('');
+        paint();
+        wrap.append(inp, clr);
+        body.append(gsRow('model', C.tf('settings.model.hf_token', 'Hugging Face token'),
+            C.tf('settings.model.hf_token_hint',
+                'Used to download gated or private models and to upload models.'), wrap));
+    }},
     {sec: 'model', lab: 'model.idle', hint: 'model.idle_desc', ctl: {
         k: 'sel', sec: 'idle_timeout', field: 'idle_timeout_seconds', nullTo: '',
         flat: 'idle_timeout_seconds', opts: 'model.idle_opts'}},

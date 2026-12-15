@@ -2182,6 +2182,11 @@ section[data-id="about-page"] .card-body { max-width: 1180px; margin-inline: aut
 }
 
 .gs-dirs { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+/* stored HF token: input grows, Clear and the eye keep their own width */
+.gs-hftok { display: flex; align-items: center; gap: 6px; width: 100%; }
+.gs-hftok input { flex: 1 1 auto; min-width: 0; }
+.gs-hftok .se-btn { flex: 0 0 auto; }
+.gs-hftok .se-btn[hidden] { display: none; }
 .gs-subkeys { display: flex; flex-direction: column; gap: 4px; width: 100%; }
 /* the masked key is ONE unbreakable token, and a flex item may not shrink
    below its content (min-width:auto) — so in the value cell it overflowed
@@ -2947,7 +2952,8 @@ input.pt-working { cursor: progress; outline: 1px dashed var(--accent, currentCo
 .req-search .rs-q { flex: 1 1 140px; min-width: 120px; background: var(--panel); border: 1px solid var(--edge); color: var(--ink); padding: 3px 6px; font: inherit; font-size: 11px; }
 .req-search .rs-model { background: var(--panel); border: 1px solid var(--edge); color: var(--ink); padding: 3px; font: inherit; font-size: 11px; }
 .req-search .rs-timechips { display: inline-flex; }
-#dl-token.tok-w240 { max-width: 300px; }
+.filterbar .tok-w240 { max-width: 300px; }
+.up-who { align-self: center; font: 400 12px/1.3 var(--mono); }
 .chart-box.h200 { height: 200px; }
 .flex-1 { flex: 1; }
 /* req-live-btn keeps its inline display toggle: uplift_reqsearch.js sets
