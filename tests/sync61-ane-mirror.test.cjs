@@ -66,8 +66,9 @@ test('run61: causal lock list carries the GDN switch (disabled, not dimmed)', ()
 test('run61: A8 <-> ANE master mutual exclusion wired both ways', () => {
     const src = STATIC('uplift_mmeditor.js');
     assert.match(src,
-        /const a8Row = document\.querySelector\(\s*\n\s*'#se-fields \[data-key="a8_prefill_enabled"\]'\);/,
-        'the a8 row lives in another section - lookup by data-key');
+        /const a8Row = container\.querySelector\('\[data-key="a8_prefill_enabled"\]'\);/,
+        'the a8 row lives in another section - lookup through the CONTAINER '
+        + '(renderAne runs while the panel is detached; document lookups miss)');
     assert.match(src,
         /if \(mi\) mi\.disabled = seValues\.a8_prefill_enabled === true;/);
     assert.match(src,

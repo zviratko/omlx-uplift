@@ -2245,9 +2245,11 @@ function renderAne(container, g) {
     // both are True) and clears a8 on load, so stored settings never carry
     // it; the lock stops the operator from queuing it. Classic's extra
     // master disable while a TUNE runs lives on the bench page here, so it
-    // has no editor mirror.
-    const a8Row = document.querySelector(
-        '#se-fields [data-key="a8_prefill_enabled"]');
+    // has no editor mirror. The build runs while the panel is still
+    // DETACHED from the document, so the a8 row must come from the
+    // container argument - a document.querySelector finds nothing here
+    // (live-probe lesson, run 61).
+    const a8Row = container.querySelector('[data-key="a8_prefill_enabled"]');
     function seAneA8Lock() {
         const mi = aneMasterRow.querySelector('input');
         if (mi) mi.disabled = seValues.a8_prefill_enabled === true;
