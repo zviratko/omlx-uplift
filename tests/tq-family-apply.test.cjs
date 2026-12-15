@@ -10,10 +10,9 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { STATIC_DIR } = require('./static-src.cjs');
+const { editorSource } = require('./static-src.cjs');
 
-const src = fs.readFileSync(
-    path.join(STATIC_DIR, 'uplift_mmeditor.js'), 'utf8');
+const src = editorSource();
 const start = src.indexOf('const pushKeys = new Set(edits);');
 const end = src.indexOf('let n = 0;', start);
 assert.ok(start > 0 && end > start, 'pushKeys slice found');

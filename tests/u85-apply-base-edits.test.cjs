@@ -21,9 +21,9 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { STATIC_DIR } = require('./static-src.cjs');
+const { editorSource } = require('./static-src.cjs');
 
-const src = fs.readFileSync(path.join(STATIC_DIR, 'uplift_mmeditor.js'), 'utf8');
+const src = editorSource();
 function region(a, b, label) {
     const i = src.indexOf(a), j = src.indexOf(b, i);
     assert.ok(i > 0 && j > i, 'U85 slice region must exist: ' + label);
@@ -74,13 +74,13 @@ function harness({ profiles, tabs = [], baseTab = null, seBaseVals = {},
             get: () => st[n], set: v => { st[n] = v; } });
     }
     const api = new Function('D', 'API', 'window', 'MM_DATA', 'CHIPS', 'MM_GLUE',
-        'document', 'seNormalizeKwargs', 'renderEditorFields', 'seModelEntry',
+        'document', 'seNormalizeKwargs', 'renderEditorFields', 'seModelEntry', 'CORE',
         CODE + '\nreturn { seBaseEditKeys, seApplyBaseEditsToProfiles, seSyncBaseToProfiles };')(
         D, '', window, MM_DATA,
         { clearProfileCache: m => log.cleared.push(m) },
         { toast: () => {}, modelSettingsFields: async () => null },
         { getElementById: () => null, querySelector: () => null },
-        () => {}, () => {}, () => ({}));
+        () => {}, () => {}, () => ({}), st);
     return { api, log, MM_DATA, st };
 }
 
@@ -197,14 +197,14 @@ test('apply-picker opens with EVERY profile ticked (user 2026-10-12: first profi
     const stubDoc = { createElement: t => fakeEl(t), querySelector: () => null,
         getElementById: () => null };
     const fns = new Function('D', 'window', 'MM_DATA', 'CHIPS', 'MM_GLUE', 'document',
-        'seNormalizeKwargs', 'renderEditorFields', 'seModelEntry', 'C',
+        'seNormalizeKwargs', 'renderEditorFields', 'seModelEntry', 'C', 'CORE',
         code2 + '\nreturn { seDivergenceEditApplyBtn };')(
         { putJson: async () => ({}), postJson: async () => ({}) },
         { UpliftModelSpec: { adaptToServerSettings: o => o,
             buildPayload: () => ({ temperature: 0.5 }) } },
         h.MM_DATA, { clearProfileCache: () => {} },
         { toast: () => {}, modelSettingsFields: async () => null },
-        stubDoc, () => {}, () => {}, () => ({}), { tf: (k, d) => d });
+        stubDoc, () => {}, () => {}, () => ({}), { tf: (k, d) => d }, h.st);
     const wrap = fns.seDivergenceEditApplyBtn();
     assert.ok(wrap, 'banner button rendered when base tab holds edits');
     const applyBtn = wrap.children.find(c => c.tag === 'button');

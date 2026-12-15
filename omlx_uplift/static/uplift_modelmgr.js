@@ -21,7 +21,8 @@ const D = window.UpliftDom;
 
 /* Editor part files, loaded before the core uplift_mmeditor.js.
    Same list as EDITOR_FILES in tests/static-src.cjs (a node test pins both). */
-const EDITOR_PARTS = ['./uplift_mmeditor_controls.js', './uplift_mmeditor_apply.js'];
+const EDITOR_PARTS = ['./uplift_mmeditor_controls.js', './uplift_mmeditor_divergence.js',
+                      './uplift_mmeditor_apply.js'];
 
 window.Uplift.modelmgr = {
     render: (...a) => T().render(...a),
