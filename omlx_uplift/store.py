@@ -14,8 +14,10 @@ Our file adds sub-hour samples and per-request rows:
                                kegs stays visible (see _hidden_tags)
   requests(id PK, model, state, prompt_tokens, completion_tokens, tps,
            error, ts_start, ts_end)   per-request lifecycle rows
-Retention (RL-0, split + configurable): metrics samples are purged after
-RETENTION_METRICS_DAYS (default 7), finished request-log rows after
+Retention (RL-0, split + configurable): raw 5 s samples are kept for
+RAW_KEEP_S only (2 h); the 1-minute rollup `samples_1m` carries every
+longer window and is purged after RETENTION_METRICS_DAYS (default 7),
+finished request-log rows after
 RETENTION_LOG_DAYS (default 2). Resolution per value: env override
 (OMLX_UPLIFT_RETENTION_METRICS_DAYS / OMLX_UPLIFT_RETENTION_LOG_DAYS) >
 meta-table keys (retention_metrics_days / retention_log_days, set via
@@ -48,6 +50,14 @@ from . import paths as _paths
 # vanilla's usage.sqlite3, so 7 d of fine samples is enough.
 RETENTION_METRICS_DAYS = 7
 RETENTION_LOG_DAYS = 2
+# Raw 5 s samples live this long. Every window above 1 h reads the
+# 1-minute rollup (routers/derive.bucket_for), so older raw rows only cost
+# disk and index weight: 7 days of raw rows plus three indexes grew to
+# 1.6 GB, the rollup holding the same 7 days is ~60 MB. Two hours covers
+# the 1 h window plus the client's incremental tail fetches.
+RAW_KEEP_S = 2 * 3600
+# Raw purge cadence (collector tick). Small: ~10 min of rows per pass.
+RAW_PURGE_EVERY_S = 600
 _RET_CLAMP = (1, 365)
 _SCHEMA_VERSION = 3
 # v1 -> v2 (RL-1): payload columns on `requests`. Migration is idempotent:
@@ -416,13 +426,10 @@ class MetricsStore:
                 "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
                 (str(_SCHEMA_VERSION),),
             )
-            # HIST-1: the visible-instances probe scans DISTINCT instance
-            # tags per (cached) recompute; without an index that is a full
-            # scan of a 10 M-row table holding _lock. Low-cardinality index
-            # -> index-only scan in milliseconds. Idempotent CREATE.
-            self._conn.execute(
-                "CREATE INDEX IF NOT EXISTS ix_samples_instance "
-                "ON samples(instance)")
+            # The raw table now holds RAW_KEEP_S of rows only, so the
+            # DISTINCT-instance probe scans a few 10k rows; the old
+            # ix_samples_instance index cost ~10 % of the file for nothing.
+            self._conn.execute("DROP INDEX IF EXISTS ix_samples_instance")
             # PERF-1 (user 2026-10-21): key discovery over a time window
             # (keys_with_prefix: 'hot.<model>' / 'uplift.*' names the client
             # cannot know) must never walk the whole table: covering index
@@ -858,7 +865,7 @@ class MetricsStore:
         ldays = log_days if log_days is not None else ret["log_days"]
         cutoff_m = time.time() - mdays * 86400
         cutoff_l = time.time() - ldays * 86400
-        self._delete_batched("samples", cutoff_m)
+        self.purge_raw()
         self._delete_batched("samples_1m", cutoff_m)
         with self._lock, self._conn:
             gone = self._conn.execute(
@@ -878,6 +885,12 @@ class MetricsStore:
         with self._lock:
             self._conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         self.maybe_vacuum()
+
+    def purge_raw(self) -> int:
+        """Drop raw 5 s samples older than RAW_KEEP_S (the rollup keeps
+        them at 1-minute resolution). Called by the daily purge and by the
+        collector every RAW_PURGE_EVERY_S; returns rows deleted."""
+        return self._delete_batched("samples", time.time() - RAW_KEEP_S)
 
     # RET-7: rows per purge transaction. ~20k rows of samples + 3 index
     # entries each commits in well under a second, so a collector tick
@@ -1269,10 +1282,15 @@ class MetricsStore:
             if ent and ent[0] > now:
                 return ent[1]
         upper = prefix[:-1] + chr(ord(prefix[-1]) + 1) if prefix else prefix
-        q = ("SELECT DISTINCT key FROM samples"
+        # Windows past the raw retention discover keys in the rollup (its
+        # (key, ts, instance) index serves the prefix range).
+        rollup = self._1m_ready and window_s > RAW_KEEP_S
+        table = "samples_1m" if rollup else "samples"
+        q = (f"SELECT DISTINCT key FROM {table}"
              " WHERE ts >= ? AND key >= ? AND key < ?")
         args = [t0, prefix, upper]
-        frag, extra = self._instance_sql(instance)
+        frag, extra = (self._instance_sql_1m(instance) if rollup
+                       else self._instance_sql(instance))
         q += frag
         args += extra
         q += " ORDER BY key"

@@ -59,12 +59,11 @@ async def metrics_series(
 ):
     """Series over WINDOW (5m..30d) for KEY, or for every key in
     comma-separated KEYS (multi-metric explorer: one request, one merged
-    per-key response in `series_map`). Long windows (7h..30d) are averaged
-    down to <=~1440 points/key in SQL bucket aggregation (res='avg',
-    bucket_s advertised; see bucket_for + store.series_binned) — the raw
-    path paid 17k-120k rows/key through Python and onto the wire for a
-    ~700 px chart. Everyday windows (<=6 h) keep the raw 5 s collector
-    resolution (ISSUE-7). Answers are gzipped when the client accepts it
+    per-key response in `series_map`). Windows above 1 h are averaged
+    down to <=~1440 points/key from the 1-minute rollup (res='avg',
+    bucket_s advertised; see bucket_for + store.series_binned). Windows
+    up to 1 h serve the raw 5 s samples (kept 2 h, store.RAW_KEEP_S).
+    Answers are gzipped when the client accepts it
     (PERF-1: multi-MB uncompressed bodies saturated the browser's
     ~6-per-origin HTTP/1.1 pool and starved the SSE streams).
 

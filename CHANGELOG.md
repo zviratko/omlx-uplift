@@ -13,6 +13,8 @@ users never see.
 
 ## Unreleased
 
+- **Metrics database stays small.** Raw 5-second samples are kept for 2 hours; windows longer than 1 hour read the 1-minute history. A store that held 7 days of raw samples (1.6 GB) shrinks to about 120 MB on the first start, and long charts load faster.
+
 ## [3.9] - 2026-12-13
 
 - **Performance dropdown in the header.** Switch the server between Max performance and Background live, without a restart. Background runs generation as a macOS background task: slower, cooler, quieter, and the GPU stays free for other apps. Measured on an M1 Max: decode 142 -> 33 tokens/s, CPU+GPU power 29 W -> 6.6 W.

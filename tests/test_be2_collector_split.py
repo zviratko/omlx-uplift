@@ -105,7 +105,8 @@ def test_collector_keeps_state_tick_persistence_only():
     # shape as generation/mtp) — an honest 6-line growth, not a regression
     # of the split. Each rate family keeps its OWN try: a raise in one
     # must not skip another's zero (zero-suppression truncates series).
-    assert len(src.splitlines()) < 270, "Collector did not shrink — split regressed"
+    # 270 -> 285: the raw-sample purge cadence (store.RAW_KEEP_S).
+    assert len(src.splitlines()) < 285, "Collector did not shrink — split regressed"
     # one-tick transaction + signature map + daily purge stay on Collector
     assert "write_tick" in src and "_persisted" in src and "purge" in src
 

@@ -351,8 +351,8 @@ async def test_metrics_hot_binned_for_long_windows():
 
 def test_bucket_for_ladder():
     bf = up.bucket_for
-    assert bf(300) == 0 and bf(6 * 3600) == 0      # <=6 h: raw 5 s (ISSUE-7)
-    assert bf(6 * 3600 + 1) == 60 and bf(86400) == 60
+    assert bf(300) == 0 and bf(3600) == 0          # <=1 h: raw 5 s
+    assert bf(3600 + 1) == 60 and bf(6 * 3600) == 60 and bf(86400) == 60
     assert bf(86400 + 1) == 600 and bf(7 * 86400) == 600
     assert bf(7 * 86400 + 1) == 1800 and bf(30 * 86400) == 1800
     # every long window lands at <= ~1440 points/key

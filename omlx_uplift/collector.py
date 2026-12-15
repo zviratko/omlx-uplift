@@ -20,6 +20,7 @@ import time
 from typing import Optional
 
 from .collectors import MacmonCollector
+from .store import RAW_PURGE_EVERY_S
 
 log = logging.getLogger("omlx_uplift.collector")
 
@@ -35,6 +36,8 @@ class Collector:
         # RET-7: 0 never equals today's day number, so the retention purge
         # runs on the first tick after every server start, then daily.
         self._purged_day = 0
+        # Raw 5 s rows age out every few minutes (store.RAW_KEEP_S).
+        self._raw_purged_at = 0.0
         # id -> last-persisted change signature (RL-0: persist only on change)
         self._persisted: dict[str, tuple] = {}
         # U19: previous tick's lifetime cache counters (rates = deltas)
@@ -257,6 +260,10 @@ class Collector:
         if day != self._purged_day:
             self._purged_day = day
             self.store.purge()
+            self._raw_purged_at = now
+        elif now - self._raw_purged_at >= RAW_PURGE_EVERY_S:
+            self._raw_purged_at = now
+            self.store.purge_raw()
 
 
 _collector: Optional[Collector] = None

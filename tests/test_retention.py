@@ -56,8 +56,51 @@ def test_purge_split_retention(store):
     assert "old" not in ids         # finished + older than log window
     assert "ancient-zombie" not in ids   # orphaned active row: purged (RETENTION-1)
     assert "live-generating" in ids      # fresh ts_end = alive, age exempt
-    pts = store.series("k", window_s=45 * 86400)
-    assert len(pts) == 1 and pts[0]["v"] == 1.0  # 31 d + 8 d purged, 3 d survives
+    # 31 d + 8 d purged from the rollup, 3 d survives there; raw rows only
+    # live RAW_KEEP_S, so the raw table holds none of the three.
+    assert store.series("k", window_s=45 * 86400) == []
+    pts = store.series_binned("k", 45 * 86400, 60)
+    assert len(pts) == 1 and pts[0]["v"] == 1.0
+
+
+def test_raw_samples_age_out_after_raw_keep_but_rollup_keeps_them(store):
+    from omlx_uplift.store import RAW_KEEP_S
+    now = time.time()
+    store.write_sample("k", 1.0, ts=now - RAW_KEEP_S - 600)   # past raw keep
+    store.write_sample("k", 2.0, ts=now - 60)                 # fresh
+    assert store.purge_raw() == 1
+    assert [p["v"] for p in store.series("k", window_s=86400)] == [2.0]
+    # the 1-minute rollup still answers the long window
+    assert sorted(p["v"] for p in store.series_binned("k", 86400, 60)) == [1.0, 2.0]
+
+
+def test_keys_with_prefix_long_window_reads_the_rollup(store):
+    from omlx_uplift.store import RAW_KEEP_S
+    now = time.time()
+    store.write_sample("hot.old", 1.0, ts=now - RAW_KEEP_S - 3600)
+    store.write_sample("hot.new", 1.0, ts=now - 30)
+    store.purge_raw()
+    assert store.keys_with_prefix("hot.", 3600) == ["hot.new"]
+    assert store.keys_with_prefix("hot.", 86400) == ["hot.new", "hot.old"]
+
+
+def test_collector_purges_raw_rows_between_daily_purges(store, monkeypatch):
+    import omlx_uplift.collector as col
+    import omlx_uplift.request_log as rl
+    import omlx_uplift.router as rt
+
+    monkeypatch.setattr(rt, "engine_pool", lambda: None)
+    monkeypatch.setattr(rl, "get_request_tracker", lambda: FakeTracker([]))
+    calls = []
+    monkeypatch.setattr(store, "purge", lambda *a, **k: calls.append("day"))
+    monkeypatch.setattr(store, "purge_raw", lambda: calls.append("raw"))
+    c = Collector(store=store)
+    c.sample_once()
+    c.sample_once()
+    assert calls == ["day"]          # first tick: full purge, raw not again
+    c._raw_purged_at -= col.RAW_PURGE_EVERY_S
+    c.sample_once()
+    assert calls == ["day", "raw"]
 
 
 # -- 2. resolution order + clamping -----------------------------------------
@@ -164,6 +207,7 @@ def test_tick_single_transaction_and_unchanged_row_not_rewritten(store, monkeypa
 
     c = Collector(store=store)
     c._purged_day = int(time.time() // 86400)  # keep the daily purge out of this tick
+    c._raw_purged_at = time.time()             # and the raw-row purge
 
     # tick 1: row appears; all writes share ONE transaction (one COMMIT)
     rec.stmts.clear(); rec.commits = 0

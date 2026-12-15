@@ -134,7 +134,8 @@ def build_viewer_app(api_base: str = "") -> FastAPI:
         the same machine) merged over vanilla's hourly rollups READ-ONLY."""
         from fastapi import HTTPException
 
-        from .router import _HOURLY_DERIVE, _hourly_points, _parse_window
+        from .router import (_HOURLY_DERIVE, _hourly_points, _parse_window,
+                             bucket_for)
 
         key = request.query_params.get("key", "")
         window = request.query_params.get("window", "1h")
@@ -153,9 +154,11 @@ def build_viewer_app(api_base: str = "") -> FastAPI:
             db = default_db_path()
             if db.exists():
                 st = MetricsStore(db, read_only=True)
-                fine = st.series(key, window_s)
+                bucket = bucket_for(window_s)
+                fine = (st.series_binned(key, window_s, bucket) if bucket
+                        else st.series(key, window_s))
                 for p in fine:
-                    p["res"] = "fine"
+                    p["res"] = "avg" if bucket else "fine"
                 st.close()  # read-only here; the server-side collector owns writes
         except Exception:
             fine = []
