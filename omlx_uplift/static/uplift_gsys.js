@@ -856,7 +856,29 @@ function gsBuildTabs(wrap) {
         bar.id = 'gs-tabs'; bar.className = 'gs-tabs';
         wrap.parentElement.insertBefore(bar, wrap);
     }
-    bar.textContent = '';
+    // tabs are rebuilt every render; the search box is built once and never
+    // moved, so typing keeps focus across poll re-renders
+    for (const old of [...bar.querySelectorAll('.se-tab')]) old.remove();
+    let search = document.getElementById('gs-search');
+    if (!search) {
+        search = document.createElement('input');
+        search.type = 'search'; search.id = 'gs-search';
+        search.placeholder = C.tf('uplift.gs.search_ph', 'Find a setting…');
+        search.setAttribute('aria-label', search.placeholder);
+        let tmr = null;
+        search.oninput = () => {
+            clearTimeout(tmr);
+            tmr = setTimeout(() => {
+                const had = !!gsQuery;
+                gsQuery = search.value.trim().toLowerCase();
+                // clearing the box restores tabs and the Advanced fold exactly
+                if (had && !gsQuery) renderGlobalSettings(); else gsApplySearch();
+            }, 120);
+        };
+        search.onkeydown = e => { if (e.key === 'Escape' && search.value) {
+            e.stopPropagation(); search.value = ''; search.oninput(); } };
+        bar.append(search);
+    }
     const mk = (slug, label) => {
         const b = document.createElement('button');
         b.type = 'button';
@@ -870,7 +892,7 @@ function gsBuildTabs(wrap) {
             b.append(badge);
         }
         b.onclick = () => gsTabSet(slug);
-        bar.append(b);
+        bar.insertBefore(b, search);
     };
     mk('all', C.tf('uplift.gs.tab.all', 'ALL'));
     // CANONICAL order: in section mode the hidden boxes are parked on the
@@ -884,6 +906,30 @@ function gsBuildTabs(wrap) {
         mk(slug, title ? title.textContent : slug);
     }
     gsTabBadges();
+}
+/* Find-a-setting filter: rows whose label or hint text contains the query
+   stay, sections without a match hide, tabs and the Advanced fold are
+   ignored while a query is set (a match must never hide behind a tab). */
+let gsQuery = '';
+function gsApplySearch() {
+    const wrap = document.getElementById('gs-body');
+    if (!wrap || !gsQuery) return;
+    let hits = 0;
+    for (const box of wrap.querySelectorAll('.gs-box')) {
+        const bbody = box.querySelector('.gs-box-body');
+        let any = false;
+        for (const row of (bbody ? bbody.children : [])) {
+            const ok = (row.textContent || '').toLowerCase().includes(gsQuery);
+            row.classList.toggle('gs-miss', !ok);
+            if (ok) any = true;
+        }
+        if (bbody) bbody.hidden = false;
+        box.hidden = !any;
+        if (any) hits++;
+    }
+    gsLayoutColumns();
+    wrap.classList.toggle('gs-noresults', !hits);
+    wrap.dataset.empty = C.tf('uplift.gs.search_none', 'No setting matches this text.');
 }
 function gsTabValid() {
     // a stored tab whose section no longer exists (spec change, gated
@@ -2874,6 +2920,7 @@ function renderGlobalSettings() {
     gsMarkSections();
     gsUpdateSaveBtn();
     renderDirtyList();
+    if (gsQuery) gsApplySearch();
     const clrB = document.getElementById('gs-discard');
     if (clrB) clrB.style.display = Object.keys(gsDirty).length ? '' : 'none';
 }

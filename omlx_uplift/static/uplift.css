@@ -1264,6 +1264,14 @@ header.top nav.tabs > .dd:last-child > .dd-btn { border-right: 0; }
     min-width: 200px;
 }
 .filterbar input[type="search"]:focus { outline: 1px solid var(--ink); }
+/* Usage page retention row: label text beside a short number well */
+.retention-row label { display: inline-flex; align-items: center; gap: 6px;
+    color: var(--dim); font: 300 12px/1 var(--sans); }
+.retention-row input[type="number"] { width: 64px; height: 28px; padding: 0 6px;
+    background: var(--field, transparent); border: 1px solid var(--edge); color: var(--ink);
+    border-radius: var(--radius); font: 400 12px/1 var(--mono); }
+.retention-row input[type="number"]:focus { outline: 1px solid var(--ink); }
+.retention-row .hint { font-size: 11px; }
 .filterbar label.row { display: inline-flex; align-items: center; gap: 6px;
     color: var(--dim); font: 300 12px/1 var(--sans); }
 
@@ -2392,6 +2400,19 @@ label.se-row.pending-restart > .se-ctl > select {
 /* persistent save bar under the settings form: CHANGES list above buttons */
 .savebar { display: block; border: 1px solid var(--edge); background: var(--card);
     padding: 0; margin-top: 4px; max-width: 1500px; margin-left: auto; margin-right: auto; }
+/* Server Settings: the save bar stays in view at the bottom of the window
+   while the form scrolls, so SAVE and the change list never sit 2000 px
+   below the field you just edited */
+#gs-savebar { position: sticky; bottom: 0; z-index: 6;
+    box-shadow: 0 -6px 14px rgba(0, 0, 0, .18); }
+/* Find-a-setting box at the right end of the section tabs */
+#gs-search { margin-left: auto; min-width: 220px; height: 32px; padding: 0 10px;
+    background: var(--field, transparent); border: 1px solid var(--edge); color: var(--ink);
+    border-radius: var(--radius); font: 400 12px/1 var(--mono); }
+#gs-search:focus { outline: 1px solid var(--ink); }
+#gs-body .gs-miss { display: none; }
+#gs-body.gs-noresults::after { content: attr(data-empty); display: block;
+    padding: 24px; color: var(--dim); text-align: center; }
 .savebar-row { display: flex; justify-content: flex-end; align-items: center;
     gap: 8px; padding: 8px 10px; }
 .changelist { border-bottom: 1px solid var(--edge); padding: 8px 10px;
@@ -2546,9 +2567,27 @@ label.se-row.pending-restart > .se-ctl > select {
 /* HUD-style segmented timespan picker; one row per chart card, each card
    owns its window (metricWin override over the global default). Square-cut
    chips match the cockpit chrome language. */
-.ts-row { display: flex; gap: 0; margin: 2px 0 8px; width: max-content;
+.ts-row, .bb-chips { display: flex; gap: 0; margin: 2px 0 8px; width: max-content;
     max-width: 100%; border: 1px solid var(--edge); overflow-x: auto;
     flex-wrap: nowrap; scrollbar-width: thin; }
+/* Board-wide chart window (status views only). Per-card chips fade in on
+   hover or keyboard focus; a card that picked its own window (.ts-own)
+   keeps them visible so the difference is never hidden. Touch screens
+   (no hover) keep every row visible. Opacity, not display: no reflow. */
+#board-bar { display: none; }
+html[data-tab="status"] body:not(.layout-editing) #board-bar {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    margin: -6px 0 10px; }
+#board-bar .bb-chips { margin: 0; }
+#board-bar .bb-label { font: 500 11px/1 var(--sans); text-transform: uppercase;
+    letter-spacing: 0.08em; color: var(--dim); }
+#board-bar .bb-hint { font-size: 11px; }
+@media (hover: hover) {
+    html[data-tab="status"] .card h2 .ts-row:not(.ts-own) {
+        opacity: 0; transition: opacity .15s ease; }
+    html[data-tab="status"] .card:hover h2 .ts-row,
+    html[data-tab="status"] .card:focus-within h2 .ts-row { opacity: 1; }
+}
 /* In-card header placement (user 2026-09-19): the picker lives INSIDE the
    h2 band, right of the title — the standalone full-width row under the
    header was a dead strip in 14 cards. margin-left:auto pushes it to the
