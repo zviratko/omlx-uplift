@@ -113,19 +113,9 @@
 
 <div class="popover" id="layout-pop" hidden>
     <h3 data-i18n="uplift.layout.title">Layout</h3>
-    <label><span data-i18n="uplift.layout.window">Chart window</span>
-        <select id="opt-window"></select></label>
     <label><span data-i18n="uplift.layout.interval">Poll interval</span>
         <select id="opt-interval"></select></label>
-    <label class="row"><input type="checkbox" id="opt-hide-debug"> <span data-i18n="uplift.layout.hide_debug">Hide DEBUG in logs</span></label>
     <label class="row"><input type="checkbox" id="opt-live-feed"> <span data-i18n="uplift.layout.live_feed">Live rate feed (2 Hz)</span></label>
-    <div class="row retention-row">
-        <label><span data-i18n="uplift.layout.retention_metrics">Metrics history (days)</span>
-            <input type="number" id="opt-retention-metrics" min="1" max="365" step="1" size="4"></label>
-        <label><span data-i18n="uplift.layout.retention_log">Request log (days)</span>
-            <input type="number" id="opt-retention-log" min="1" max="365" step="1" size="4"></label>
-    </div>
-    <p class="hint" id="retention-note" data-i18n="uplift.layout.retention_hint">How long the server keeps data. Changes apply at the next daily cleanup.</p>
     <div class="row buttons">
         <button id="btn-layout-reset" data-i18n="uplift.layout.reset">Reset layout</button>
     </div>
@@ -148,6 +138,14 @@
     <span class="lt-label tray-label" data-i18n="uplift.layout.tray_label">Available blocks</span>
     <span class="lt-empty" data-i18n="uplift.layout.tray_empty">All blocks are on the dashboard</span>
     <span class="lt-hint" data-i18n="uplift.layout.editing_hint">Drag blocks by their handle, resize from the edges, and remove blocks you do not need. Removed blocks wait in this tray.</span>
+</div>
+
+<!-- one chart window for the whole status board; a card may still pick its
+     own window from its header (shown on hover), and then keeps it -->
+<div id="board-bar" role="toolbar">
+    <span class="bb-label" data-i18n="uplift.layout.window">Chart window</span>
+    <div class="bb-chips" id="board-window"></div>
+    <span class="bb-hint dim" data-i18n="uplift.board.window_hint">Cards follow this window unless you pick another one on the card.</span>
 </div>
 
 <main id="grid" class="grid-stack">
@@ -327,6 +325,14 @@
 <section class="card wide page-card" data-id="usage-page" data-tab="usage" data-full="1"><div class="card-inner"><div class="card-frame"><div class="card-chrome"><div class="card-handle"><span class="hatch" data-icon="grip"></span><span data-i18n="uplift.tab.usage">Usage</span></div><button type="button" class="card-remove" data-icon="close" title="Remove from dashboard" data-i18n-title="uplift.layout.remove" aria-label="Remove from dashboard">×</button></div><div class="card-pad"><h2><span data-i18n="uplift.tab.usage">Usage</span>
             <span class="right"><select id="opt-usage-range" title="Range" data-i18n-title="uplift.usage.range"></select> <span id="usage-actions"></span><span id="usage-sub"></span></span></h2>
         <div class="card-body">
+            <!-- server-side retention: how long the data on this page is kept -->
+            <div class="filterbar retention-row">
+                <label><span data-i18n="uplift.layout.retention_metrics">Metrics history (days)</span>
+                    <input type="number" id="opt-retention-metrics" min="1" max="365" step="1" size="4"></label>
+                <label><span data-i18n="uplift.layout.retention_log">Request log (days)</span>
+                    <input type="number" id="opt-retention-log" min="1" max="365" step="1" size="4"></label>
+                <span class="hint dim" id="retention-note" data-i18n="uplift.layout.retention_hint">How long the server keeps data. Changes apply at the next daily cleanup.</span>
+            </div>
             <div class="pair" id="usage-tiles">
                 <div><div class="stat-value sz-22" id="v-u-req">—</div><div class="stat-label">requests</div></div>
                 <div><div class="stat-value sz-22" id="v-u-tok">—</div><div class="stat-label">total tokens</div></div>
@@ -357,6 +363,7 @@
                     <option>100</option><option selected>300</option><option>1000</option>
                 </select>
                 <label class="row"><input type="checkbox" id="logs-follow" checked> <span data-i18n="uplift.logs.follow">follow</span></label>
+                <label class="row"><input type="checkbox" id="opt-hide-debug"> <span data-i18n="uplift.layout.hide_debug">Hide DEBUG in logs</span></label>
                 <span class="spacer"></span>
                 <button class="se-btn" id="logs-dl">download</button>
             </div>

@@ -2187,8 +2187,6 @@ function fillSelect(sel, options, value) {
         sel.append(o);
     }
 }
-fillSelect($('opt-window'), C.LAYOUT_WINDOWS.map(s => [s, CH.windowLabel(s)]), layout.chartWindowSec);
-$('opt-window').onchange = e => CH.setGlobalWindow(Number(e.target.value));
 fillSelect($('opt-interval'), C.LAYOUT_INTERVALS.map(ms => [ms, `${ms / 1000} s`]), layout.intervalMs);
 $('opt-interval').onchange = e => { layout.intervalMs = Number(e.target.value); C.saveLayout(localStorage, layout); restartPolling(); };
 $('opt-hide-debug').checked = layout.logsHideDebug;
@@ -2249,8 +2247,7 @@ $('btn-layout-reset').onclick = () => {
     C.saveLayout(localStorage, layout);
     if (dashGrid) applyUpliftLayout(upLayout);
     renderTray();
-    fillSelect($('opt-window'), C.LAYOUT_WINDOWS.map(s => [s, CH.windowLabel(s)]), layout.chartWindowSec);
-    CH.renderCardTsRows(); CH.drawAllMetricCharts();
+    CH.renderCardTsRows(true); CH.drawAllMetricCharts();
     fillSelect($('opt-interval'), C.LAYOUT_INTERVALS.map(ms => [ms, `${ms / 1000} s`]), layout.intervalMs);
     $('opt-hide-debug').checked = layout.logsHideDebug;
     CH.markHistoryDirty();

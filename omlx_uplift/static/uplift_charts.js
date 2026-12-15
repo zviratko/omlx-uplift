@@ -922,7 +922,23 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeTsPop(); });
 
 let _tsRowNeedW = 0;   // cached natural width of the 8-chip row (measured once per locale/label pass)
+/* The board-wide window bar (#board-bar): one chip row bound to the global
+   default. Cards without their own window follow it. */
+function renderBoardBar() {
+    const host = document.getElementById('board-window');
+    if (!host) return;
+    host.textContent = '';
+    for (const sec of C.LAYOUT_WINDOWS) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'ts-chip' + (sec === layout.chartWindowSec ? ' on' : '');
+        b.textContent = windowLabel(sec);
+        b.onclick = () => setGlobalWindow(sec);
+        host.append(b);
+    }
+}
 function renderCardTsRows(force) {
+    renderBoardBar();
     // Metric headers wrap (CSS): chips that fit the CARD get a header line of
     // their own instead of collapsing; only chips wider than the whole card
     // become the ▾ button. Measuring against the title-line remainder (my
@@ -975,6 +991,9 @@ function renderCardTsRows(force) {
             continue;
         }
         row.classList.remove('ts-collapsed');
+        // a card with its own window keeps its chips visible on the board
+        // (the rest fade in on hover, see #board-bar in uplift.css)
+        row.classList.toggle('ts-own', layout.metricWin[id] !== undefined || !!cardZoom[id]);
         for (const sec of C.LAYOUT_WINDOWS) {
             const b = document.createElement('button');
             b.type = 'button'; b.className = 'ts-chip' + (!cardZoom[id] && sec === win ? ' on' : '');
