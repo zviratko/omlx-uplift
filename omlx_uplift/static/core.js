@@ -542,7 +542,10 @@ function fmtDuration(s) {
     if (m) return `${m}m ${s % 60}s`;
     return `${s}s`;
 }
-function fmtNumber(n) { return n === null ? '—' : Math.round(n).toLocaleString('en-US'); }
+// one formatter for every call: toLocaleString('en-US') builds a new one
+// each time, and this runs for every axis tick and counter repaint
+const _intFmt = new Intl.NumberFormat('en-US');
+function fmtNumber(n) { return n === null ? '—' : _intFmt.format(Math.round(n)); }
 
 /* ---------- i18n (classic pattern: catalog + t(key); {placeholder}
    interpolation; missing key falls back to the key itself, same as
