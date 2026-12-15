@@ -5,7 +5,7 @@ Rules (per PAT-0 design, do not loosen without a decision record):
   Line-number offsets are searched (git-apply style forward/backward), but
   ZERO fuzz: never apply a hunk whose context does not match exactly.
 - Byte-exact: operate on bytes, preserve CRLF/LF per line, preserve
-  trailing-newline presence (git "\ No newline at end of file" markers).
+  trailing-newline presence (git "\\ No newline at end of file" markers).
 - Path safety: targets must resolve inside the tree root after normpath;
   reject '..', absolute paths, symlink escapes, and anything under
   ``omlx_uplift/`` (uplift never patches itself).

@@ -34,15 +34,17 @@ class RetentionRequest(BaseModel):
     log_days: int | None = None
 
 
+# Plain def: FastAPI runs these in its threadpool, so the store lock they
+# take never blocks the event loop.
 @api_router.get("/retention")
-async def get_retention(is_admin: bool = Depends(require_admin)):
+def get_retention(is_admin: bool = Depends(require_admin)):
     from ..store import get_store
 
     return get_store().retention()
 
 
 @api_router.post("/retention")
-async def set_retention(
+def set_retention(
     req: RetentionRequest, is_admin: bool = Depends(require_admin)
 ):
     from ..store import get_store

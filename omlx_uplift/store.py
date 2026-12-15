@@ -961,7 +961,7 @@ class MetricsStore:
                     self._conn.execute("VACUUM")
                 finally:
                     self._conn.isolation_level = ""
-            after = self._conn.execute("PRAGMA page_count").fetchone()[0]
+                after = self._conn.execute("PRAGMA page_count").fetchone()[0]
         except sqlite3.Error as exc:   # e.g. disk full: keep old stats, retry tomorrow
             log.warning("uplift store: VACUUM failed: %s", exc)
             return False
@@ -1275,7 +1275,7 @@ class MetricsStore:
         TTL. A just-loaded model appears within one TTL+tick, same bound
         the HIST-1 alien cache already carries."""
         t0 = time.time() - window_s
-        ck = (prefix, round(window_s))
+        ck = (prefix, round(window_s), instance)
         now = time.monotonic()
         with self._keys_lock:
             ent = self._keys_cache.get(ck)

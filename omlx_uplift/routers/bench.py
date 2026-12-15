@@ -26,7 +26,7 @@ import logging
 from fastapi import Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
-from .base import api_router, engine_pool, require_admin
+from .base import api_router, engine_pool, read_json_object, require_admin
 from .. import (accuracy_engine, bench_engine, bench_history, bench_prefill,
                 bench_queue, context_engine, decision_engine, embed_engine)
 
@@ -102,7 +102,7 @@ async def bench_history_list(surface: str,
 @api_router.post("/bench/history/clear")
 async def bench_history_clear(request: Request,
                               is_admin: bool = Depends(require_admin)):
-    body = await request.json()
+    body = await read_json_object(request)
     surface = str((body or {}).get("surface") or "")
     if surface not in bench_history.RUN_SURFACES:
         raise HTTPException(status_code=400,
@@ -190,7 +190,7 @@ async def bench_accuracy_add(request: Request, is_admin: bool = Depends(require_
     pool = engine_pool()
     if pool is None:
         raise HTTPException(status_code=503, detail="Engine pool not initialized")
-    body = await request.json()
+    body = await read_json_object(request)
     upload = bool((body or {}).pop("upload", False))
     try:
         # IN-TYPE queue stays classic's (accuracy_engine.queue_add appends
@@ -242,7 +242,7 @@ async def bench_context_start(request: Request, is_admin: bool = Depends(require
     pool = engine_pool()
     if pool is None:
         raise HTTPException(status_code=503, detail="Engine pool not initialized")
-    body = await request.json()
+    body = await read_json_object(request)
     # GLOBAL BENCH QUEUE: any other bench (any kind, classic accuracy queue
     # included) holding the engine turns this click into a queue entry.
     if await bench_queue.busy_check("context"):
@@ -280,7 +280,7 @@ async def bench_prefill_start(request: Request,
     pool = engine_pool()
     if pool is None:
         raise HTTPException(status_code=503, detail="Engine pool not initialized")
-    body = await request.json()
+    body = await read_json_object(request)
     try:
         # pure shape check FIRST: garbage is a 400, never a claim on the
         # engine (embed_engine / decision_engine precedent)
@@ -315,7 +315,7 @@ async def bench_ane_start(request: Request, is_admin: bool = Depends(require_adm
     pool = engine_pool()
     if pool is None:
         raise HTTPException(status_code=503, detail="Engine pool not initialized")
-    body = await request.json()
+    body = await read_json_object(request)
     try:
         return await context_engine.ane_start(body or {}, pool)
     except context_engine.Conflict as e:
@@ -342,7 +342,7 @@ async def bench_ane_apply(tuning_id: str, request: Request,
     run = context_engine.ane_get(tuning_id)
     if run is None:
         raise HTTPException(status_code=404, detail=f"ANE tuning not found: {tuning_id}")
-    body = await request.json()
+    body = await read_json_object(request)
     recommendation = (body or {}).get("recommendation")
     if not recommendation:
         raise HTTPException(status_code=400, detail="recommendation body required")
@@ -381,7 +381,7 @@ async def bench_embed_start(request: Request, is_admin: bool = Depends(require_a
     pool = engine_pool()
     if pool is None:
         raise HTTPException(status_code=503, detail="Engine pool not initialized")
-    body = await request.json()
+    body = await read_json_object(request)
     try:
         # pure shape check FIRST: garbage is a 400, never a queue entry
         embed_engine.validate_body(body or {})
@@ -472,7 +472,7 @@ async def bench_decision_models(is_admin: bool = Depends(require_admin)):
 
 @api_router.post("/bench/decision/start")
 async def bench_decision_start(request: Request, is_admin: bool = Depends(require_admin)):
-    body = await request.json()
+    body = await read_json_object(request)
     try:
         # pure (manifest-only) check FIRST: garbage is a 400, never a queue
         # entry — start() repeats it, and validate_body touches no engine.
@@ -543,7 +543,7 @@ async def bench_start(request: Request, is_admin: bool = Depends(require_admin))
     pool = engine_pool()
     if pool is None:
         raise HTTPException(status_code=503, detail="Engine pool not initialized")
-    body = await request.json()
+    body = await read_json_object(request)
     upload = bool((body or {}).pop("upload", False))
     # cache-off flags: uplift-only keys, popped before the classic
     # BenchmarkRequest is ever built (the engine receives them as kwargs)

@@ -111,8 +111,8 @@ async def delete_model_settings_route(
 
 
 @api_router.get("/models/{model_id}/deferred-settings")
-async def get_deferred_settings_route(model_id: str,
-                                      is_admin: bool = Depends(require_admin)):
+def get_deferred_settings_route(model_id: str,
+                                is_admin: bool = Depends(require_admin)):
     from ..store import get_store
 
     return {"id": model_id,
@@ -131,13 +131,13 @@ async def put_deferred_settings_route(model_id: str, request: Request,
     settings = body.get("settings") if isinstance(body, dict) else None
     if not isinstance(settings, dict):
         raise HTTPException(status_code=400, detail="settings object expected")
-    get_store().set_deferred_settings(model_id, settings)
+    await asyncio.to_thread(get_store().set_deferred_settings, model_id, settings)
     return {"id": model_id, "settings": settings}
 
 
 @api_router.delete("/models/{model_id}/deferred-settings")
-async def delete_deferred_settings_route(model_id: str,
-                                         is_admin: bool = Depends(require_admin)):
+def delete_deferred_settings_route(model_id: str,
+                                   is_admin: bool = Depends(require_admin)):
     from ..store import get_store
 
     get_store().clear_deferred_settings(model_id)

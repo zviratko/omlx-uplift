@@ -119,7 +119,7 @@ from starlette.background import BackgroundTask
 
 from .. import say_engine
 from .. import tts_cache
-from .base import api_router, page_router, require_admin
+from .base import api_router, page_router, read_json_object, require_admin
 
 _log = logging.getLogger("omlx_uplift.voices")
 
@@ -788,9 +788,7 @@ async def voices_design(request: Request, _auth=Depends(require_admin)):
     raw WAV (the client then stores it as an ordinary clone voice's
     reference clip — the card's own 'Voice Design then Clone' workflow,
     no fine-tuning, no training framework)."""
-    raw = await request.json()
-    if not isinstance(raw, dict):
-        raise HTTPException(status_code=400, detail="JSON object required")
+    raw = await read_json_object(request)
     model = str(raw.get("model") or "").strip()
     instruct = str(raw.get("instruct") or "").strip()[:MAX_INSTRUCT_CHARS]
     if not model:
@@ -949,9 +947,7 @@ async def voices_say_limits(request: Request, _auth=Depends(require_admin)):
     speaks; the one knob is the OMLX_SAY_MAX_AUDIO_MB environment. A stray
     'max_audio_mb' from an older panel is ignored. Values are cleaned, never
     trusted."""
-    raw = await request.json()
-    if not isinstance(raw, dict):
-        raise HTTPException(status_code=400, detail="JSON object required")
+    raw = await read_json_object(request)
     store = _load()
     if "chunk_chars" in raw:
         store["say_chunk_chars"] = say_engine.clean_chunk_chars(raw["chunk_chars"])
@@ -972,9 +968,7 @@ async def voices_say_preferred(request: Request, _auth=Depends(require_admin)):
     with that voice instead of falling through to the language default.
     An empty identifier clears the mark. One voice per language; marking
     a second voice in the same language replaces the first."""
-    raw = await request.json()
-    if not isinstance(raw, dict):
-        raise HTTPException(status_code=400, detail="JSON object required")
+    raw = await read_json_object(request)
     locale = say_engine._norm_locale(str(raw.get("locale") or "").strip())
     if not locale:
         raise HTTPException(status_code=400, detail="'locale' is required")
@@ -1010,9 +1004,7 @@ async def voices_say_chat(request: Request, _auth=Depends(require_admin)):
     on=false removes that store entry; the system voice itself is
     untouched. Idempotent both ways; validation mirrors POST /voices (the
     voice must be installed on THIS Mac)."""
-    raw = await request.json()
-    if not isinstance(raw, dict):
-        raise HTTPException(status_code=400, detail="JSON object required")
+    raw = await read_json_object(request)
     addr = str(raw.get("identifier") or "").strip()
     on = bool(raw.get("on"))
     if not addr:
@@ -1059,9 +1051,7 @@ async def voices_say_speech(request: Request, _auth=Depends(require_admin)):
     """Audition a system voice from the tab before saving anything.
     Body {name, input?}: the default text is the voice's OWN greeting
     from the roster — every voice introduces itself in its own language."""
-    raw = await request.json()
-    if not isinstance(raw, dict):
-        raise HTTPException(status_code=400, detail="JSON object required")
+    raw = await read_json_object(request)
     name = str(raw.get("name") or "").strip()
     v = await asyncio.to_thread(say_engine.resolve, name)
     if v is None and name:
@@ -1130,9 +1120,7 @@ async def voices_tts_defaults_set(request: Request,
     but otherwise verbatim — 'cs-CZ' and 'CS-cz' are different strings
     to an engine's language table and this server plays no language
     police. Unknown body keys are ignored, never stored."""
-    raw = await request.json()
-    if not isinstance(raw, dict):
-        raise HTTPException(status_code=400, detail="JSON object required")
+    raw = await read_json_object(request)
     model = str(raw.get("model") or "").strip()[:MAX_TTS_MODEL_CHARS]
     if not model:
         raise HTTPException(status_code=400, detail="'model' is required")
@@ -1167,9 +1155,7 @@ async def voices_tts_speak(request: Request, _auth=Depends(require_admin)):
     synthesis failure: vanilla's honest HTTPExceptions propagate through
     the seam unchanged (same 404/502 semantics as every speech route),
     and a server without the audio module answers the seam's 503."""
-    raw = await request.json()
-    if not isinstance(raw, dict):
-        raise HTTPException(status_code=400, detail="JSON object required")
+    raw = await read_json_object(request)
     model = str(raw.get("model") or "").strip()
     if not model:
         raise HTTPException(status_code=400, detail="model is required")
@@ -1195,9 +1181,7 @@ async def voices_tts_speak(request: Request, _auth=Depends(require_admin)):
 @api_router.post("/voices")
 @_store_writer
 async def voices_create(request: Request, _auth=Depends(require_admin)):
-    raw = await request.json()
-    if not isinstance(raw, dict):
-        raise HTTPException(status_code=400, detail="JSON object required")
+    raw = await read_json_object(request)
     store = _load()
     if len(store["voices"]) >= MAX_VOICES:
         raise HTTPException(status_code=507,
@@ -1283,9 +1267,7 @@ async def voices_create(request: Request, _auth=Depends(require_admin)):
 @_store_writer
 async def voices_update(vid: str, request: Request,
                         _auth=Depends(require_admin)):
-    raw = await request.json()
-    if not isinstance(raw, dict):
-        raise HTTPException(status_code=400, detail="JSON object required")
+    raw = await read_json_object(request)
     store = _load()
     v = _find(store, vid)
     if not v:
@@ -1370,9 +1352,7 @@ def _cache_owner(raw: dict):
 
 @api_router.post("/voices/speech")
 async def voices_speech(request: Request, _auth=Depends(require_admin)):
-    raw = await request.json()
-    if not isinstance(raw, dict):
-        raise HTTPException(status_code=400, detail="JSON object required")
+    raw = await read_json_object(request)
     text = str(raw.get("input") or "")
     if not text.strip():
         raise HTTPException(status_code=400, detail="'input' must not be empty")
@@ -1485,9 +1465,7 @@ async def voices_transcribe(request: Request, _auth=Depends(require_admin)):
     the answer — the user still confirms/edits it, because cloning quality
     depends on the transcript matching the clip EXACTLY (vanilla rule:
     ref_text ships with every synth)."""
-    raw = await request.json()
-    if not isinstance(raw, dict):
-        raise HTTPException(status_code=400, detail="JSON object required")
+    raw = await read_json_object(request)
     model = str(raw.get("model") or "").strip()
     if not model:
         raise HTTPException(status_code=400, detail="STT model is required")
@@ -1509,9 +1487,7 @@ async def voices_transcribe(request: Request, _auth=Depends(require_admin)):
 @api_router.post("/voices/preview")
 async def voices_preview(request: Request, _auth=Depends(require_admin)):
     """Ad-hoc synth for the ADD form before anything is stored."""
-    raw = await request.json()
-    if not isinstance(raw, dict):
-        raise HTTPException(status_code=400, detail="JSON object required")
+    raw = await read_json_object(request)
     b64 = raw.get("ref_audio_b64") or ""
     try:
         data = base64.b64decode(b64, validate=True) if b64 else b""
@@ -1615,7 +1591,10 @@ async def _infer_auth(request: Request) -> bool:
 async def _std_body(request: Request) -> dict:
     ctype = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
     if ctype == "application/json":
-        b = await request.json()
+        try:
+            b = await request.json()
+        except ValueError:
+            raise HTTPException(status_code=400, detail="invalid JSON body")
         return b if isinstance(b, dict) else {}
     form = await request.form()          # urlencoded AND multipart
     out = {}

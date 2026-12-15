@@ -350,13 +350,12 @@ async def requests_stats(window: str = "1h",
     store = get_collector().store
 
     def query():
-        # requests rows are tiny (retention-capped); read under the store's
-        # own lock — the collector thread writes on the same connection.
+        # Per-thread read-only WAL connection: never waits on the
+        # collector's write lock (purge, VACUUM).
         t0 = time.time() - window_s
-        with store._lock:
-            return store._conn.execute(
-                "SELECT state, prompt_tokens, completion_tokens, first_token_ms"
-                " FROM requests WHERE ts_end >= ?", (t0,)).fetchall()
+        return store._get_rconn().execute(
+            "SELECT state, prompt_tokens, completion_tokens, first_token_ms"
+            " FROM requests WHERE ts_end >= ?", (t0,)).fetchall()
 
     def pct(vals, p):
         if not vals:

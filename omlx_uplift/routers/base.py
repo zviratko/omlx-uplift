@@ -71,6 +71,21 @@ api_router = APIRouter(dependencies=[Depends(_no_api_cache)])
 GZIP_MIN_BYTES = 1024
 
 
+async def read_json_object(request: Request) -> dict:
+    """Request body as a JSON object. Malformed JSON or a non-object body
+    is the client's error: 400, never a 500 traceback. JSON null reads as
+    an empty object."""
+    try:
+        body = await request.json()
+    except ValueError:
+        raise HTTPException(status_code=400, detail="invalid JSON body")
+    if body is None:
+        return {}
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=400, detail="JSON object required")
+    return body
+
+
 def gzip_or_json(payload, request=None, accept_encoding: str = "") -> Response:
     """Serialize PAYLOAD and answer with gzip when the client accepts it.
 
