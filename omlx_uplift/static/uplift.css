@@ -990,6 +990,13 @@ main.grid-stack > .grid-stack-item > .grid-stack-item-content > .card-frame.fill
 .se-profs { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px;
     border-bottom: 1px solid var(--edge); background: var(--card); }
 .se-profs:empty { display: none; }
+/* UX 2026-12b: profile and template management folds behind one line; the
+   tab strip above already switches profiles. Open state is remembered. */
+.se-profs-toggle { align-self: flex-start; background: transparent; border: 0;
+    padding: 2px 0; color: var(--dim); font: 500 10px/1.4 var(--mono);
+    letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; }
+.se-profs-toggle:hover, .se-profs-toggle:focus-visible { color: var(--ink); }
+.se-profs.collapsed > :not(.se-profs-toggle) { display: none; }
 .se-profs .se-prof-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .se-profs select, .se-profs input { font: 400 11px var(--mono); }
 .se-profs .se-prof-name { flex: 1; min-width: 120px; background: transparent;
@@ -2125,8 +2132,13 @@ section[data-id="about-page"] .card-body { max-width: 1180px; margin-inline: aut
    dashboard; labels are UPPERCASE (user request) */
 .admin-table .act { min-width: 74px; text-align: center; font-weight: 500;
     letter-spacing: 0.05em; }
-.admin-table .act.danger { color: var(--red); border-color: var(--red); }
-.admin-table .act.danger:hover { background: var(--red); color: #fff; }
+/* UX 2026-12b: with 40+ models every row printed two red DELETE buttons
+   (plus a red EDIT in red-accent skins): the list read as one big alarm.
+   Delete buttons stay in place but are quiet until pointed at or focused;
+   they turn red only on the button itself. */
+.admin-table .act.danger { color: var(--dim); border-color: var(--edge); }
+.admin-table .act.danger:hover, .admin-table .act.danger:focus-visible {
+    background: var(--red); border-color: var(--red); color: #fff; }
 .admin-table .sec-div {
     width: 100%; padding: 12px 2px 4px; font: 500 10px/1.4 var(--sans);
     text-transform: uppercase; letter-spacing: 0.12em; color: var(--dim);

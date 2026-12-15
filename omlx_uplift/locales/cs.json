@@ -227,6 +227,8 @@
  "uplift.gs.model.hf_cache_desc": "Opětovně použít stažené modely z lokální cache HF.",
  "uplift.gs.model.hf_path_label": "Cesta k cache HF",
  "uplift.gs.model.hf_token_cleared": "Token Hugging Face byl odstraněn.",
+ "uplift.se.manage_fold": "Správa profilů a šablon ({p} profilů, {t} šablon)",
+ "uplift.se.save_current_as": "uložit aktuální jako…",
  "uplift.gs.search_none": "Tomuto textu neodpovídá žádné nastavení.",
  "uplift.gs.search_ph": "Najít nastavení…",
  "uplift.board.window_hint": "Karty používají toto okno, pokud na kartě nevyberete jiné.",

@@ -227,6 +227,8 @@
  "uplift.gs.model.hf_cache_desc": "로컬 HF 캐시에서 다운로드한 모델을 재사용합니다.",
  "uplift.gs.model.hf_path_label": "HF 캐시 경로",
  "uplift.gs.model.hf_token_cleared": "Hugging Face 토큰을 삭제했습니다.",
+ "uplift.se.manage_fold": "프로필 및 템플릿 관리 (프로필 {p}개, 템플릿 {t}개)",
+ "uplift.se.save_current_as": "현재 설정을 다른 이름으로 저장…",
  "uplift.gs.search_none": "이 텍스트와 일치하는 설정이 없습니다.",
  "uplift.gs.search_ph": "설정 찾기…",
  "uplift.board.window_hint": "카드에서 다른 기간을 고르지 않으면 카드는 이 기간을 따릅니다.",

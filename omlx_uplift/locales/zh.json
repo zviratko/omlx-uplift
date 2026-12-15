@@ -227,6 +227,8 @@
  "uplift.gs.model.hf_cache_desc": "复用本地 HF 缓存中已下载的模型。",
  "uplift.gs.model.hf_path_label": "HF 缓存路径",
  "uplift.gs.model.hf_token_cleared": "已删除 Hugging Face 令牌。",
+ "uplift.se.manage_fold": "管理配置文件和模板（{p} 个配置文件，{t} 个模板）",
+ "uplift.se.save_current_as": "将当前设置另存为…",
  "uplift.gs.search_none": "没有与此文本匹配的设置。",
  "uplift.gs.search_ph": "查找设置…",
  "uplift.board.window_hint": "除非在卡片上另选，卡片都使用此时间窗口。",

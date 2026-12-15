@@ -407,6 +407,27 @@ async function seLoadProfiles(model, host) {
     try { profs = (await MM_GLUE.fetchJson(`${API}/uplift/api/models/${encodeURIComponent(model)}/profiles`)).profiles || []; } catch (_) {}
     host.textContent = '';
     MM_DATA.profiles = profs;
+    // UX 2026-12b: one fold line for the management rows below
+    const fold = document.createElement('button');
+    fold.type = 'button'; fold.className = 'se-profs-toggle';
+    const OPEN_KEY = 'uplift.se.manage_open';
+    let open = false;
+    try { open = localStorage.getItem(OPEN_KEY) === '1'; } catch (_) {}
+    const paintFold = () => {
+        host.classList.toggle('collapsed', !open);
+        fold.setAttribute('aria-expanded', String(open));
+        fold.textContent = (open ? '\u25be ' : '\u25b8 ')
+            + C.tf('uplift.se.manage_fold', 'Manage profiles and templates ({p} profiles, {t} templates)')
+                .replace('{p}', profs.length)
+                .replace('{t}', MM_DATA.templates ? MM_DATA.templates.length : 0);
+    };
+    fold.onclick = () => {
+        open = !open;
+        try { localStorage.setItem(OPEN_KEY, open ? '1' : '0'); } catch (_) {}
+        paintFold();
+    };
+    host.append(fold);
+    paintFold();
     const oldPt = null;
     const row = document.createElement('div');
     row.className = 'se-prof-row';
@@ -456,7 +477,7 @@ async function seLoadProfiles(model, host) {
     function paintArm() {
         delB.textContent = armed
             ? C.tf('models.manager.delete_yes', 'Yes')
-            : 'Delete';
+            : C.tf('modal.model_settings.profiles.delete', 'Delete');
         delB.classList.toggle('danger', !!armed);
         noB.hidden = !armed;
     }
@@ -488,7 +509,7 @@ async function seLoadProfiles(model, host) {
     dlg.className = 'se-pedit'; dlg.hidden = true;
     editB.onclick = () => seProfileEditDialog(dlg, model, host, sel.value);
     const saveAs = document.createElement('input');
-    saveAs.type = 'text'; saveAs.placeholder = 'save current as…'; saveAs.className = 'se-prof-name';
+    saveAs.type = 'text'; saveAs.placeholder = C.tf('uplift.se.save_current_as', 'save current as…'); saveAs.className = 'se-prof-name';
     const saveB = document.createElement('button'); saveB.className = 'se-btn'; saveB.textContent = C.tf('modal.model_settings.profiles.save', 'Save');
     // FE-2: private `write` closure deleted — it was a fetchJson clone
     // with worse error messages (no url, no err.status). All five call
@@ -532,6 +553,7 @@ async function seLoadProfiles(model, host) {
     let tpls = [];
     try { tpls = (await MM_GLUE.fetchJson(`${API}/admin/api/profile-templates`)).templates || []; } catch (_) {}
     MM_DATA.templates = tpls;
+    paintFold();
     // Bundled global presets (same source as the classic editor's preset
     // menu: /admin/static/omlx_preset.json), cached 1 day like classic does.
     if (!MM_DATA.presets) {
