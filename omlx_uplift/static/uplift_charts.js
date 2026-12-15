@@ -1550,13 +1550,15 @@ function metricFetch(id, force) {
                 // hold; a hole (missed ticks — sleep, lease race) trips
                 // tailBreak so the NEXT fetch is full and repairs it.
                 let gap = false;
+                // ts is epoch SECONDS here: a hole is > 180 s between points.
+                // A key that was known but empty and now gets points is not
+                // a hole (sparse keys like embedding/mtp start that way).
                 for (const [k, pts] of Object.entries(map)) {
                     if (!Array.isArray(pts)) continue;
                     const cur = cache.data[k] || (cache.data[k] = []);
                     for (const p of pts) {
-                        if (!cur.length) { if (k in cache.data) gap = true; }
-                        else if (p.ts <= cur[cur.length - 1].ts) continue;
-                        else if (p.ts - cur[cur.length - 1].ts > 3 * 60_000) gap = true;
+                        if (cur.length && p.ts <= cur[cur.length - 1].ts) continue;
+                        if (cur.length && p.ts - cur[cur.length - 1].ts > 180) gap = true;
                         cur.push(p);
                     }
                 }
@@ -1748,7 +1750,7 @@ function drawMetricChart(id) {
     // when no block-aware-cache engine is resident). Saying 'live' over an
     // empty plot reads as "metric is alive and zero" — say it instead.
     const anyPts = metricServes(e.def).some(s => (cache.data[s.key] || []).length);
-    if (!anyPts) bits.push(C.tf('uplift.explore.no_data', 'no data in window'));
+    if (!anyPts && !liveUsed) bits.push(C.tf('uplift.explore.no_data', 'no data in window'));
     else if (smoothed) bits.push(C.tf('uplift.explore.smoothed', 'smoothed'));
     e.noteEl.textContent = bits.length ? bits.join(' · ') : 'live';
 }

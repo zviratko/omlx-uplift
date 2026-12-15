@@ -130,8 +130,9 @@ function _celebrateNow(text, tone) {
 }
 let _celebDrainTimer = 0;
 function flushCelebrations() {
-    if (document.hidden || !_celebPending.length) return;
-    clearTimeout(_celebDrainTimer);
+    // One drain at a time: mousemove fires constantly, and restarting the
+    // interval on every event delayed the drain until the mouse stopped.
+    if (document.hidden || !_celebPending.length || _celebDrainTimer) return;
     _celebDrainTimer = setInterval(() => {
         if (document.hidden) return;         // user left again: pause mid-burst
         const item = _celebPending.shift();

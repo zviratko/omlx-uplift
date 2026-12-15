@@ -137,7 +137,7 @@ test('the idle flag resets even when a draw throws', () => {
 test('wiring: the live frame path and the 60 s loop use the idle path', () => {
     const boot = fs.readFileSync(path.join(STATIC_DIR, 'uplift_boot.js'), 'utf8');
     assert.match(boot, /_lfCardsAt = now; CH\.drawAllMetricCharts\(true\);/);
-    assert.match(boot, /currentTab\(\) === 'status'\) CH\.drawAllMetricCharts\(true\); \}, 60_000\);/);
+    assert.match(boot, /boardVisible\(\)\) CH\.drawAllMetricCharts\(true\); \}, 60_000\);/);
     assert.match(SRC, /_observeCard\(sec\);/, 'cards must be registered with the viewport observer');
     const pop = fs.readFileSync(path.join(STATIC_DIR, 'uplift_popout.js'), 'utf8');
     assert.match(pop, /isOpen\(id\) \{ return !!\(popout && popout\.id === id\); \}/);

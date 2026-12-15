@@ -26,6 +26,18 @@ const layout = window.Uplift.state.layout;
 const { fetchJson, applyPrefs, loadLocale, applyTab, restartPolling,
         pollStats, pollGatewayInfo, renderTasks, loadSkins, renderSkinsMenu,
         currentTab, currentSub, boardVisible, paintGenTile } = window.Uplift._bootGlue;
+/* Open the live stream FIRST: the browser holds ~6 connections per origin
+   over HTTP/1.1 and boot fires ~20 fetches; issued last, the stream (and
+   with it the first live points and stats) queued behind all of them.
+   Frames are handled only after this script finishes, so every onFrame /
+   onStats listener registered below is in place by then. */
+if (layout.liveFeed) {
+    // LIVE-GZ (user 2026-11-02): the stream's first frame already replays
+    // the whole ring, so the one-shot /metrics/live snapshot is only for
+    // browsers without EventSource - fetching both loaded ~500 KB twice.
+    if (window.EventSource) LF.connect();
+    else LF.probe(fetchJson);
+}
 fetchJson(`${API}/admin/api/device-info`).then(d => {
     // RAM is sold decimal but reported by the OS in binary; Apple's own
     // instruments say GiB (32 GB modules = 32 GiB on Apple Silicon).
@@ -239,9 +251,11 @@ CH.drawAllMetricCharts();
 // (POLL-BATCH), values on the wire rounded to 6 sig digits (SQUEEZE).
 // Tab entry redraws immediately (uplift.js applyTab).
 // CARD-IDLE: idle path (true) - off-screen and unchanged cards are skipped.
-setInterval(() => { if (!document.hidden && currentTab() === 'status') CH.drawAllMetricCharts(true); }, 60_000);
+setInterval(() => { if (!document.hidden && boardVisible()) CH.drawAllMetricCharts(true); }, 60_000);
 UUP.initUsageRange();   // seeds the range select now that glue helpers exist
-UUP.pollUsage(); UUP.pollLogs();
+// Usage and Logs load on tab entry (applyTab); at boot only when shown.
+if (currentTab() === 'usage') UUP.pollUsage();
+if (currentTab() === 'logs') UUP.pollLogs();
 FE.connectEventStream();
 /* FAST-1: live display feed (2 Hz SSE, memory-only server side). HANG-1:
    the boot connects are focus-gated INSIDE connect() — a tab opened in the
@@ -255,7 +269,7 @@ FE.connectEventStream();
    skip the store fetch — metricFetch's TTL still gates server hits. */
 let _lfMainPending = false, _lfCardsAt = 0;
 LF.onFrame(() => {
-    if (document.hidden || currentTab() !== 'status') return;
+    if (document.hidden || !boardVisible()) return;
     if (_lfMainPending) return;
     _lfMainPending = true;
     requestAnimationFrame(() => {
@@ -269,13 +283,6 @@ LF.onFrame(() => {
         if (now - _lfCardsAt >= 900) { _lfCardsAt = now; CH.drawAllMetricCharts(true); }
     });
 });
-if (layout.liveFeed) {
-    // LIVE-GZ (user 2026-11-02): the stream's first frame already replays
-    // the whole ring, so the one-shot /metrics/live snapshot is only for
-    // browsers without EventSource - fetching both loaded ~500 KB twice.
-    if (window.EventSource) LF.connect();
-    else LF.probe(fetchJson);
-}
 setInterval(pollGatewayInfo, 10000);
 /* FEED-1 fallback + ACT-SLEEP-1 watchdog, slowed by POLL-BATCH-2 (user:
    "polling of requests" seen while a tab was unfocused): the requests
