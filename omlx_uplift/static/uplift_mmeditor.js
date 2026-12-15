@@ -2109,10 +2109,15 @@ function renderAne(container, g) {
     let seDualRow = null, seQGateRow = null, seGdnRow = null, seCpuRow = null;
     // UX-2: the whole ANE family is always rendered, greyed until its
     // master switch flips — no re-render, controls keep their places
-    g.append(seBind('bool', 'qwen35_ane_prefill_enabled', {
-        label: k2 ? 'K2 ANE Prompt Processing' : 'Qwen ANE Prompt Processing',
-        hint: k2 ? 'Use ANE for K2 prompt processing, including MoVA. Decode stays on GPU.'
-                 : 'Split eligible Qwen 3.5/3.6/3.8 prompt-processing work across both ANEs and the GPU.' }));
+    // SYNC-1 run 61 (upstream 1cccd00a #6434): classic merged the qwen and
+    // k2 sections under one label ('ANE Acceleration') and moved it plus the
+    // causal pair onto catalog keys; the rows ride classic's keys so every
+    // locale translates through the mounted catalog.
+    const aneMasterRow = seBind('bool', 'qwen35_ane_prefill_enabled', {
+        label: C.tf('modal.model_settings.qwen_ane', 'ANE Acceleration'),
+        hint: C.tf('modal.model_settings.qwen_ane_hint',
+            'Use the Apple Neural Engine to process long prompts.') });
+    g.append(aneMasterRow);
     const sbA = seGate(seGatedDiv('se-sub'), 'qwen35_ane_prefill_enabled');
     g.append(sbA);
     sbA.append(seBind('number', 'qwen35_ane_prefill_sequence_length',
@@ -2132,16 +2137,20 @@ function renderAne(container, g) {
         // SYNC-1 run 59 (upstream 8599069c #6414): classic's causal 2-chunk
         // pipeline switch. Turning it on forces dual ANE + GDN on and CPU
         // sharing + fused MLP off (classic's click handler); turning it off
-        // drops the attn pair. Labels are hardcoded EN because classic
-        // hardcodes them in _modal_model_settings.html - no catalog key.
+        // drops the attn pair. SYNC-1 run 61 (upstream 1cccd00a #6434):
+        // classic moved both rows onto catalog keys - the labels ride them.
         sbA.append(seBind('bool', 'qwen35_ane_prefill_causal_pipeline', {
-            label: 'Causal 2-Chunk Pipeline',
-            hint: 'Stagger two adjacent prompt blocks across both ANEs and GPU (requires dual ANE + GDN; mutually exclusive with CPU sharing). Allows MLP on ANE up to 1.0.',
+            label: C.tf('modal.model_settings.qwen_ane_pipeline',
+                'Process two blocks together'),
+            hint: C.tf('modal.model_settings.qwen_ane_pipeline_hint',
+                'Uses both ANEs and GDN. CPU sharing and fused down projection are disabled.'),
             onChange: () => seAneCausalSync() }));
         const qgBox = seGate(seGatedDiv('se-sub'), 'qwen35_ane_prefill_causal_pipeline');
         seQGateRow = seBind('bool', 'qwen35_ane_prefill_attn_q_gate', {
-            label: 'Offload Attention Q-Gate to ANE',
-            hint: 'Overlap Full-Attention q_proj gate projections on ANE during causal 2-chunk prefill.' });
+            label: C.tf('modal.model_settings.qwen_ane_gate',
+                'Run attention Q-gate on ANE'),
+            hint: C.tf('modal.model_settings.qwen_ane_gate_hint',
+                'Move the attention gate calculation to the ANE.') });
         qgBox.append(seQGateRow);
         sbA.append(qgBox);
     }
@@ -2178,12 +2187,20 @@ function renderAne(container, g) {
     // fused MLP (fused_down has no uplift row; the key still rides the save
     // payload); OFF drops the attn pair. dual_ane and cpu_enabled then read
     // disabled + dimmed, exactly like classic's :disabled/opacity-40 rows.
+    // SYNC-1 run 61 (upstream 1cccd00a #6434): classic added :disabled to
+    // the GDN switch too - the lock list grows to match.
     function seAneCausalLock(on) {
         for (const row of [seDualRow, seCpuRow]) {
             if (!row) continue;
             const inp = row.querySelector('input');
             if (inp) inp.disabled = on;
             row.classList.toggle('se-off', on);
+        }
+        // classic's gdn row reads :disabled only, no dim (the fraction knobs
+        // under it stay editable while causal forces GDN on)
+        if (seGdnRow) {
+            const gi = seGdnRow.querySelector('input');
+            if (gi) gi.disabled = on;
         }
     }
     function seAneCausalSync() {
@@ -2222,6 +2239,24 @@ function renderAne(container, g) {
     sbA.addEventListener('change',
         () => seAneCausalLock(seValues.qwen35_ane_prefill_causal_pipeline === true));
     seAneCausalLock(seValues.qwen35_ane_prefill_causal_pipeline === true);
+    // SYNC-1 run 61 (upstream 1cccd00a #6434): classic made the A8 INT8
+    // prefill switch and the ANE master mutually exclusive in the UI. The
+    // server has rejected the pair since #5155 (model_settings raises when
+    // both are True) and clears a8 on load, so stored settings never carry
+    // it; the lock stops the operator from queuing it. Classic's extra
+    // master disable while a TUNE runs lives on the bench page here, so it
+    // has no editor mirror.
+    const a8Row = document.querySelector(
+        '#se-fields [data-key="a8_prefill_enabled"]');
+    function seAneA8Lock() {
+        const mi = aneMasterRow.querySelector('input');
+        if (mi) mi.disabled = seValues.a8_prefill_enabled === true;
+        const ai = a8Row && a8Row.querySelector('input');
+        if (ai) ai.disabled = seValues.qwen35_ane_prefill_enabled === true;
+    }
+    aneMasterRow.addEventListener('change', seAneA8Lock);
+    if (a8Row) a8Row.addEventListener('change', seAneA8Lock);
+    seAneA8Lock();
     refreshDivergence();   // the fields wipe removed the banner — re-attach
 }
 

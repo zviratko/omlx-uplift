@@ -363,12 +363,17 @@ def test_ane_settings_patch_qwen_enabled():
     ce = _mod()
     rec = {"backend": "qwen", "enabled": True, "sequence_length": 2048,
            "mlp_fraction": 0.5, "tail_padding_min_tokens": 64,
+           "dual_ane": True,
            "fused_down": True, "gdn_enabled": True, "gdn_fraction": 0.25,
            "cpu_enabled": True, "cpu_fraction": 0.1, "cpu_down_fraction": 0.2,
            "cpu_gdn_fraction": 0.3, "cpu_threads": 4,
            "cpu_shared_resource": False}
     p = ce.ane_settings_patch(rec)
     assert p["qwen35_ane_prefill_enabled"] is True
+    # SYNC-1 run 61 (upstream 1cccd00a #6434): applying an ANE winner turns
+    # A8 INT8 prefill off (the server rejects the pair) and writes dual_ane
+    assert p["a8_prefill_enabled"] is False
+    assert p["qwen35_ane_prefill_dual_ane"] is True
     assert p["qwen35_ane_prefill_sequence_length"] == 2048
     assert p["qwen35_ane_prefill_fraction"] == 0.5
     assert p["qwen35_ane_prefill_tail_padding_min_tokens"] == 64
@@ -407,14 +412,15 @@ def test_ane_settings_patch_causal_trio_folds_like_classic():
     assert p2["qwen35_ane_prefill_attn_q_gate"] is False
 
 
-def test_ane_settings_patch_disabled_keeps_seq_and_drops_fractions():
+def test_ane_settings_patch_disabled_sends_only_the_master():
+    # SYNC-1 run 61 (upstream 1cccd00a #6434): classic moved every key
+    # except the master inside the enabled branch - a GPU-only winner just
+    # switches ANE off and leaves the tuned detail values stored.
     ce = _mod()
     rec = {"backend": "qwen", "enabled": False, "sequence_length": 1024,
            "mlp_fraction": 0.9, "tail_padding_min_tokens": None}
     p = ce.ane_settings_patch(rec)
-    assert p == {"qwen35_ane_prefill_enabled": False,
-                 "qwen35_ane_prefill_sequence_length": 1024,
-                 "qwen35_ane_prefill_tail_padding_min_tokens": 0}
+    assert p == {"qwen35_ane_prefill_enabled": False}
 
 
 def test_ane_settings_patch_k2():
@@ -422,8 +428,10 @@ def test_ane_settings_patch_k2():
     rec = {"backend": "k2", "enabled": True, "sequence_length": 4096,
            "mlp_fraction": 0.75, "shared_fraction": 0.5}
     p = ce.ane_settings_patch(rec)
+    assert p["a8_prefill_enabled"] is False  # run 61: every backend branch
     assert p["qwen35_ane_prefill_shared_fraction"] == 0.5
     assert "qwen35_ane_prefill_gdn" not in p  # qwen-only branch
+    assert "qwen35_ane_prefill_dual_ane" not in p  # qwen-only branch
 
 
 def test_ane_settings_patch_empty_rejected():

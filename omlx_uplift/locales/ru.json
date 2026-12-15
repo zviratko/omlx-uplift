@@ -3,7 +3,6 @@
  "uplift.action.search": "Поиск",
  "uplift.bench.accuracy": "Точность",
  "uplift.bench.accuracy_heading": "Бенчмарк точности",
- "uplift.bench.ane_allow_causal": "Разрешить причинный Pipeline из 2 блоков",
  "uplift.bench.ane_candidates": "Кандидаты",
  "uplift.bench.ane_tune": "Настройка ANE",
  "uplift.bench.board_done": "Готово",

@@ -3,7 +3,6 @@
  "uplift.action.search": "Search",
  "uplift.bench.accuracy": "Accuracy",
  "uplift.bench.accuracy_heading": "Accuracy benchmark",
- "uplift.bench.ane_allow_causal": "Allow causal 2-chunk pipeline",
  "uplift.bench.ane_candidates": "Candidates",
  "uplift.bench.ane_tune": "ANE Tune",
  "uplift.bench.board_done": "Done",

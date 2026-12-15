@@ -289,8 +289,11 @@ async def ane_cancel(run) -> dict:
 # ---------------------------------------------------------------------------
 # ANE recommendation -> model settings patch.
 # Line-by-line mirror of dashboard.js applyANETuningRecommendation()
-# (2026-10-08 read). Kept server-side so the native UI needs no key
-# knowledge; applied through the SAME settings route classic uses.
+# (SYNC-1 run 61 read at upstream 1cccd00a #6434). Kept server-side so the
+# native UI needs no key knowledge; applied through the SAME settings route
+# classic uses. #6434 moved every key except the master inside the enabled
+# branch, added a8_prefill_enabled=false (ANE wins the prefill slot; the
+# server rejects the pair) and started writing dual_ane.
 # ---------------------------------------------------------------------------
 
 def ane_settings_patch(recommendation: dict) -> dict:
@@ -298,47 +301,48 @@ def ane_settings_patch(recommendation: dict) -> dict:
         raise BadInput("No recommendation to apply.")
     patch: dict[str, Any] = {
         "qwen35_ane_prefill_enabled": bool(recommendation.get("enabled")),
-        "qwen35_ane_prefill_sequence_length": int(recommendation["sequence_length"]),
     }
-    if recommendation.get("enabled"):
-        patch["qwen35_ane_prefill_fraction"] = float(recommendation["mlp_fraction"])
+    if not recommendation.get("enabled"):
+        return patch
+    patch["a8_prefill_enabled"] = False
+    patch["qwen35_ane_prefill_sequence_length"] = int(recommendation["sequence_length"])
+    patch["qwen35_ane_prefill_fraction"] = float(recommendation["mlp_fraction"])
     if recommendation.get("backend") == "k2":
-        if recommendation.get("enabled"):
-            patch["qwen35_ane_prefill_shared_fraction"] = float(
-                recommendation["shared_fraction"])
-    else:
-        patch["qwen35_ane_prefill_tail_padding_min_tokens"] = int(
-            recommendation.get("tail_padding_min_tokens") or 0)
-        if recommendation.get("enabled"):
-            patch["qwen35_ane_prefill_fused_down"] = bool(recommendation.get("fused_down"))
-            # SYNC-1 run 59 (upstream 8599069c #6414): classic's apply block
-            # writes the causal trio; the attn pair is folded so a stale
-            # value under a non-causal recommendation never lands.
-            patch["qwen35_ane_prefill_causal_pipeline"] = bool(
-                recommendation.get("causal_pipeline"))
-            attn_mlp = recommendation.get("attn_mlp_fraction")
-            patch["qwen35_ane_prefill_attn_mlp_fraction"] = (
-                float(attn_mlp)
-                if recommendation.get("causal_pipeline") and attn_mlp is not None
-                else None)
-            patch["qwen35_ane_prefill_attn_q_gate"] = bool(
-                recommendation.get("causal_pipeline")
-                and recommendation.get("attn_q_gate"))
-            patch["qwen35_ane_prefill_gdn"] = bool(recommendation.get("gdn_enabled"))
-            if recommendation.get("gdn_enabled"):
-                patch["qwen35_ane_prefill_gdn_fraction"] = float(
-                    recommendation["gdn_fraction"])
-            patch["qwen35_ane_prefill_cpu_enabled"] = bool(recommendation.get("cpu_enabled"))
-            patch["qwen35_ane_prefill_cpu_fraction"] = float(
-                recommendation.get("cpu_fraction") or 0)
-            patch["qwen35_ane_prefill_cpu_down_fraction"] = float(
-                recommendation.get("cpu_down_fraction") or 0)
-            patch["qwen35_ane_prefill_cpu_gdn_fraction"] = float(
-                recommendation.get("cpu_gdn_fraction") or 0)
-            if recommendation.get("cpu_threads") is not None:
-                patch["qwen35_ane_prefill_cpu_threads"] = int(
-                    recommendation["cpu_threads"])
-            if recommendation.get("cpu_shared_resource") is not None:
-                patch["qwen35_ane_prefill_cpu_shared_resource"] = bool(
-                    recommendation["cpu_shared_resource"])
+        patch["qwen35_ane_prefill_shared_fraction"] = float(
+            recommendation["shared_fraction"])
+        return patch
+    patch["qwen35_ane_prefill_dual_ane"] = bool(recommendation.get("dual_ane"))
+    patch["qwen35_ane_prefill_tail_padding_min_tokens"] = int(
+        recommendation.get("tail_padding_min_tokens") or 0)
+    patch["qwen35_ane_prefill_fused_down"] = bool(recommendation.get("fused_down"))
+    # SYNC-1 run 59 (upstream 8599069c #6414): classic's apply block
+    # writes the causal trio; the attn pair is folded so a stale
+    # value under a non-causal recommendation never lands.
+    patch["qwen35_ane_prefill_causal_pipeline"] = bool(
+        recommendation.get("causal_pipeline"))
+    attn_mlp = recommendation.get("attn_mlp_fraction")
+    patch["qwen35_ane_prefill_attn_mlp_fraction"] = (
+        float(attn_mlp)
+        if recommendation.get("causal_pipeline") and attn_mlp is not None
+        else None)
+    patch["qwen35_ane_prefill_attn_q_gate"] = bool(
+        recommendation.get("causal_pipeline")
+        and recommendation.get("attn_q_gate"))
+    patch["qwen35_ane_prefill_gdn"] = bool(recommendation.get("gdn_enabled"))
+    if recommendation.get("gdn_enabled"):
+        patch["qwen35_ane_prefill_gdn_fraction"] = float(
+            recommendation["gdn_fraction"])
+    patch["qwen35_ane_prefill_cpu_enabled"] = bool(recommendation.get("cpu_enabled"))
+    patch["qwen35_ane_prefill_cpu_fraction"] = float(
+        recommendation.get("cpu_fraction") or 0)
+    patch["qwen35_ane_prefill_cpu_down_fraction"] = float(
+        recommendation.get("cpu_down_fraction") or 0)
+    patch["qwen35_ane_prefill_cpu_gdn_fraction"] = float(
+        recommendation.get("cpu_gdn_fraction") or 0)
+    if recommendation.get("cpu_threads") is not None:
+        patch["qwen35_ane_prefill_cpu_threads"] = int(
+            recommendation["cpu_threads"])
+    if recommendation.get("cpu_shared_resource") is not None:
+        patch["qwen35_ane_prefill_cpu_shared_resource"] = bool(
+            recommendation["cpu_shared_resource"])
     return patch

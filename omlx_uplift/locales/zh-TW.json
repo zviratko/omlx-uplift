@@ -3,7 +3,6 @@
  "uplift.action.search": "搜尋",
  "uplift.bench.accuracy": "準確率",
  "uplift.bench.accuracy_heading": "準確率基準測試",
- "uplift.bench.ane_allow_causal": "允許因果性 2 塊管線",
  "uplift.bench.ane_candidates": "候選項",
  "uplift.bench.ane_tune": "ANE 調校",
  "uplift.bench.board_done": "完成",

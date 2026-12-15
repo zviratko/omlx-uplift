@@ -138,8 +138,12 @@ const CAT = {   // fake merged catalog: classic + uplift keys, one marker lang
     'uplift.bench.pack.arc_choice': 'PACKARC',
     'uplift.bench.pack.bbq_choice': 'PACKBBQ',
     'uplift.bench.pack.tqa_choice': 'PACKTQA',
-    'modal.model_settings.qwen_ane_tune': 'ANEHEADING',
+    // SYNC-1 run 61 (upstream 1cccd00a #6434): the panel heading moved off
+    // the classic qwen_ane_tune key (classic renamed it to 'Advanced') onto
+    // uplift.bench.ane_tune (SUBANE above); the causal override row now
+    // rides classic's new catalog key.
     'modal.model_settings.qwen_ane_tune_start': 'ANESTART',
+    'modal.model_settings.qwen_ane_allow_pipeline': 'ALLOWPIPE',
 };
 
 function load(opts) {
@@ -282,8 +286,9 @@ test('REPL-3: ANE subtab renders the tuning form', () => {
     win.UpliftNativeBench.mount();
     win.UpliftNativeBench.showSub('ane');
     const text = allText(byId['bench-subpanel']);
-    assert.ok(text.includes('ANEHEADING'), 'ane title via classic key');
+    assert.ok(text.includes('SUBANE'), 'ane title via uplift key (run 61)');
     assert.ok(text.includes('ANESTART'), 'start button via classic key');
+    assert.ok(text.includes('ALLOWPIPE'), 'causal override via classic key (run 61)');
     assert.ok(!text.includes('modal.model_settings.'), 'no raw ane key leaks');
 });
 

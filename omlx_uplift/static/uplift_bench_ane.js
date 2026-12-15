@@ -106,7 +106,10 @@ var ANE = {
     form: function () {
         var self = this;
         var f = el('div', 'bench-form card');
-        f.appendChild(el('h2', null, t('modal.model_settings.qwen_ane_tune', 'ANE Tuning')));
+        // SYNC-1 run 61 (upstream 1cccd00a #6434): classic repurposed the
+        // qwen_ane_tune key for its new 'Advanced' disclosure, so the panel
+        // heading rides uplift's own key (the subtab label) instead.
+        f.appendChild(el('h2', null, t('uplift.bench.ane_tune', 'ANE Tune')));
         f.appendChild(el('p', 'native-stub-note', t('modal.model_settings.k2_ane_tune_hint',
             'Optional tuning for long-prompt processing.')));
 
@@ -126,15 +129,16 @@ var ANE = {
             check('bench-ane-gdn', t('modal.model_settings.qwen_ane_tune_allow_ane_gdn', 'ANE GDN candidates'), true),
             check('bench-ane-cpugdn', t('modal.model_settings.qwen_ane_tune_allow_cpu_gdn', 'CPU GDN candidates'), true),
             check('bench-ane-shared', t('modal.model_settings.qwen_ane_tune_allow_cpu_scheduler', 'CPU shared resource'), true),
-            // SYNC-1 run 59 (upstream 8599069c #6414): classic's new override;
-            // classic hardcodes the label in the modal, so this row carries
-            // its own uplift key.
-            check('bench-ane-causal', t('uplift.bench.ane_allow_causal', 'Allow causal 2-chunk pipeline'), true)];
+            // SYNC-1 run 59 (upstream 8599069c #6414): classic's new override.
+            // SYNC-1 run 61 (upstream 1cccd00a #6434): classic gave it a
+            // catalog key - the row rides it, the uplift copy is deleted.
+            check('bench-ane-causal', t('modal.model_settings.qwen_ane_allow_pipeline',
+                'Try two blocks together'), true)];
         f.appendChild(advancedSection(body,
             'modal.model_settings.qwen_ane_tune_overrides', 'Search space'));
 
         var actions = el('div', 'bench-actions');
-        var runBtn = el('button', 'btn primary', t('modal.model_settings.qwen_ane_tune_start', 'Start Tuning'));
+        var runBtn = el('button', 'btn primary', t('modal.model_settings.qwen_ane_tune_start', 'Tune'));
         runBtn.type = 'button'; runBtn.id = 'bench-ane-run';
         runBtn.addEventListener('click', function () { self.start(); });
         var cancelBtn = el('button', 'btn', t('modal.model_settings.qwen_ane_tune_cancel', 'Cancel'));
@@ -172,6 +176,9 @@ var ANE = {
         var on = function (id) { var e = gid(id); return e && e.checked; };
         this.state.running = true;
         this.state.snapshot = null;
+        // #6434 auto-apply bookkeeping: one apply per finished run
+        this.state.applied = false;
+        this.state.applyFailed = false;
         this.setButtons();
         var rel = busyLabel(gid('bench-ane-run'));
         try {
@@ -205,9 +212,13 @@ var ANE = {
     pollNow: async function () {
         if (!this.state.tuningId) return;
         var d = dom();
+        var tid = this.state.tuningId;
         try {
             var snap = await d.fetchJson(api() + '/bench/ane-tune/' +
-                encodeURIComponent(this.state.tuningId) + '/results');
+                encodeURIComponent(tid) + '/results');
+            // classic #6434 stale-poll guard: a response for a run that was
+            // replaced or already finished must not repaint the panel
+            if (this.state.tuningId !== tid || !this.state.running) return;
             this.state.snapshot = snap;
             if (snap.total) setBar('bench-ane-status', snap.current / snap.total * 100);
             this.renderStatus((snap.message || snap.phase || '') +
@@ -234,15 +245,13 @@ var ANE = {
         var d = dom();
         var snap = this.state.snapshot;
         if (!snap || !snap.recommendation) return;
-        var btn = gid('bench-ane-apply');
-        if (btn) btn.disabled = true;
         try {
             await d.postJson(api() + '/bench/ane-tune/' +
                 encodeURIComponent(snap.tuning_id) + '/apply',
                 { recommendation: snap.recommendation });
-            if (btn) btn.textContent = t('modal.model_settings.qwen_ane_tune_applied', 'Applied');
         } catch (e) {
-            if (btn) btn.disabled = false;
+            this.state.applyFailed = true;
+            this.renderStatus(errText(e), true);
             d.toast(errText(e), 'error');
         }
     },
@@ -284,14 +293,19 @@ var ANE = {
             tbl.appendChild(tr);
         });
         card.appendChild(tbl);
-        if (snap.recommendation && snap.status !== 'running') {
+        // SYNC-1 run 61 (upstream 1cccd00a #6434): classic removed the
+        // manual Apply button - a finished run with a measured winner is
+        // applied automatically (finish below) and the card then states the
+        // outcome in classic's own words.
+        if (snap.recommendation && snap.status !== 'running'
+            && this.state.applied && !this.state.applyFailed) {
             var rec = snap.recommendation;
-            card.appendChild(el('p', null, t('modal.model_settings.qwen_ane_tune_throughput', 'Recommended throughput') +
-                ': ' + Math.round(rec.processing_tps || 0).toLocaleString() + ' tok/s'));
-            var ab = el('button', 'btn primary', t('modal.model_settings.qwen_ane_tune_apply', 'Apply Recommendation'));
-            ab.type = 'button'; ab.id = 'bench-ane-apply';
-            ab.addEventListener('click', function () { ANE.apply(); });
-            card.appendChild(ab);
+            card.appendChild(el('p', null, rec.enabled
+                ? t('js.ane_tune.gain',
+                    'Prompt throughput increased by {pct}% over GPU only.')
+                    .replace('{pct}', String(Math.round(Number(rec.speedup_percent) || 0)))
+                : t('js.ane_tune.gpu',
+                    'GPU only was the best choice. ANE acceleration is off.')));
         }
         // U49: classic exports no ANE block; shared Copy over the table
         // (model named in the header so pasted output is attributable)
@@ -325,15 +339,28 @@ var ANE = {
             card);
     },
 
-    finish: function () {
+    finish: async function () {
         this.stopTimer();
         this.state.running = false;
         this.setButtons();
         this.loadHist();   // U64
-        if (this.state.snapshot) this.renderResults(this.state.snapshot);
+        var snap = this.state.snapshot;
+        // SYNC-1 run 61 (upstream 1cccd00a #6434): classic applies the
+        // winner automatically when the run completes with a measured
+        // result (processing_tps over zero). The target is the run's own
+        // model - resolved server-side from the tuning id, so switching
+        // the model picker mid-poll cannot misdirect the write.
+        if (snap && snap.status === 'completed' && snap.recommendation
+            && Number(snap.recommendation.processing_tps) > 0
+            && !this.state.applied && !this.state.applyFailed) {
+            this.state.applied = true;
+            await this.apply();
+            snap = this.state.snapshot;
+        }
+        if (snap) this.renderResults(snap);
         var st = gid('bench-ane-status');
         if (st && !st.classList.contains('bench-status-error') && st.textContent &&
-            this.state.snapshot && this.state.snapshot.status === 'completed') {
+            snap && snap.status === 'completed') {
             st.textContent += ' — ' + t('uplift.bench.run_finished', 'Finished');
         }
     },
