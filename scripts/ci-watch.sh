@@ -18,8 +18,11 @@ for i in $(seq 1 90); do
   # startswith: accepts short AND full SHAs (gh reports 40-char headSha;
   # an exact compare against a 7-char abbreviation matched nothing and
   # the loop would have lied 'NO RUN')
-  J=$(gh run list -R "$REPO" -L 15 --json headSha,status,conclusion \
-        --jq "[.[] | select(.headSha | startswith(\"$SHA\"))]" 2>/dev/null)
+  # event != dynamic: GitHub's own Dependabot jobs run on the current main
+  # head too and fail for reasons unrelated to the commit (e.g.
+  # security_update_not_needed); they are not this commit's CI
+  J=$(gh run list -R "$REPO" -L 15 --json headSha,status,conclusion,event \
+        --jq "[.[] | select((.headSha | startswith(\"$SHA\")) and .event != \"dynamic\")]" 2>/dev/null)
   N=$(printf '%s' "$J" | jq 'length' 2>/dev/null)
   case "${N:-}" in ''|*[!0-9]*)
     echo "QUERY FAILED for ${SHA:0:7} (gh/jq error, not a CI failure)" >&2
