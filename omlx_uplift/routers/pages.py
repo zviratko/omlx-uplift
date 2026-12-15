@@ -6,14 +6,10 @@ router's dynamic routes in FastAPI>=0.141 candidate matching."""
 
 from __future__ import annotations
 
-import asyncio
 import gzip
 import hashlib
-import json
-import math
 import os
 import re
-import threading
 import time
 from datetime import datetime, timezone
 from email.utils import formatdate, parsedate_to_datetime
@@ -21,17 +17,15 @@ from pathlib import Path
 from typing import Optional
 from urllib.parse import quote
 
-from fastapi import Depends, HTTPException, Request
+from fastapi import HTTPException, Request
 from starlette.responses import Response
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from pydantic import BaseModel
 
-from .base import (api_router, page_router, require_admin, _RedirectToLogin,
-                   engine_pool, settings_manager, global_settings,
-                   _require_settings_manager, STATIC_DIR, _no_api_cache,
-                   GZIP_MIN_BYTES)
-from ..request_log import RING_LIMIT, get_request_tracker
-from ..collector import get_collector
+from .base import (
+    page_router, require_admin, _RedirectToLogin, global_settings, STATIC_DIR,
+    GZIP_MIN_BYTES,
+)
 
 
 # --------------------------------------------------------------------------

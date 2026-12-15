@@ -3,29 +3,16 @@ detail (prompt decode), FTS search, model-chip list."""
 
 from __future__ import annotations
 
-import asyncio
-import hashlib
 import json
-import math
-import os
 import threading
-import time
 from collections import OrderedDict
-from datetime import datetime, timezone
-from email.utils import formatdate, parsedate_to_datetime
-from pathlib import Path
-from typing import Optional
-from urllib.parse import quote
+from typing import Any
 
-from fastapi import Depends, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, StreamingResponse
-from pydantic import BaseModel
+from fastapi import Depends, HTTPException
+from fastapi.responses import StreamingResponse
 
-from .base import (api_router, page_router, require_admin, _RedirectToLogin,
-                   engine_pool, settings_manager, global_settings,
-                   _require_settings_manager, STATIC_DIR, _no_api_cache)
+from .base import api_router, require_admin, engine_pool
 from ..request_log import RING_LIMIT, get_request_tracker
-from ..collector import get_collector
 
 # ACT-SLEEP-1: idle SSE liveness frame budget for /requests/stream (the
 # generator's loop step is 1 s). The client watchdog treats silence past

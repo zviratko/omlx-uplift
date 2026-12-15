@@ -13,7 +13,6 @@ from __future__ import annotations
 import gzip
 import json
 from pathlib import Path
-from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from starlette.responses import Response

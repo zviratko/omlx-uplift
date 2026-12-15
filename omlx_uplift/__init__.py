@@ -14,6 +14,8 @@ Mount points (registered by `register(app)`):
                          dev gateway (?api=) compatibility
 """
 
+import logging
+
 __version__ = "3.9"
 
 

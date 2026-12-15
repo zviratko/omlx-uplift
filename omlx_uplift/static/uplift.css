@@ -802,7 +802,6 @@ main.grid-stack > .grid-stack-item > .grid-stack-item-content > .card-frame.fill
     scrollbar-width: thin; }
 
 /* ---- Lists: hairline row rules, no fills, sharp badges ---- */
-#model-list { max-height: 300px; overflow-y: auto; scrollbar-width: thin; }
 /* #live-list had a 300px cap — superseded by the .fill-card chain above
    (the grid box is the cap); a fixed cap in a fill body made dead space. */
 .model-row { display: flex; align-items: center; gap: 10px; padding: 8px 2px;

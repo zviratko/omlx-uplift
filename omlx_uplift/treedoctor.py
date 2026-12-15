@@ -35,7 +35,7 @@ import json
 import os
 from .atomicio import write_text_atomic
 
-__all__ = ["census", "record_drift", "boot_check", "format_report"]
+__all__ = ["census", "boot_check", "format_report"]
 
 _KERNEL_PREFIX = "omlx/custom_kernels/"
 _KERNEL_EXT = (".so", ".dylib", ".dll")

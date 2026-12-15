@@ -23,41 +23,6 @@ const FEG = {
     toast: D.toast,
 };
 /* ---------------- event feed / reactions ---------------- */
-const MAX_FEED = 40;
-/* ISSUE-2 (Events card): one row per key, updated in place. Request
-   transitions used to push a fresh line for every state change, so a single
-   request accumulated queued→prefilling→generating→complete as four lines.
-   Keyed rows keep their POSITION (user: rows must not reshuffle); only the
-   time + state text refresh. New keys prepend. */
-function pushFeed(events, keyFor) {
-    const feed = $('feed');
-    if (!feed) return;   // Events card retired 2026-09-22 — host may be gone
-    const empty = feed.querySelector('.empty'); if (empty) empty.remove();
-    for (const ev of events.slice().reverse()) {
-        const key = keyFor ? keyFor(ev) : null;
-        let row = key ? feed.querySelector(`[data-evkey="${CSS.escape(key)}"]`) : null;
-        if (row) {
-            const t = row.querySelector('time');
-            if (t) t.textContent = new Date().toLocaleTimeString('en-GB');
-            const s = row.querySelector('.ev');
-            if (s) s.textContent = ev.text;
-            row.className = `feed-item k-${ev.kind}`;
-            if (ev.model) row.dataset.model = ev.model;
-            continue;
-        }
-        row = document.createElement('div');
-        row.className = `feed-item k-${ev.kind}`;
-        if (key) row.dataset.evkey = key;
-        if (ev.model) row.dataset.model = ev.model;
-        const time = document.createElement('time');
-        time.textContent = new Date().toLocaleTimeString('en-GB');
-        const span = document.createElement('span');
-        span.className = 'ev'; span.textContent = ev.text;
-        row.append(time, span);
-        feed.prepend(row);
-    }
-    while (feed.children.length > MAX_FEED) feed.lastChild.remove();
-}
 /* Event flash DROPPED 2026-09-21 (user): the 1.2 s whole-card colour
    inversion read as a blink — intrusive, and it fired on paths the user
    experienced as idle traffic. No replacement animation for now; events
@@ -145,7 +110,6 @@ for (const ev of ['visibilitychange', 'mousemove', 'pointerdown', 'keydown', 'to
 function reactTo(events) {
     const AC = window.Uplift.achv;
     for (const ev of events) {
-        pushFeed([ev]);
         if (ev.kind === 'model-add')   FEG.toast(C.t('uplift.toast.model_loaded', {model: ev.model}));
         // poll-diff verdicts (SSE covers the same events for live servers;
         // announce()'s double-tap suppression keeps that to one praise)
@@ -445,20 +409,6 @@ function pushServerEvent(ev) {
         if (ev.started_at !== undefined) patch.startedAt = ev.started_at;
         if (ev.ended_at !== undefined) patch.endedAt = ev.ended_at;
         upsertReq(ev.id, patch);
-        // one Events-card line per request, state updated in place (issue 2)
-        pushFeed([{ kind: 'requests', reqKey: 'req:' + ev.id,
-                    text: `${ev.origin === 'real' ? '◆ ' : ''}${ev.id.slice(0, 6)} → ${ev.state}` }],
-                  e => e.reqKey || null);
-    } else if (ev.type === 'model-load') {
-        pushFeed([{ kind: 'model-add', model: ev.id, text: C.t('uplift.feed.load_requested', {model: ev.id}) }]);
-    } else if (ev.type === 'model-unload') {
-        pushFeed([{ kind: 'model-remove', model: ev.id, text: C.t('uplift.feed.unload', {model: ev.id}) }]);
-    } else if (ev.type === 'model-ready') {
-        pushFeed([{ kind: 'model-add', model: ev.id, text: C.t('uplift.feed.ready', {model: ev.id}) }]);
-    } else if (ev.type === 'settings') {
-        pushFeed([{ kind: 'requests', text: C.t('uplift.feed.settings_changed', {model: ev.id, keys: ev.changed.join(', ')}) }]);
-    } else if (ev.type === 'mock-reset') {
-        pushFeed([{ kind: 'requests', text: C.t('uplift.feed.gw_reset') }]);
     }
 }
 /* ACT-SLEEP-1 (user report 2026-10-19: "Activity looks like it sleeps even
@@ -596,7 +546,7 @@ async function pollRequests() {
 
 window.Uplift = window.Uplift || {};
 window.Uplift.feed = {
-    pushFeed, reactTo, gateMilestones, celebrate, milestoneQuip,
+    reactTo, gateMilestones, celebrate, milestoneQuip,
     milestoneFloor: S.milestoneFloor,
     renderReqFeed, pollRequests, connectEventStream, pushServerEvent, upsertReq,
     sseOpen, feedWatchdog, openFeed, closeFeed,

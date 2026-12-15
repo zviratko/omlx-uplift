@@ -3,27 +3,13 @@
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import json
-import math
-import os
-import threading
 import time
-from datetime import datetime, timezone
-from email.utils import formatdate, parsedate_to_datetime
-from pathlib import Path
-from typing import Optional
-from urllib.parse import quote
 
 from fastapi import Depends, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, StreamingResponse
-from pydantic import BaseModel
+from fastapi.responses import StreamingResponse
 
-from .base import (api_router, page_router, require_admin, _RedirectToLogin,
-                   engine_pool, settings_manager, global_settings,
-                   _require_settings_manager, STATIC_DIR, _no_api_cache,
-                   gzip_or_json)
-from ..request_log import RING_LIMIT, get_request_tracker
+from .base import api_router, require_admin, gzip_or_json
 from ..collector import get_collector
 from .derive import (_HOURLY_DERIVE, _downsample, _hourly_points,
                      _pack_cols, _parse_window, _wire_v, bucket_for)

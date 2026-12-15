@@ -8,28 +8,16 @@ ABOUT-1 added the admin-only /about environment card to this module: like
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import json
 import logging
-import math
 import threading
 import time
-from datetime import datetime, timezone
-from email.utils import formatdate, parsedate_to_datetime
 from pathlib import Path
 from typing import Optional
-from urllib.parse import quote
 
-from fastapi import Depends, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, StreamingResponse
-from pydantic import BaseModel
+from fastapi import Depends, Request
 
-from .base import (api_router, page_router, require_admin, _RedirectToLogin,
-                   engine_pool, settings_manager, global_settings,
-                   _require_settings_manager, STATIC_DIR, _no_api_cache,
-                   gzip_or_json)
-from ..request_log import RING_LIMIT, get_request_tracker
-from ..collector import get_collector
+from .base import api_router, require_admin, global_settings, gzip_or_json
 
 _log = logging.getLogger("omlx_uplift.apiinfo")
 
