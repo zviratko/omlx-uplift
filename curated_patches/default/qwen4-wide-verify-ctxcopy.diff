@@ -236,7 +236,7 @@ index 24efd78d..dcc24967 100644
          if drafter is not None and predrafted and m == m_gpu:
              drafter.adopt_predraft(state, m + 1)
 diff --git a/omlx/patches/mlx_lm_mtp/batch_policy.py b/omlx/patches/mlx_lm_mtp/batch_policy.py
-index 4bf243a4..87bdbe6b 100644
+index 4bf243a4..aae248c7 100644
 --- a/omlx/patches/mlx_lm_mtp/batch_policy.py
 +++ b/omlx/patches/mlx_lm_mtp/batch_policy.py
 @@ -45,6 +45,38 @@ class BatchPolicy:
@@ -330,6 +330,20 @@ index 4bf243a4..87bdbe6b 100644
          self.decisions += 1
          best = max(depths, key=self.score)
          if self.score(best) > self.score(self.cur) * 1.03:
+@@ -132,7 +194,12 @@ class BatchPolicy:
+         self.clear_losing = self.clear_losing + 1 if clear else 0
+         # Refresh stale alternatives without probing on every decision.
+         if self.elapsed_ms - self.last_probe_ms >= 1000:
+-            rival = min(depths, key=self.last_seen.get)
++            # Depths ruled out by _plausible_unmeasured were never timed, so
++            # they have no last_seen entry: probe only depths with a timing.
++            rival = min(
++                (d for d in depths if d in self.last_seen),
++                key=self.last_seen.__getitem__,
++            )
+             stale = self.elapsed_ms - self.last_seen[rival]
+             if rival != self.cur and (
+                 self.score(rival) * 1.15 >= self.score(best) or stale >= 5000
 diff --git a/omlx/patches/mlx_lm_mtp/context_copy.py b/omlx/patches/mlx_lm_mtp/context_copy.py
 index 1171326d..d559d62c 100644
 --- a/omlx/patches/mlx_lm_mtp/context_copy.py
@@ -1105,6 +1119,31 @@ index 55775959..fe05469a 100644
          block = int(self.config.paged_cache_block_size or 0)
          if block <= 0:
              return
+diff --git a/tests/test_mlx_lm_mtp_patch.py b/tests/test_mlx_lm_mtp_patch.py
+index 0393f344..f7158d6a 100644
+--- a/tests/test_mlx_lm_mtp_patch.py
++++ b/tests/test_mlx_lm_mtp_patch.py
+@@ -7392,3 +7392,20 @@ def test_a_cluster_rank_gets_no_reading_sizer(monkeypatch):
+         kept = bg._make_depth_sizer(gen_batch, drafter, 4)
+         assert kept is (None if sizer.reads else sizer)
+     assert bg._make_depth_sizer(gen_batch, SimpleNamespace(), 4) is None
++
++
++def test_batch_policy_stale_probe_skips_depths_never_timed():
++    """Shallow depths that cannot beat a cheap, fully accepted deep draft are
++    never timed (_plausible_unmeasured), so they have no last_seen entry. The
++    once-a-second stale probe must pick among timed depths only; it used to
++    compare None and crash the engine loop under batched DFlash decoding."""
++    policy = BatchPolicy(range(4), 4)
++    for _ in range(8):
++        policy.observe_standard(10.0)
++    policy.acceptance = [0.95] * 4
++    for _ in range(400):
++        depth = policy.cur
++        policy.observe_mtp(depth, [depth] * 4, 10.0 + 0.5 * depth, stable=True)
++    assert set(policy.costs) == {4}
++    assert set(policy.last_seen) == {4}
++    assert policy.cur == 4
 diff --git a/tests/test_qwen4_cached_text_positions.py b/tests/test_qwen4_cached_text_positions.py
 index 6ac4a38b..b450b038 100644
 --- a/tests/test_qwen4_cached_text_positions.py
