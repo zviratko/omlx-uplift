@@ -13,18 +13,24 @@ users never see.
 
 ## Unreleased
 
+## [4.0] - 2026-12-15
+
 - **No more "REQUEST DIVERGENCE" warning in the model editor.** Profiles differing from the base model in sampling and other request-time values is what they are for. After you edit the base, a plain "APPLY BASE EDITS → PROFILES" line still offers to push that edit. The red RUNTIME DIVERGENCE warning (a profile that forces a model reload) stays.
+- **Calmer model list and editor.** DELETE buttons stay quiet until you point at one, so a list of 40 models no longer reads as one alarm; EDIT is the only highlighted row action. In the editor, the profile and template management rows fold behind one line that remembers whether you left it open.
+- **One chart window for the board, one find box for settings.** A Chart window bar above the cards sets the time range for every card that does not pick its own, and the per-card time chips now appear on hover. Server Settings gained a "Find a setting" box that filters rows across all sections, and the SAVE bar sticks to the window bottom.
 - **Three silent dashboard breakages fixed.** The model editor no longer fails to open for a model that runs on an external engine (it now shows the "settings do not apply" note like the classic page); clicking a patch version on the Patches page shows its stored diff again; opening Voices directly by link no longer claims that no speech model is installed.
-- **Model editor opens again for models with a reasoning-effort setting.** It failed with "Can't find variable: seFormModel" (a regression from the editor file split, never released).
 - **Fewer English leftovers on translated boards.** About 80 labels, buttons and status lines in the model editor, model list, Helpers, quantizer, uploader and status header were hard-coded English; they now follow the board language (all 11 languages), and a test stops new ones.
 - **Transformers engine settings.** Models > Helpers has a Transformers card like the classic Integrations page: PyTorch runtime download and removal with progress, the engine switch, the optional newer transformers package and its switch, and a restart button when a change needs one. Embedding and reranker models can pick the engine in their settings, with the reason shown when their checkpoint cannot run on it.
 - **Hugging Face token set once.** Server Settings > Models has a Hugging Face token row (save or clear), like the classic page. Downloads, update checks and uploads use that stored token; the per-form token fields are gone. A token an older version kept in this browser moves to the server once and is then deleted from the browser.
 - **Quantizer: one Precision choice.** The Enhanced and Rotated checkboxes became one oQ / oQe / oQh select, oQe by default like the classic page. Levels read oQ4e or oQ4h to match; oQh stays greyed out with the reason when the model or level cannot take it. With oQh picked, paired CUDA helpers (if any) can share the search.
+- **Throughput bench opens wider.** The form now starts with the full prefill ladder, tg512 and all three batch multipliers ticked.
 - **Skins idle lighter.** Nine skins animate the same way but on the GPU compositor instead of repainting every frame: on an idle Status page Shodan and Tron Grid drop from about a third of a CPU core to under a tenth, Halftone, Aperture, Discovery One, NERV, Lampion and MAGI's header lamp to near the plain skin. Three header-rule animations that never showed (Artelight, Halftone, Monitor-83) are gone.
 - **Patch page clicks are never lost.** A click while another patch action runs now waits its turn instead of doing nothing; the clicked button says "Working…" until its action ends, and the server saves the patch list one change at a time so two quick changes cannot overwrite each other.
 - **Generation and Prefill cards show the real total speed.** The big numbers are now the current rates summed over all running requests (the same numbers as the header chip), updated every second. Before, they showed the server's per-request average, which with 4 parallel requests read like one request and only changed when a request finished. The per-request averages moved to the line under them.
 - **Requests card shows the exact active and waiting counts** instead of an average of the last 12 updates, which took about 24 s to show one new request.
 - **Metrics database stays small.** Raw 5-second samples are kept for 2 hours; windows longer than 1 hour read the 1-minute history. A store that held 7 days of raw samples (1.6 GB) shrinks to about 120 MB on the first start, and long charts load faster.
+
+*Verified against omlx up to v0.8.6rc2.*
 
 ## [3.9] - 2026-12-13
 

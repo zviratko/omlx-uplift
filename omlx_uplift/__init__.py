@@ -16,7 +16,7 @@ Mount points (registered by `register(app)`):
 
 import logging
 
-__version__ = "3.9"
+__version__ = "4.0"
 
 
 def register(app) -> None:
