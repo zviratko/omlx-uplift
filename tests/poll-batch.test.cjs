@@ -18,6 +18,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
+const { editorSource } = require('./static-src.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const { STATIC_DIR } = require('./static-src.cjs');
@@ -56,7 +57,7 @@ test('POLL-BATCH: Manager side-loads are TTL-cached, entry and writes force', ()
         'the box delete invalidates the cache');
     assert.match(m, /invalidate: \(\) => \{ _tpl = null; \}/,
         'invalidate is exported for other write paths');
-    const ed = src('uplift_mmeditor.js');
+    const ed = editorSource();
     assert.match(ed, /MM_TPL\.render\(true\);/,
         'template save forces a refetch');
     assert.match(ed, /if \(_tp && _tp\.invalidate\) _tp\.invalidate\(\);   \/\/ POLL-BATCH/,
