@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from . import paths
+from .atomicio import write_text_atomic
 
 logger = logging.getLogger("omlx.uplift.history")
 
@@ -67,11 +68,7 @@ def load(surface: str) -> list[dict]:
 
 
 def _save(surface: str, entries: list[dict]) -> None:
-    f = _file(surface)
-    f.parent.mkdir(parents=True, exist_ok=True)
-    tmp = f.with_suffix(".tmp")
-    tmp.write_text(json.dumps(entries, indent=1))
-    tmp.replace(f)
+    write_text_atomic(_file(surface), json.dumps(entries, indent=1))
 
 
 def upsert_run(surface: str, entry: dict) -> None:

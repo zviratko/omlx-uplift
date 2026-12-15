@@ -29,6 +29,7 @@ import json
 from pathlib import Path
 
 from . import paths
+from .atomicio import write_text_atomic
 
 VALID = ("off", "bench", "chat", "all")
 CONFIG_KEY = "uplift_native_surfaces"
@@ -57,11 +58,7 @@ def write_config(value: str) -> dict:
         raise ValueError(f"invalid native-surfaces value {value!r} (want one of {VALID})")
     cfg = read_config()
     cfg[CONFIG_KEY] = value
-    p = config_path()
-    p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(cfg, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    tmp.replace(p)
+    write_text_atomic(config_path(), json.dumps(cfg, indent=2, sort_keys=True) + "\n")
     return cfg
 
 

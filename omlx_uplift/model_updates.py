@@ -26,6 +26,7 @@ import logging
 import threading
 import time
 from pathlib import Path
+from .atomicio import write_text_atomic
 
 _log = logging.getLogger("omlx_uplift.model_updates")
 
@@ -67,11 +68,7 @@ def load() -> dict:
 
 
 def _save(st: dict) -> None:
-    p = state_path()
-    p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(st, ensure_ascii=False))
-    tmp.replace(p)
+    write_text_atomic(state_path(), json.dumps(st, ensure_ascii=False))
 
 
 def is_ignored(st: dict, repo_id: str, sha: str | None) -> str | None:

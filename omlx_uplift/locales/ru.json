@@ -487,6 +487,8 @@
  "uplift.patches.expand_hint": "показать детали",
  "uplift.patches.manage_save": "Сохранить",
  "uplift.patches.origin_upload": "загруженный diff",
+ "uplift.patches.queued": "Ожидание завершения текущего действия с патчем…",
+ "uplift.patches.working": "Выполняется…",
  "uplift.patches.saved": "Сохранено — применится после перезапуска/сборки",
  "uplift.patches.unsaved": "не сохранено",
  "uplift.patches.action_fail": "Действие с патчем не удалось",

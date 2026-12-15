@@ -491,6 +491,8 @@
  "uplift.patches.expand_hint": "afficher les détails",
  "uplift.patches.manage_save": "Enregistrer",
  "uplift.patches.origin_upload": "diff téléversé",
+ "uplift.patches.queued": "En attente de la fin de l'action de correctif en cours…",
+ "uplift.patches.working": "En cours…",
  "uplift.patches.saved": "Enregistré — effectif au prochain redémarrage/build",
  "uplift.patches.unsaved": "non enregistré",
  "uplift.patches.action_fail": "Échec de l'action sur le correctif",

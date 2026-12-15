@@ -487,6 +487,8 @@
  "uplift.patches.expand_hint": "显示详情",
  "uplift.patches.manage_save": "保存",
  "uplift.patches.origin_upload": "上传的 diff",
+ "uplift.patches.queued": "正在等待当前补丁操作完成…",
+ "uplift.patches.working": "处理中…",
  "uplift.patches.saved": "已保存 — 下次重启/构建时生效",
  "uplift.patches.unsaved": "未保存",
  "uplift.patches.action_fail": "补丁操作失败",

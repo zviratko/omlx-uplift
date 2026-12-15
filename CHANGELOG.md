@@ -13,6 +13,7 @@ users never see.
 
 ## Unreleased
 
+- **Patch page clicks are never lost.** A click while another patch action runs now waits its turn instead of doing nothing; the clicked button says "Working…" until its action ends, and the server saves the patch list one change at a time so two quick changes cannot overwrite each other.
 - **Generation and Prefill cards show the real total speed.** The big numbers are now the current rates summed over all running requests (the same numbers as the header chip), updated every second. Before, they showed the server's per-request average, which with 4 parallel requests read like one request and only changed when a request finished. The per-request averages moved to the line under them.
 - **Requests card shows the exact active and waiting counts** instead of an average of the last 12 updates, which took about 24 s to show one new request.
 - **Metrics database stays small.** Raw 5-second samples are kept for 2 hours; windows longer than 1 hour read the 1-minute history. A store that held 7 days of raw samples (1.6 GB) shrinks to about 120 MB on the first start, and long charts load faster.

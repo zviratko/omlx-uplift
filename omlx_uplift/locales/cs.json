@@ -487,6 +487,8 @@
  "uplift.patches.expand_hint": " zobrazit detaily",
  "uplift.patches.manage_save": "Uložit",
  "uplift.patches.origin_upload": "nahraný diff",
+ "uplift.patches.queued": "Čekám, až doběhne předchozí akce s patchem…",
+ "uplift.patches.working": "Pracuji…",
  "uplift.patches.saved": "Uloženo - projeví se při příštím restartu nebo sestavení",
  "uplift.patches.unsaved": "neuloženo",
  "uplift.patches.action_fail": "Akce patche selhala",

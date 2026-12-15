@@ -39,6 +39,7 @@ from fastapi import Depends, HTTPException, Request
 
 from .. import tts_cache
 from .base import api_router, require_admin
+from ..atomicio import write_text_atomic
 
 _log = logging.getLogger("omlx_uplift.chat")
 
@@ -74,16 +75,12 @@ def _load() -> dict:
 
 
 def _save(store: dict) -> None:
-    p = store_path()
-    p.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(store, ensure_ascii=False)
     if len(text.encode()) > MAX_STORE_BYTES:
         raise HTTPException(status_code=507,
                             detail="chat history store is full; delete a "
                                    "conversation and retry")
-    tmp = p.with_suffix(".json.tmp")
-    tmp.write_text(text)
-    tmp.replace(p)
+    write_text_atomic(store_path(), text)
 
 
 GEN_KEYS = ("temperature", "max_tokens", "top_p", "top_k",

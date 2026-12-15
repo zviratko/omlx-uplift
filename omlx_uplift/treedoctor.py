@@ -33,6 +33,7 @@ import csv
 import hashlib
 import json
 import os
+from .atomicio import write_text_atomic
 
 __all__ = ["census", "record_drift", "boot_check", "format_report"]
 
@@ -259,11 +260,8 @@ def boot_check(store=None) -> dict | None:
             # drift costs ~0.14 s per boot; drift is the rare, loud case.
             if rep.get("ok"):
                 try:
-                    tmp = _state_path(store) + ".tmp"
-                    with open(tmp, "w") as fh:
-                        json.dump({"keg_id": keg, "manifest_fp": fp,
-                                   "report": rep}, fh)
-                    os.replace(tmp, _state_path(store))
+                    write_text_atomic(_state_path(store), json.dumps(
+                        {"keg_id": keg, "manifest_fp": fp, "report": rep}))
                 except OSError:
                     pass
         if rep.get("skipped_reason") or rep.get("ok"):

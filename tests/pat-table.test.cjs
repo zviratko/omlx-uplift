@@ -735,3 +735,27 @@ test('ADD PATCH strip: one control height, one caption size (user 2026-10-27)', 
     assert.ok(f && /font-size: 10px/.test(f[1]),
         'field captions ride the strip 10px scale (title/hint/labels)');
 });
+
+test('a second patch click while one runs waits its turn instead of being dropped', async () => {
+    const sb = loadModule();
+    const posts = router(sb, {
+        '/uplift/api/patches': () => ({ json: payload([basePatch()]) }),
+        '/uplift/api/patches/curated/sync': () => ({ json: { report: {}, notes: [] } }),
+        '/uplift/api/doctor': () => ({ json: { ok: true, unexpected: [] } }),
+        '/uplift/api/patches/auto': () => ({ json: { ok: true } }),
+        '/uplift/api/patches/targets': () => ({ json: { ok: true, scope: 'omlx' } }),
+    });
+    await vm.runInContext('window.Uplift.patches.pollPatches()', sb);
+    await new Promise(r => setImmediate(r));
+    const [, van, auto] = boxes(entry(sb, 'demo'));
+    auto.checked = !auto.checked;
+    van.checked = false;
+    const a = auto.onchange();
+    const b = van.onchange();          // fired while the first is in flight
+    await Promise.all([a, b]);
+    const urls = posts.map(x => x.url).filter(u => /patches\/(auto|targets)$/.test(u));
+    assert.deepEqual(urls.map(u => u.split('/').pop()), ['auto', 'targets'],
+                     'both actions posted, in click order');
+    assert.equal(vm.runInContext('window.Uplift.state.PT_BUSY', sb), false,
+                 'busy flag clears after the queue drains');
+});

@@ -120,6 +120,7 @@ from starlette.background import BackgroundTask
 from .. import say_engine
 from .. import tts_cache
 from .base import api_router, page_router, read_json_object, require_admin
+from ..atomicio import write_text_atomic
 
 _log = logging.getLogger("omlx_uplift.voices")
 
@@ -220,18 +221,7 @@ def _load() -> dict:
 
 
 def _save(store: dict) -> None:
-    p = _index_path()
-    p.parent.mkdir(parents=True, exist_ok=True)
-    # BUG-8: a private temp name per write. The shared 'voices.json.tmp' let a
-    # seed thread and a route rename the same file (FileNotFoundError -> 500).
-    fd, tmp = tempfile.mkstemp(prefix=".voices.", suffix=".tmp", dir=p.parent)
-    try:
-        with os.fdopen(fd, "w") as f:
-            f.write(json.dumps(store, ensure_ascii=False, indent=1))
-        os.replace(tmp, p)
-    except BaseException:
-        Path(tmp).unlink(missing_ok=True)
-        raise
+    write_text_atomic(_index_path(), json.dumps(store, ensure_ascii=False, indent=1))
 
 
 # BUG-8: writer routes load, await (say probes, WAV conversion) and then save.

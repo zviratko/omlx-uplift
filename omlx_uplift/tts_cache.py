@@ -45,6 +45,7 @@ import threading
 import time
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
+from .atomicio import write_text_atomic
 
 _log = logging.getLogger("omlx_uplift.tts_cache")
 
@@ -93,14 +94,11 @@ def _load() -> dict:
 def _save(store: dict) -> None:
     d = cache_dir()
     d.mkdir(parents=True, exist_ok=True)
-    p = _index_path()
-    tmp = p.with_suffix(".json.tmp")
     data = json.dumps(store, ensure_ascii=False)
     if len(data.encode()) > MAX_INDEX_BYTES:
         _evict(store, MAX_TOTAL_BYTES // 2)      # index pressure: free audio
         data = json.dumps(store, ensure_ascii=False)
-    tmp.write_text(data)
-    os.replace(tmp, p)
+    write_text_atomic(_index_path(), data)
 
 
 def token(raw, field: str = "id") -> str:

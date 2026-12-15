@@ -26,8 +26,8 @@ import hashlib
 import json
 import logging
 import os
-import tempfile
 from datetime import datetime, timezone
+from .atomicio import write_text_atomic
 
 _log = logging.getLogger("omlx_uplift.patches")
 
@@ -385,22 +385,9 @@ class PatchStore:
     def save(self, manifest: dict) -> None:
         """Atomic write: temp file in the same dir + rename, fsync first."""
         manifest.setdefault("version", MANIFEST_VERSION)
-        os.makedirs(self.base_dir, exist_ok=True)
-        fd, tmp = tempfile.mkstemp(prefix="patches.", suffix=".tmp",
-                                   dir=self.base_dir)
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as fh:
-                json.dump(manifest, fh, indent=2, sort_keys=False)
-                fh.write("\n")
-                fh.flush()
-                os.fsync(fh.fileno())
-            os.replace(tmp, self.manifest_path)
-        finally:
-            if os.path.exists(tmp):
-                try:
-                    os.remove(tmp)
-                except OSError:
-                    pass
+        write_text_atomic(self.manifest_path,
+                          json.dumps(manifest, indent=2, sort_keys=False) + "\n",
+                          fsync=True)
 
     # -- patch access -----------------------------------------------------------
     def find(self, manifest: dict, patch_id: str) -> dict | None:

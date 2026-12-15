@@ -487,6 +487,8 @@
  "uplift.patches.expand_hint": "show details",
  "uplift.patches.manage_save": "Save",
  "uplift.patches.origin_upload": "uploaded diff",
+ "uplift.patches.queued": "Waiting for the running patch action to finish…",
+ "uplift.patches.working": "Working…",
  "uplift.patches.saved": "Saved - applies on the next restart or build",
  "uplift.patches.unsaved": "unsaved",
  "uplift.patches.action_fail": "Patch action failed",

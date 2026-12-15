@@ -502,6 +502,8 @@
  "uplift.patches.expand_hint": "세부 정보 표시",
  "uplift.patches.manage_save": "저장",
  "uplift.patches.origin_upload": "업로드한 diff",
+ "uplift.patches.queued": "진행 중인 패치 작업이 끝나기를 기다리는 중…",
+ "uplift.patches.working": "처리 중…",
  "uplift.patches.saved": "저장됨 — 다음 재시작/빌드 시 반영",
  "uplift.patches.unsaved": "저장되지 않음",
  "uplift.patches.action_fail": "패치 작업 실패",

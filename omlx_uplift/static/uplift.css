@@ -2708,6 +2708,10 @@ main.grid-stack > .grid-stack-item > .grid-stack-item-content > .card-frame.metr
    read as broken/stuck-lit. Keep the text readable — dim, not invisible. */
 .btn:disabled { opacity: .45; cursor: default; }
 .btn:disabled:hover { background: transparent; color: var(--ink); border-color: var(--edge); }
+/* A patch action in flight (or waiting its turn): the clicked control
+   stays readable and says so, instead of fading like a dead button. */
+.btn.pt-working, .btn.pt-working:disabled { opacity: .8; cursor: progress; }
+input.pt-working { cursor: progress; outline: 1px dashed var(--accent, currentColor); }
 .btn.primary:disabled:hover { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 /* in-flight button: busy label replaces the caption (dvBuildBusy) */
 .btn[data-busy="1"] { opacity: .6; cursor: progress; pointer-events: none; }

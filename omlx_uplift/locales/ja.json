@@ -487,6 +487,8 @@
  "uplift.patches.expand_hint": "詳細を表示",
  "uplift.patches.manage_save": "保存",
  "uplift.patches.origin_upload": "アップロードした diff",
+ "uplift.patches.queued": "実行中のパッチ操作の完了を待っています…",
+ "uplift.patches.working": "処理中…",
  "uplift.patches.saved": "保存しました — 次回の再起動/ビルドで反映されます",
  "uplift.patches.unsaved": "未保存",
  "uplift.patches.action_fail": "パッチ操作に失敗",

@@ -58,9 +58,8 @@ from __future__ import annotations
 import json
 import logging
 import os
-import tempfile
-from datetime import datetime, timezone
 from pathlib import Path
+from .atomicio import write_text_atomic
 
 #: ENV-4: the store file the user asked for. ``env_overrides.json`` was the
 #: ENV-1 name; it is still READ when env.json is absent (adopt, never fork)
@@ -232,19 +231,7 @@ def save_overrides(data: dict[str, dict], path: Path | None = None,
     p = path or overrides_path()
     doc_enabled = seeding_enabled(p) if enabled is None else bool(enabled)
     doc = {DOC_ENABLED_KEY: doc_enabled, DOC_VARS_KEY: _vars_only(data)}
-    p.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=str(p.parent), prefix=".env.", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            json.dump(doc, fh, indent=2, sort_keys=True)
-        os.replace(tmp, p)
-    except BaseException:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
-    return p
+    return write_text_atomic(p, json.dumps(doc, indent=2, sort_keys=True))
 
 
 def set_seeding_enabled(flag: bool, path: Path | None = None) -> Path:

@@ -159,9 +159,59 @@ async function ptRefreshCarrier() {
     if (DP && DP.pollDev) await DP.pollDev();
 }
 
-async function ptAction(path, body, okMsg) {
-    if (S.PT_BUSY) return;
+/* Patch actions run one at a time (the server serializes manifest writes
+   too). A click while another action runs WAITS its turn instead of being
+   dropped, and the clicked control shows that it is working until its own
+   action ends. Usage: const done = await ptTurn(el); try {...} finally { done(); } */
+let ptTail = Promise.resolve(), ptQueued = 0, ptLastPress = null;
+document.addEventListener('pointerdown', e => {
+    const el = e.target && e.target.closest && e.target.closest('button, input');
+    ptLastPress = el ? { el, t: Date.now() } : null;
+}, true);
+function ptPressed() {
+    return ptLastPress && Date.now() - ptLastPress.t < 2000 ? ptLastPress.el : null;
+}
+function ptMarkBusy(el) {
+    if (!el || !el.isConnected) return () => {};
+    const wasDisabled = el.disabled;
+    el.disabled = true;
+    el.classList.add('pt-working');
+    el.setAttribute('aria-busy', 'true');
+    let oldText = null;
+    if (el.tagName === 'BUTTON') {
+        oldText = el.textContent;
+        el.textContent = ptMsg('uplift.patches.working', 'Working…');
+    }
+    return () => {
+        el.classList.remove('pt-working');
+        el.removeAttribute('aria-busy');
+        if (oldText !== null) el.textContent = oldText;
+        el.disabled = wasDisabled;
+    };
+}
+async function ptTurn(el) {
+    const prev = ptTail;
+    let release;
+    ptTail = new Promise(r => { release = r; });
+    if (ptQueued > 0)
+        PG.toast(ptMsg('uplift.patches.queued',
+            'Waiting for the running patch action to finish…'), 3000);
+    ptQueued++;
     S.PT_BUSY = true;
+    const unmark = ptMarkBusy(el);
+    await prev;
+    let done = false;
+    return () => {
+        if (done) return;
+        done = true;
+        unmark();
+        if (--ptQueued === 0) S.PT_BUSY = false;
+        release();
+    };
+}
+
+async function ptAction(path, body, okMsg) {
+    const done = await ptTurn(ptPressed());
     try {
         const r = await ptApi(path, body);
         if (okMsg) PG.toast(okMsg, 4000);
@@ -172,15 +222,14 @@ async function ptAction(path, body, okMsg) {
         PG.toast(ptMsg('uplift.patches.action_fail', 'Patch action failed') +
               ': ' + D.errText(e), 6000);
     } finally {
-        S.PT_BUSY = false;
+        done();
     }
 }
 
 // Enable/promote with safeguard support: on HTTP 409 the backend lists the
 // codes that need an explicit approval — we do NOT silently retry.
 async function ptEnableWithApproval(p, approve) {
-    if (S.PT_BUSY) return;
-    S.PT_BUSY = true;
+    const done = await ptTurn(ptPressed());
     try {
         const body = { id: p.id };
         if (approve) body.approve = approve;
@@ -195,7 +244,7 @@ async function ptEnableWithApproval(p, approve) {
         PG.toast(ptMsg('uplift.patches.approve_fail', 'Approval failed') +
               ': ' + D.errText(e), 6000);
     } finally {
-        S.PT_BUSY = false;
+        done();
     }
 }
 
@@ -206,8 +255,7 @@ async function ptEnableWithApproval(p, approve) {
    server truth) and the row's details OPEN with the approval buttons:
    the operator never hunts for where to approve. */
 async function ptSetTargets(p, runtime, dev, approve) {
-    if (S.PT_BUSY) { renderPatches(); return; }
-    S.PT_BUSY = true;
+    const done = await ptTurn(ptPressed());
     try {
         const body = { id: p.id, runtime: !!runtime, dev: !!dev };
         if (approve) body.approve = approve;
@@ -234,7 +282,7 @@ async function ptSetTargets(p, runtime, dev, approve) {
         }
         renderPatches();   // checkboxes revert to the server's truth
     } finally {
-        S.PT_BUSY = false;
+        done();
     }
 }
 
@@ -572,12 +620,11 @@ function patchRow(p, view) {
     dcb.checked = !!(sf.build && sf.build.checked);
     dcb.title = ptMsg('uplift.patches.box_dev_title',
         'Compiled into omlx-dev - takes effect on the next Build');
-    vcb.onchange = () => {
-        // the pair posts together so (0,0) can disable in ONE act
-        ptSetTargets(p, vcb.checked, dcb.checked);
-    };
+    // the pair posts together so (0,0) can disable in ONE act; the promise
+    // is returned so callers (and tests) can wait for the queued action
+    vcb.onchange = () => ptSetTargets(p, vcb.checked, dcb.checked);
     dcb.onchange = () => {
-        ptSetTargets(p, vcb.checked, dcb.checked);
+        return ptSetTargets(p, vcb.checked, dcb.checked);
     };
     const acb = document.createElement('input');
     acb.type = 'checkbox';
@@ -585,15 +632,15 @@ function patchRow(p, view) {
     acb.title = ptMsg('uplift.patches.box_auto_title',
         'Auto-update: new verified versions apply automatically (saved on the server). Pinned targets stay on their pinned version.');
     acb.onchange = async () => {
-        if (S.PT_BUSY) { acb.checked = !acb.checked; return; }
-        S.PT_BUSY = true;
+        const want = acb.checked;
+        const done = await ptTurn(acb);
         try {
-            const r = await ptApi('auto', { id: p.id, enabled: acb.checked });
+            const r = await ptApi('auto', { id: p.id, enabled: want });
             if (r && r.promoted) {
                 PG.toast(ptMsg('uplift.patches.auto_promoted',
                     'Auto-update ON - waiting v{v} is now queued')
                     .replace('{v}', r.desired_version || ''), 5000);
-            } else if (acb.checked) {
+            } else if (want) {
                 PG.toast(ptMsg('uplift.patches.auto_on',
                     'Auto-update ON - future versions apply automatically'),
                     4500);
@@ -606,9 +653,9 @@ function patchRow(p, view) {
             PG.toast(ptMsg('uplift.patches.auto_fail',
                 'Auto-update change failed') + ': '
                 + D.errText(e), 5000);
-            acb.checked = !acb.checked;
+            acb.checked = !want;
         } finally {
-            S.PT_BUSY = false;
+            done();
         }
     };
     const fill = document.createElement('span');   // rides the 1fr track:
@@ -817,8 +864,7 @@ function ptManage(p) {
     saveBtn.textContent = ptMsg('uplift.patches.manage_save', 'Save');
     saveBtn.disabled = true;
     saveBtn.onclick = async () => {
-        if (S.PT_BUSY) return;
-        S.PT_BUSY = true; saveBtn.disabled = true;
+        const done = await ptTurn(saveBtn);
         try {
             for (const [t2, val] of Object.entries(edits)) {
                 await ptApi('pin', { id: p.id, target: t2,
@@ -832,8 +878,7 @@ function ptManage(p) {
         } catch (e) {
             PG.toast(ptMsg('uplift.patches.pin_fail', 'Version pin failed')
                 + ': ' + D.errText(e), 5000);
-            saveBtn.disabled = false;
-        } finally { S.PT_BUSY = false; }
+        } finally { done(); }
     };
 
     // per-surface version target: latest (auto) or pinned vN
@@ -975,8 +1020,7 @@ function ptManage(p) {
     ordBtn.className = 'btn';
     ordBtn.textContent = ptMsg('uplift.patches.order_set', 'Set priority');
     ordBtn.onclick = async () => {
-        if (S.PT_BUSY) return;
-        S.PT_BUSY = true;
+        const done = await ptTurn(ordBtn);
         try {
             const r = await ptApi('order', { id: p.id,
                 order: parseInt(ordIn.value, 10) });
@@ -986,7 +1030,7 @@ function ptManage(p) {
                 .replace('{w}', r.note || ''), 5500);
             await pollPatches();
         } catch (e) { PG.toast(String(e), 5000); }
-        finally { S.PT_BUSY = false; }
+        finally { done(); }
     };
     ordSec.append(ordLbl, ordIn, ordBtn);
     box.append(ordSec);
@@ -996,8 +1040,7 @@ function ptManage(p) {
     testBtn.className = 'btn';
     testBtn.textContent = ptMsg('uplift.patches.test', 'Test dry-run');
     testBtn.onclick = async () => {
-        if (S.PT_BUSY) return;
-        S.PT_BUSY = true;
+        const done = await ptTurn(null);
         testBtn.disabled = true;
         const old = testBtn.textContent;
         testBtn.textContent = ptMsg('uplift.patches.testing', 'Testing…');
@@ -1016,7 +1059,7 @@ function ptManage(p) {
                 bad.length ? 7000 : 4000);
             await pollPatches();
         } catch (e) { PG.toast(String(e), 5000); }
-        finally { testBtn.textContent = old; testBtn.disabled = false; S.PT_BUSY = false; }
+        finally { testBtn.textContent = old; testBtn.disabled = false; done(); }
     };
     const editBtn = document.createElement('button');
     editBtn.type = 'button';
@@ -1167,7 +1210,6 @@ function ptEditSource(p) {
     go.className = 'btn primary';
     go.textContent = ptMsg('uplift.patches.edit_fetch', 'Fetch & store');
     go.onclick = async () => {
-        if (S.PT_BUSY) return;
         const body = { id: p.id, kind: kind.value,
                        reversal: !!p.reversal, insecure_tls: !!s0.insecure_tls };
         if (kind.value === 'github_pr') {
@@ -1181,7 +1223,7 @@ function ptEditSource(p) {
             body.data = diffTa.value;
             if (!body.data.trim()) return;
         }
-        S.PT_BUSY = true; go.disabled = true;
+        const done = await ptTurn(go);
         try {
             const r = await ptApi('add', body);
             overlay.remove();
@@ -1193,7 +1235,7 @@ function ptEditSource(p) {
         } catch (e) {
             PG.toast(D.errText(e), 7000);
         } finally {
-            S.PT_BUSY = false; go.disabled = false;
+            done();
         }
     };
     acts.append(go);
@@ -1434,8 +1476,7 @@ function ptScheduleAutoCheck() {
 
 async function ptCheckNow(quiet) {
     const b = $('pt-check-btn');
-    if (S.PT_BUSY) return;
-    S.PT_BUSY = true;
+    const done = await ptTurn(null);
     const old = b.textContent;
     b.textContent = ptMsg('uplift.patches.checking', 'Checking…');
     b.disabled = true;
@@ -1471,7 +1512,7 @@ async function ptCheckNow(quiet) {
     } finally {
         b.textContent = old;
         b.disabled = false;
-        S.PT_BUSY = false;
+        done();
     }
 }
 
@@ -1553,13 +1594,12 @@ function initPatchesPage() {
     // all done = one short toast; a failure names the ids, never a blanket
     // success over a partial write.
     $('pt-auto-all').onchange = async () => {
-        if (S.PT_BUSY || !S.PT_DATA) return;
+        if (!S.PT_DATA) return;
         const list = S.PT_DATA.patches || [];
         if (!list.length) return;
         const target = $('pt-auto-all').checked;
-        S.PT_BUSY = true;
         const b = $('pt-auto-all');
-        b.disabled = true;
+        const release = await ptTurn(b);
         let done = 0;
         const failed = [];
         try {
@@ -1568,7 +1608,7 @@ function initPatchesPage() {
                 try { await ptApi('auto', { id: p.id, enabled: target }); done++; }
                 catch (e) { failed.push(p.id); }
             }
-        } finally { S.PT_BUSY = false; b.disabled = false; }
+        } finally { release(); }
         const word = target
             ? ptMsg('uplift.patches.auto_all_on', 'Auto-update ON')
             : ptMsg('uplift.patches.auto_all_off', 'Auto-update OFF');

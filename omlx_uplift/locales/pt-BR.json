@@ -491,6 +491,8 @@
  "uplift.patches.expand_hint": "mostrar detalhes",
  "uplift.patches.manage_save": "Salvar",
  "uplift.patches.origin_upload": "diff enviado",
+ "uplift.patches.queued": "Aguardando a ação de patch em andamento terminar…",
+ "uplift.patches.working": "Processando…",
  "uplift.patches.saved": "Salvo — aplica-se no próximo reinício/build",
  "uplift.patches.unsaved": "não salvo",
  "uplift.patches.action_fail": "Ação do patch falhou",

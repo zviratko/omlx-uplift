@@ -491,6 +491,8 @@
  "uplift.patches.expand_hint": "mostrar detalles",
  "uplift.patches.manage_save": "Guardar",
  "uplift.patches.origin_upload": "diff subido",
+ "uplift.patches.queued": "Esperando a que termine la acción de parche en curso…",
+ "uplift.patches.working": "Procesando…",
  "uplift.patches.saved": "Guardado — se aplica en el próximo reinicio/build",
  "uplift.patches.unsaved": "sin guardar",
  "uplift.patches.action_fail": "Acción de parche fallida",

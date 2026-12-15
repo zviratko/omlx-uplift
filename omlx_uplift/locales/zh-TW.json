@@ -487,6 +487,8 @@
  "uplift.patches.expand_hint": "顯示詳細資訊",
  "uplift.patches.manage_save": "儲存",
  "uplift.patches.origin_upload": "上傳的 diff",
+ "uplift.patches.queued": "正在等待目前的修補操作完成…",
+ "uplift.patches.working": "處理中…",
  "uplift.patches.saved": "已儲存 — 下次重啟/建置時生效",
  "uplift.patches.unsaved": "未儲存",
  "uplift.patches.action_fail": "修補操作失敗",

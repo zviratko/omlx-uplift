@@ -1014,13 +1014,10 @@ def _load_backup_meta(meta_path: str) -> dict:
 def _save_backup_meta(meta_path: str, meta: dict) -> None:
     import json
 
-    os.makedirs(os.path.dirname(meta_path), exist_ok=True)
-    tmp = meta_path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump(meta, fh, indent=1, sort_keys=True)
-        fh.flush()
-        os.fsync(fh.fileno())
-    os.replace(tmp, meta_path)
+    from .atomicio import write_text_atomic
+
+    write_text_atomic(meta_path, json.dumps(meta, indent=1, sort_keys=True),
+                      fsync=True)
 
 
 def _atomic_write(target: str, data: bytes) -> None:

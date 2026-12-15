@@ -46,6 +46,19 @@ def _patch_tree_root() -> str:
     return os.path.dirname(root)  # safe_join roots at the site-packages level
 
 
+# One manifest writer at a time in this process. Every mutating route below
+# loads patches.json, changes it and saves it; two clicks (or two tabs)
+# landing together used to interleave and the later save dropped the
+# earlier change. The routes run in worker threads, so waiting here never
+# blocks the event loop. Cross-process writers (CLI) are not covered.
+_WRITE_LOCK = threading.RLock()
+
+
+def _serial(fn, *args, **kwargs):
+    with _WRITE_LOCK:
+        return fn(*args, **kwargs)
+
+
 @api_router.get("/patches")
 async def patches_view(is_admin: bool = Depends(require_admin)):
     from .. import patchsource, patches as _patches
@@ -105,7 +118,7 @@ async def patches_add(req: PatchAddRequest, is_admin: bool = Depends(require_adm
                 patch_store(), req.id, source, _patch_tree_root(),
                 order=req.order, reversal=req.reversal, scope=req.scope,
                 build_root=build_root)
-    res = await asyncio.to_thread(_add)
+    res = await asyncio.to_thread(_serial, _add)
     if not res.get("ok") and res.get("stage") in ("fetch", "source"):
         raise HTTPException(status_code=422, detail=res.get("reason"))
     return res
@@ -115,7 +128,7 @@ async def patches_add(req: PatchAddRequest, is_admin: bool = Depends(require_adm
 async def patches_check(is_admin: bool = Depends(require_admin)):
     from .. import patchsource
 
-    return await asyncio.to_thread(patchsource.check_all, patch_store(),
+    return await asyncio.to_thread(_serial, patchsource.check_all, patch_store(),
                                    _patch_tree_root())
 
 
@@ -150,7 +163,7 @@ async def patches_curated_sync(is_admin: bool = Depends(require_admin)):
         with patchsource.pristine_build_root() as build_root:
             return curated.sync(patch_store(), _patch_tree_root(),
                                 build_root=build_root)
-    return await asyncio.to_thread(_sync)
+    return await asyncio.to_thread(_serial, _sync)
 
 
 class PatchIdRequest(BaseModel):
@@ -164,7 +177,7 @@ async def patches_curated_adopt(req: PatchIdRequest,
     The patch keeps id/state/files; future syncs ignore it."""
     from .. import curated
 
-    res = await asyncio.to_thread(curated.adopt, patch_store(), req.id)
+    res = await asyncio.to_thread(_serial, curated.adopt, patch_store(), req.id)
     if not res.get("ok"):
         raise HTTPException(status_code=404, detail=res.get("reason"))
     return res
@@ -186,6 +199,7 @@ async def patches_enable(req: PatchApproveRequest,
     from .. import patchsource
 
     res = await asyncio.to_thread(
+        _serial,
         patchsource.set_enabled, patch_store(), req.id, True,
         approve=req.approve)
     if not res.get("ok"):
@@ -199,6 +213,7 @@ async def patches_disable(req: PatchIdRequest, is_admin: bool = Depends(require_
     from .. import patchsource
 
     res = await asyncio.to_thread(
+        _serial,
         patchsource.set_enabled, patch_store(), req.id, False)
     if not res.get("ok"):
         raise HTTPException(status_code=422, detail=res.get("reason"))
@@ -222,6 +237,7 @@ async def patches_targets(req: PatchTargetsRequest,
     from .. import patchsource
 
     res = await asyncio.to_thread(
+        _serial,
         patchsource.set_targets, patch_store(), req.id,
         req.runtime, req.dev, req.approve, _patch_tree_root())
     if not res.get("ok"):
@@ -245,6 +261,7 @@ async def patches_pin(req: PatchPinRequest,
     from .. import patchsource
 
     res = await asyncio.to_thread(
+        _serial,
         patchsource.set_pin, patch_store(), req.id, req.target, req.version)
     if not res.get("ok"):
         raise HTTPException(status_code=422, detail=res.get("reason"))
@@ -265,6 +282,7 @@ async def patches_auto(req: PatchAutoRequest,
     from .. import patchsource
 
     res = await asyncio.to_thread(
+        _serial,
         patchsource.set_auto_update, patch_store(), req.id, req.enabled)
     if not res.get("ok"):
         raise HTTPException(status_code=422, detail=res.get("reason"))
@@ -285,6 +303,7 @@ async def patches_order(req: PatchOrderRequest,
     from .. import patchsource
 
     res = await asyncio.to_thread(
+        _serial,
         patchsource.set_order, patch_store(), req.id, req.order)
     if not res.get("ok"):
         raise HTTPException(status_code=422, detail=res.get("reason"))
@@ -297,6 +316,7 @@ async def patches_promote(req: PatchApproveRequest,
     from .. import patchsource
 
     res = await asyncio.to_thread(
+        _serial,
         patchsource.promote, patch_store(), req.id, approve=req.approve)
     if not res.get("ok"):
         raise HTTPException(status_code=409 if res.get("requires_approval")
@@ -310,6 +330,7 @@ async def patches_rollback(req: PatchVersionRequest,
     from .. import patchsource
 
     res = await asyncio.to_thread(
+        _serial,
         patchsource.rollback, patch_store(), req.id, to_v=req.v)
     if not res.get("ok"):
         raise HTTPException(status_code=422, detail=res.get("reason"))
@@ -321,6 +342,7 @@ async def patches_remove(req: PatchIdRequest, is_admin: bool = Depends(require_a
     from .. import patchsource
 
     res = await asyncio.to_thread(
+        _serial,
         patchsource.request_removal, patch_store(), req.id, _patch_tree_root())
     if not res.get("ok"):
         raise HTTPException(status_code=404, detail=res.get("reason"))
@@ -335,6 +357,7 @@ async def patches_test(req: PatchVersionRequest, is_admin: bool = Depends(requir
     # surface actually tracks (a pin) — absent v keeps the old contract
     # (test the desired version).
     res = await asyncio.to_thread(
+        _serial,
         patchsource.test_dry_run, patch_store(), req.id, _patch_tree_root(),
         v=req.v)
     if not res.get("ok") and not res.get("files"):
@@ -365,4 +388,5 @@ async def patches_config(req: PatchConfigRequest,
     from .. import patchsource
 
     return await asyncio.to_thread(
+        _serial,
         patchsource.set_config, patch_store(), req.auto_update_check)
