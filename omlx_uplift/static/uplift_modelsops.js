@@ -134,21 +134,51 @@ function renderQuantizer() {
         const start = document.createElement('button');
         start.className = 'se-btn'; start.textContent = 'Start';
 
-        // enhanced (oQe) block — the only fold left on display:none: it is
-        // driven by the user's own click, so growing the form there reads
-        // as feedback, not as the panel rearranging itself.
-        const rowEnh = qzCheck(g, 'Enhanced quantization (oQe)',
-            'Use imatrix calibration to weight affine quantization by activation importance.', 'enh');
-        const cbEnh = rowEnh._cb;
+        // Precision: one select for oQ / oQe / oQh, default oQe (classic
+        // oqPrecision). The hint line carries the help of the current pick.
+        // The imatrix block below is the only fold left on display:none: it
+        // follows the user's own pick, so the form growing there reads as
+        // feedback, not as the panel rearranging itself.
+        const PREC_HELP = {
+            oq: () => C.tf('models.oq.precision_oq_help', 'Standard MLX model.'),
+            oqe: () => C.tf('models.oq.precision_oqe_help',
+                'Standard MLX model, better rounding. Recommended.'),
+            oqh: () => C.tf('models.oq.precision_oqh_help',
+                'Most accurate at low bits. Runs only in oMLX.'),
+        };
+        const selPrec = document.createElement('select');
+        for (const [v, label] of [['oq', 'oQ'],
+                ['oqe', C.tf('models.oq.precision_oqe', 'oQe (enhanced)')],
+                ['oqh', C.tf('models.oq.precision_oqh', 'oQh (high precision)')]]) {
+            const o = document.createElement('option');
+            o.value = v; o.textContent = label;
+            selPrec.append(o);
+        }
+        selPrec.value = 'oqe';
+        const rowPrec = qzField(g, C.tf('models.oq.precision', 'Precision'), selPrec,
+            PREC_HELP.oqe(), 'enh');
+        rowPrec.classList.add('qz-prec');
+        const setPrecHint = () => {
+            rowPrec._hintEn = PREC_HELP[selPrec.value]();
+            rowPrec._hint.textContent = rowPrec._hintEn;
+        };
         const rowEnhOnly = document.createElement('div');
-        rowEnhOnly.className = 'qz-enh-only'; rowEnhOnly.hidden = true;
-        // classic puts the oQh switch FIRST in the enhanced block, above
-        // the imatrix rows (_models.html, x-show oqSelectedModelSupportsOqh)
-        const rowHadamard = qzCheck(rowEnhOnly, 'Rotated codes (oQh)',
-            'Same size as oQe with lower error: weights are stored in a ' +
-            'Hadamard-rotated basis with one scale per row. Needs the oQh ' +
-            'kernels to run.');
-        const cbHadamard = rowHadamard._cb;
+        rowEnhOnly.className = 'qz-enh-only';
+        // oQh only: share the trellis search with paired CUDA helpers
+        // (classic oqSearchHelpers; the block stays hidden while the
+        // endpoint lists none, which is every Mac without a paired helper)
+        const rowHelpers = document.createElement('div');
+        rowHelpers.className = 'qz-helpers'; rowHelpers.hidden = true;
+        const helpersT = document.createElement('span');
+        helpersT.textContent = C.tf('models.oq.search_helpers', 'Search on CUDA helpers');
+        const helpersH = document.createElement('small');
+        helpersH.textContent = C.tf('models.oq.search_helpers_help',
+            'Shares the oQh trellis search with paired NVIDIA helpers. The result is the same; it only finishes sooner.');
+        const helpersList = document.createElement('div');
+        helpersList.className = 'qz-helpers-list';
+        rowHelpers.append(helpersT, helpersH, helpersList);
+        rowEnhOnly.append(rowHelpers);
+        const helpers = { rows: [], picked: new Set() };
         const cbReuse = document.createElement('input'); cbReuse.type = 'checkbox'; cbReuse.checked = true;
         qzField(rowEnhOnly, 'Reuse imatrix cache', cbReuse,
             'Use a compatible cached imatrix when available; otherwise collect a new one.');
@@ -220,7 +250,8 @@ function renderQuantizer() {
         run.append(est, start);
         g.append(run);
 
-        const levelLabel = l => 'oQ' + l + (cbEnh.checked ? 'e' : '');
+        // classic oqLevelLabel: oQ4 / oQ4e / oQ4h
+        const levelLabel = l => 'oQ' + l + ({ oq: '', oqe: 'e', oqh: 'h' }[selPrec.value] || '');
         const refreshLevelLabels = () => {
             for (const o of selLevel.options) o.textContent = levelLabel(o.value);
         };
@@ -282,16 +313,60 @@ function renderQuantizer() {
             sel.value = [...sel.options].some(o => o.value === keep) ? keep : '';
         }
 
-        function gateHadamard(m) {
-            // classic hides the row; uplift keeps the slot and dims it with
-            // the reason (the qzGate shape every model-dependent row here uses)
+        function paintHelpers() {
+            const show = selPrec.value === 'oqh' && helpers.rows.length > 0;
+            rowHelpers.hidden = !show;
+            helpersList.innerHTML = '';   // container clear; rows are rebuilt below
+            for (const h of helpers.rows) {
+                const lab = document.createElement('label');
+                lab.className = 'qz-helper' + (h.available ? '' : ' qz-off');
+                const cb = document.createElement('input');
+                cb.type = 'checkbox'; cb.disabled = !h.available;
+                cb.checked = helpers.picked.has(h.node_id);
+                cb.onchange = () => {
+                    if (cb.checked) helpers.picked.add(h.node_id);
+                    else helpers.picked.delete(h.node_id);
+                };
+                const name = document.createElement('span');
+                name.textContent = h.name + (h.gpus
+                    ? ' \u00b7 ' + C.tf('models.oq.search_helpers_gpus', 'GPUs: {count}')
+                        .replace('{count}', h.gpus)
+                    : '');
+                lab.append(cb, name);
+                if (!h.available && h.reason) {
+                    const why = document.createElement('small');
+                    why.textContent = h.reason;
+                    lab.append(why);
+                }
+                helpersList.append(lab);
+            }
+        }
+        // classic oqLoadSearchHelpers: refresh the list and drop picks that
+        // are gone or no longer available
+        function loadHelpers() {
+            return QG.fetchJson(`${API}/admin/api/oq/search-helpers`).then(d => {
+                helpers.rows = (d && d.helpers) || [];
+                for (const id of [...helpers.picked])
+                    if (!helpers.rows.some(h => h.node_id === id && h.available))
+                        helpers.picked.delete(id);
+                paintHelpers();
+            }).catch(() => { /* older server without the route: no helpers */ });
+        }
+        function gatePrecision(m) {
+            // classic leaves the oQh option out when the model or level cannot
+            // take it and snaps an oQh pick back to oQe; uplift keeps the
+            // option in place, disabled, and says why in its label
             const ok = oqhSupported(m, parseFloat(selLevel.value));
-            qzGate(rowHadamard, ok, m
-                ? (m.oqh_supported
-                    ? 'oQh needs an oQ level below oQ' + m.oqh_max_level + '.'
-                    : 'This model has no oQh support.')
-                : 'Select a source model first.');
-            if (!ok) cbHadamard.checked = false;
+            const opt = [...selPrec.options].find(o => o.value === 'oqh');
+            opt.disabled = !ok;
+            const base = C.tf('models.oq.precision_oqh', 'oQh (high precision)');
+            opt.textContent = ok || !m ? base : base + ' - ' + (m.oqh_supported
+                ? 'needs a level below oQ' + m.oqh_max_level
+                : 'not for this model');
+            if (!ok && selPrec.value === 'oqh') {
+                selPrec.value = 'oqe';
+                onPrecision();
+            }
         }
 
         function updateConditional() {
@@ -394,7 +469,7 @@ function renderQuantizer() {
             }
             // oQh availability depends on the model AND the (possibly just
             // rebuilt) level pick, so gate AFTER the level list above
-            gateHadamard(m);
+            gatePrecision(m);
             // VLM text-only warning: hint swap in the reserved line, never
             // an inserted node (insertion is what moved everything below)
             setTextHint(!!(m && m.is_vlm && cbText.checked));
@@ -422,17 +497,28 @@ function renderQuantizer() {
             const m = st.models.find(x => x.path === selModel.value);
             if (m && m.model_type === 'deepseek_v41' && selLevel.value === '4')
                 selSens.value = '';
-            gateHadamard(m);   // oqh_max_level makes availability level-dependent
+            gatePrecision(m);   // oqh_max_level makes availability level-dependent
+            refreshLevelLabels();
             refreshEst();
         };
         cbMtp.onchange = () => { updateConditional(); };
         cbNgram.onchange = refreshEst;   // classic arms oqRefreshEstimate on this toggle
         cbText.onchange = updateConditional;
-        cbEnh.onchange = () => {
-            rowEnhOnly.hidden = !cbEnh.checked;
-            refreshLevelLabels();     // labels gain the 'e' suffix, like the classic page
+        function onPrecision() {
+            rowEnhOnly.hidden = selPrec.value === 'oq';
+            setPrecHint();
+            refreshLevelLabels();     // oQ4 / oQ4e / oQ4h, like the classic page
+            paintHelpers();
+            if (selPrec.value === 'oqh') loadHelpers();
             refreshEst();
-        };
+        }
+        selPrec.onchange = onPrecision;
+        // classic polls the helper list every 15 s while the quantizer is on
+        // screen with oQh picked (a helper can pair or drop at any time)
+        setInterval(() => {
+            if (!document.hidden && host.offsetParent && selPrec.value === 'oqh'
+                    && !start.disabled) loadHelpers();
+        }, 15000);
 
         start.onclick = () => {
             const m = st.models.find(x => x.path === selModel.value);
@@ -450,17 +536,19 @@ function renderQuantizer() {
                 preserve_ngram_table: NGRAM_TABLE_TYPES.has(m.model_type) && cbNgram.checked,
                 mtp_assistant_model_path: donor ? donor.path : '',
             };
-            if (cbEnh.checked) {
+            // classic startOQQuantization payload shape
+            const prec = selPrec.value;
+            if (prec !== 'oq') {
                 payload.enhanced = true;
-                // classic arms this via oqHadamardActive() - the flag only
-                // rides when enhanced AND the row's gate holds; the gate
-                // un-checks the box when it closes, re-check anyway
-                payload.hadamard = cbHadamard.checked &&
+                // the gate snaps oQh back to oQe when it closes; re-check
+                // anyway so a stale pick can never send hadamard naked
+                payload.hadamard = prec === 'oqh' &&
                     oqhSupported(m, parseFloat(selLevel.value));
                 payload.imatrix_reuse_cache = cbReuse.checked;
                 payload.imatrix_cache_path = inpCache.value.trim();
                 payload.imatrix_strict = cbStrict.checked;
             }
+            if (payload.hadamard) payload.search_helpers = [...helpers.picked];
             QG.postJson(`${API}/admin/api/oq/start`, payload).then(() => {
                 QG.toast(`quantize queued${QG.GW_LIVE ? '' : ' (shadow)'}: ` + m.name);
                 MO.tasks('qz-tasks', 'oq');
