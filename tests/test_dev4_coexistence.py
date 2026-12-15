@@ -181,6 +181,13 @@ class ReconfigureCLI(unittest.TestCase):
         self.addCleanup(setattr, devsrc, "dev_json_path", self._orig_path)
         devsrc.vanilla_port = lambda: 8000
         self.addCleanup(setattr, devsrc, "vanilla_port", self._orig_vanilla)
+        # never touch the host's real services: with omlx-dev running as a
+        # brew service, cmd_dev_reconfigure would run `brew services restart
+        # omlx-dev` and restart the live board in the middle of a test run
+        from omlx_uplift import cli
+        self._orig_state = cli._service_state
+        cli._service_state = lambda formula: "stopped"
+        self.addCleanup(setattr, cli, "_service_state", self._orig_state)
 
     def _cfg(self):
         return self.saved
