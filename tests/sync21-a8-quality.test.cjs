@@ -9,17 +9,18 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
+const { editorSource } = require('./static-src.cjs');
 const STATIC = p => fs.readFileSync(
     path.join(__dirname, '..', 'omlx_uplift', 'static', p), 'utf8');
 
 test('f21 shape: seBind paints opts.badge as .se-qual-badge via textContent', () => {
-    const src = STATIC('uplift_mmeditor.js');
+    const src = editorSource();
     assert.match(src,
         /if \(opts && opts\.badge\) \{[\s\S]{0,220}?className = 'se-qual-badge';\s*\n\s*qb\.textContent = opts\.badge;/,
         'the badge option builds a span with textContent (never innerHTML)');
 });
 test('f21 shape: the A8 master row passes classic\'s quality chip key', () => {
-    const src = STATIC('uplift_mmeditor.js');
+    const src = editorSource();
     assert.match(src,
         /badge: C\.tf\('modal\.model_settings\.qwen_oq_a8_quality_badge',\s*\n\s*'May reduce quality'\)/,
         'the label resolves through the mounted classic catalog (all 10 locales, zero uplift locale edits)');

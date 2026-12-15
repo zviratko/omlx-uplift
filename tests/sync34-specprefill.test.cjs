@@ -9,9 +9,9 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
+const { editorSource } = require('./static-src.cjs');
 
-const SRC = fs.readFileSync(path.join(__dirname,
-    '../omlx_uplift/static/uplift_mmeditor.js'), 'utf8');
+const SRC = editorSource();
 const SPEC = fs.readFileSync(path.join(__dirname,
     '../omlx_uplift/static/modelspec.js'), 'utf8');
 
@@ -45,7 +45,7 @@ test('run34: seIsRuntimeKey measures the conditional SpecPrefill rebuild', () =>
 test('run34: the RELOAD badge renders conditionally on the base tab', () => {
     const i = SRC.indexOf('specprefillReloadPossible');
     assert.ok(i > 0, 'badge branch missing');
-    const win = SRC.slice(i - 260, i + 320);
+    const win = SRC.slice(i - 260, i + 360);
     assert.match(win, /seIsBaseTab\(\)/, 'badge must be base-tab only');
     assert.match(win, /uplift\.se\.specprefill\.reload_title/);
 });

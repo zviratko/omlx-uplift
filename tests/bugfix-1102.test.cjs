@@ -29,10 +29,10 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { STATIC_DIR } = require('./static-src.cjs');
+const { STATIC_DIR, editorSource } = require('./static-src.cjs');
 const S = require('../omlx_uplift/static/modelspec.js');
 
-const src = fs.readFileSync(path.join(STATIC_DIR, 'uplift_mmeditor.js'), 'utf8');
+const src = editorSource();
 const psrc = fs.readFileSync(path.join(STATIC_DIR, 'uplift_patches.js'), 'utf8');
 function region(a, b, label) {
     const i = src.indexOf(a), j = src.indexOf(b, i);
@@ -79,7 +79,7 @@ test('BUG4: the editor classifies the window from the queued value', () => {
     // the row badge is static (dirty state must not move the form) and is
     // rendered for a family it can be true for, with the bound in the title
     assert.match(src,
-        /else if \(key === 'max_context_window' && window\.UpliftModelSpec\.yarnFamily\(seFormModel\)\)/,
+        /else if \(key === 'max_context_window' && window\.UpliftModelSpec\.yarnFamily\((?:CORE\.)?seFormModel\)\)/,
         'context row carries a conditional RELOAD badge');
     assert.match(src, /function seCtxQueuedRebuild\(k\) \{[\s\S]{0,400}ctxRebuilds\(seFormModel, orig, seValues\[k\]\)/,
         'seIsRuntimeKey must consult the queued window, not a static set');
