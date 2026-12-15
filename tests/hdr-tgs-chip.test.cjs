@@ -91,7 +91,7 @@ test('paint drivers: one immediate call plus a 1 s interval, hidden-tab gated', 
     assert.match(boot, /^CH\.refreshTgsChips\(\);$/m, 'painted at boot, not only on a tick');
     const tick = boot.slice(boot.indexOf('setInterval(() => {\n    if (document.hidden) return;\n    CH.refreshTgsChips();'));
     assert.ok(tick.length > 0, 'the 1 s header tick exists');
-    assert.match(tick, /^setInterval\(\(\) => \{\n    if \(document\.hidden\) return;\n    CH\.refreshTgsChips\(\);\n    if \(boardVisible\(\)\) paintGenTile\(\);[^\n]*\n\}, 1000\);/,
+    assert.match(tick, /^setInterval\(\(\) => \{\n    if \(document\.hidden\) return;\n    CH\.refreshTgsChips\(\);\n    if \(boardVisible\(\)\) paintRateTiles\(\);[^\n]*\n\}, 1000\);/,
         'hidden-tab gated; the Generation tile rides the same tick on the board');
 });
 
@@ -138,14 +138,24 @@ test('idle state has its own CSS rule and derives from theme tokens', () => {
         'new selector (css2-no-dup-selectors) and no literal colour');
 });
 
-test('Generation tile shows the live total rate; per-request average moves to the sub-line', () => {
+test('Generation and Prefill tiles show live total rates; per-request averages move to the sub-lines', () => {
     const app = read('uplift.js');
-    const fn = app.slice(app.indexOf('function paintGenTile() {'), app.indexOf('\nfunction render(s) {'));
-    assert.ok(fn.length > 100, 'paintGenTile found');
-    assert.match(fn, /const \{ outp \} = CH\.liveTgs\(\);\n    setCounter\('v-gentps', outp, true\);/,
-        'big number = generation.tokens_s summed over running requests, same source as the chip');
-    assert.match(fn, /uplift\.label\.per_request[\s\S]*?s\.genTps/, 'vanilla per-request average on the sub-line');
-    assert.doesNotMatch(app, /setCounter\('v-gentps', s\.genTps\)/, 'the session average no longer drives the big number');
-    assert.match(html, /id="v-gentps">[^<]*<\/div><div class="stat-label" data-i18n="uplift\.label\.tokens_per_s_all">/);
+    const fn = app.slice(app.indexOf('function paintRateTiles() {'), app.indexOf('\nfunction render(s) {'));
+    assert.ok(fn.length > 100, 'paintRateTiles found');
+    assert.match(fn, /const \{ inp, outp \} = CH\.liveTgs\(\);\n    setCounter\('v-gentps', outp, true\);\n    setCounter\('v-prefilltps', inp, true\);/,
+        'big numbers = rates summed over running requests, same source as the chip');
+    assert.match(fn, /rateSub\(s\.genTps, 1, 'uplift\.label\.total_out'/, 'vanilla per-request average on the sub-line');
+    assert.match(fn, /rateSub\(s\.prefillTps, 0, 'uplift\.label\.total_in'/);
+    assert.doesNotMatch(app, /setCounter\('v-gentps', s\.genTps\)|setCounter\('v-prefilltps', s\.prefillTps\)/,
+        'the session averages no longer drive the big numbers');
+    for (const id of ['v-gentps', 'v-prefilltps'])
+        assert.match(html, new RegExp('id="' + id + '">[^<]*</div><div class="stat-label" data-i18n="uplift\\.label\\.tokens_per_s_all">'));
     assert.match(charts, /liveTgs: liveTgs,/, 'exported for uplift.js');
+});
+
+test('Requests tile: active/waiting are the exact current counts, not a rolling mean', () => {
+    const app = read('uplift.js');
+    assert.match(app, /\$\('v-active2'\)\.textContent = s\.active !== null \? String\(s\.active\) : '—';/);
+    assert.match(app, /\$\('v-waiting2'\)\.textContent = s\.waiting !== null \? String\(s\.waiting\) : '—';/);
+    assert.doesNotMatch(app, /activeRoll|waitingRoll/);
 });

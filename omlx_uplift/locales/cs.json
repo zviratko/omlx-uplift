@@ -341,7 +341,6 @@
  "uplift.label.tasks": "Úlohy",
  "uplift.label.per_request": "na požadavek",
  "uplift.label.tokens_per_s_all": "tok/s, všechny požadavky",
- "uplift.label.tokens_per_s": "tokeny / s",
  "uplift.label.total_in": "vstup",
  "uplift.label.total_out": "výstup",
  "uplift.layout.cancel": "Zrušit",

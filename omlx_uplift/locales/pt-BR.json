@@ -345,7 +345,6 @@
  "uplift.label.tasks": "Tarefas",
  "uplift.label.per_request": "por requisição",
  "uplift.label.tokens_per_s_all": "tok/s, todas as requisições",
- "uplift.label.tokens_per_s": "tokens/s",
  "uplift.label.total_in": "entrada",
  "uplift.label.total_out": "saída",
  "uplift.layout.cancel": "Cancelar",

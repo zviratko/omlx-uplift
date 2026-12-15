@@ -341,7 +341,6 @@
  "uplift.label.tasks": "Задачи",
  "uplift.label.per_request": "на запрос",
  "uplift.label.tokens_per_s_all": "ток/с, все запросы",
- "uplift.label.tokens_per_s": "токенов/с",
  "uplift.label.total_in": "вход",
  "uplift.label.total_out": "выход",
  "uplift.layout.cancel": "Отмена",

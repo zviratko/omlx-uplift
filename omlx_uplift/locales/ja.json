@@ -341,7 +341,6 @@
  "uplift.label.tasks": "タスク",
  "uplift.label.per_request": "リクエストあたり",
  "uplift.label.tokens_per_s_all": "tok/s（全リクエスト）",
- "uplift.label.tokens_per_s": "トークン/秒",
  "uplift.label.total_in": "入力",
  "uplift.label.total_out": "出力",
  "uplift.layout.cancel": "キャンセル",

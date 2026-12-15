@@ -2281,8 +2281,6 @@ document.addEventListener('keydown', e => {
 
 /* ---------------- animated counters (lightweight rAF tween) --------------- */
 const counters = {};
-/* U40: rolling buffers for the active/waiting tile readouts (see renderStatus). */
-const activeRoll = [], waitingRoll = [];
 /* SYNC-1 run 45 (upstream 25987f7e #5494): classic's Active Models footer
    carries a client-side 5-minute mean of the summed in-flight rates. Same
    rule mirrored here: sample per stats snapshot (only snapshots with
@@ -2368,29 +2366,35 @@ counter('v-u-compl',    v => C.fmtCompact(v));
 /* toast is shared: 40+ call sites here plus every extracted module's glue
    (modelmgr/gsys/usage/reqsearch/feed) resolve it through the glues below. */
 /* ---------------- rendering ---------------- */
-/* Generation tile: the big number is the CURRENT decode rate summed over
-   every running request (generation.tokens_s, same source as the header
-   chip). Vanilla's avg_generation_tps divides tokens by the SUM of each
-   request's own duration, so with 4 parallel requests it reads one
-   request's speed, and it only moves when a request finishes; it stays
-   on the sub-line as the per-request average. Painted at 1 Hz from boot
-   and on every stats snapshot. */
-function paintGenTile() {
-    const { outp } = CH.liveTgs();
-    setCounter('v-gentps', outp, true);
-    const s = stats;
+/* Generation and Prefill tiles: the big number is the CURRENT rate summed
+   over every running request (generation.tokens_s / prefill.tokens_s, the
+   same source as the header chip). Vanilla's avg_*_tps divide tokens by
+   the SUM of each request's own duration, so with 4 parallel requests
+   they read one request's speed, and they move only when a request
+   finishes; they stay on the sub-line as the per-request average. Painted
+   at 1 Hz from boot and on every stats snapshot. */
+function rateSub(avg, digits, totalKey, totalFallback, total) {
     const bits = [];
-    if (s && s.genTps !== null)
-        bits.push(C.tf('uplift.label.per_request', 'per request') + ' ' + s.genTps.toFixed(1));
-    if (s && s.completionTokens !== null)
-        bits.push(C.tf('uplift.label.total_out', 'out') + ' ' + C.fmtCompact(s.completionTokens));
-    const txt = bits.join(' · ');
-    const sub = $('v-gen-sub');
-    if (sub.textContent !== txt) sub.textContent = txt;
+    if (avg !== null && avg !== undefined)
+        bits.push(C.tf('uplift.label.per_request', 'per request') + ' ' + avg.toFixed(digits));
+    if (total !== null && total !== undefined)
+        bits.push(C.tf(totalKey, totalFallback) + ' ' + C.fmtCompact(total));
+    return bits.join(' · ');
+}
+function paintRateTiles() {
+    const { inp, outp } = CH.liveTgs();
+    setCounter('v-gentps', outp, true);
+    setCounter('v-prefilltps', inp, true);
+    const s = stats || {};
+    const pairs = [['v-gen-sub', rateSub(s.genTps, 1, 'uplift.label.total_out', 'out', s.completionTokens)],
+                   ['v-prefill-sub', rateSub(s.prefillTps, 0, 'uplift.label.total_in', 'in', s.promptTokens)]];
+    for (const [id, txt] of pairs) {
+        const el = $(id);
+        if (el.textContent !== txt) el.textContent = txt;
+    }
 }
 function render(s) {
-    paintGenTile();
-    setCounter('v-prefilltps', s.prefillTps);
+    paintRateTiles();
     setCounter('v-requests', s.requests);
     setCounter('v-tokens-in', s.promptTokens);
     setCounter('v-tokens-out', s.completionTokens);
@@ -2399,27 +2403,15 @@ function render(s) {
     $('v-tokens-out-c').textContent =
         s.completionTokens !== null ? C.fmtCompact(s.completionTokens) : '';
     setCounter('v-cacheeff', s.cacheEfficiency);
-    // U25/U26: the prefill/generation tiles carry the lifetime input/output
-    // totals in their second half (same numbers as the tokens tile columns).
-    $('v-prefill-sub').textContent = s.promptTokens !== null
-        ? C.tf('uplift.label.total_in', 'in') + ' ' + C.fmtCompact(s.promptTokens) : '';
     // U27: all-time served count from the slow 30 s scope=alltime poll
     // (session-scope /admin/api/stats never carries it — see ticket verdict).
     // STATS-SSE: the stream's 'sa' field paints the same node (paintAlltimeSub).
     paintAlltimeSub();
     $('chip-uptime').textContent = `up ${C.fmtDuration(s.uptime)}`;
-    // U40: the active/waiting readouts are instantaneous engine counts and
-    // jitter between polls; the tile shows a rolling mean of the last 12
-    // samples so it stops flicking (0-1-0 between two polls reads as noise).
-    activeRoll.push(s.active); waitingRoll.push(s.waiting);
-    while (activeRoll.length > 12) activeRoll.shift();
-    while (waitingRoll.length > 12) waitingRoll.shift();
-    const rollAvg = roll => {
-        const vals = roll.filter(v => v !== null);
-        return vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1) : '—';
-    };
-    $('v-active2').textContent = rollAvg(activeRoll);
-    $('v-waiting2').textContent = rollAvg(waitingRoll);
+    // Exact current counts (owner 2026-12-15); the old 12-snapshot mean
+    // took ~24 s to show one new request.
+    $('v-active2').textContent = s.active !== null ? String(s.active) : '—';
+    $('v-waiting2').textContent = s.waiting !== null ? String(s.waiting) : '—';
     $('v-avg5m').textContent = recordThroughputSample(s);
 
     const dot = $('status-dot');
@@ -3409,7 +3401,7 @@ async function pollGatewayInfo() {
 window.Uplift._bootGlue = {
     fetchJson, applyPrefs, loadLocale, applyTab, restartPolling,
     pollStats, pollGatewayInfo, currentTab, currentSub, boardVisible, loadSkins,
-    renderSkinsMenu, paintGenTile,
+    renderSkinsMenu, paintRateTiles,
     renderTasks: function () {
         return window.Uplift.downloader
             ? window.Uplift.downloader.renderTasks.apply(null, arguments)

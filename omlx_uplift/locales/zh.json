@@ -341,7 +341,6 @@
  "uplift.label.tasks": "任务",
  "uplift.label.per_request": "每个请求",
  "uplift.label.tokens_per_s_all": "tok/s（全部请求）",
- "uplift.label.tokens_per_s": "tokens/秒",
  "uplift.label.total_in": "输入",
  "uplift.label.total_out": "输出",
  "uplift.layout.cancel": "取消",

@@ -356,7 +356,6 @@
  "uplift.label.tasks": "작업",
  "uplift.label.per_request": "요청당",
  "uplift.label.tokens_per_s_all": "tok/s (전체 요청)",
- "uplift.label.tokens_per_s": "토큰/초",
  "uplift.label.total_in": "입력",
  "uplift.label.total_out": "출력",
  "uplift.layout.cancel": "취소",

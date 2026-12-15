@@ -341,7 +341,6 @@
  "uplift.label.tasks": "Attività",
  "uplift.label.per_request": "per richiesta",
  "uplift.label.tokens_per_s_all": "tok/s, tutte le richieste",
- "uplift.label.tokens_per_s": "token / s",
  "uplift.label.total_in": "in",
  "uplift.label.total_out": "out",
  "uplift.layout.cancel": "Annulla",

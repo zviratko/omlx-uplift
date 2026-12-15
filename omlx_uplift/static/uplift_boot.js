@@ -25,7 +25,7 @@ const LF = window.Uplift.livefeed;   // FAST-1 live display feed
 const layout = window.Uplift.state.layout;
 const { fetchJson, applyPrefs, loadLocale, applyTab, restartPolling,
         pollStats, pollGatewayInfo, renderTasks, loadSkins, renderSkinsMenu,
-        currentTab, currentSub, boardVisible, paintGenTile } = window.Uplift._bootGlue;
+        currentTab, currentSub, boardVisible, paintRateTiles } = window.Uplift._bootGlue;
 /* Open the live stream FIRST: the browser holds ~6 connections per origin
    over HTTP/1.1 and boot fires ~20 fetches; issued last, the stream (and
    with it the first live points and stats) queued behind all of them.
@@ -237,7 +237,7 @@ CH.refreshTgsChips();
 setInterval(() => {
     if (document.hidden) return;
     CH.refreshTgsChips();
-    if (boardVisible()) paintGenTile();   // Generation tile: live total rate
+    if (boardVisible()) paintRateTiles();   // Generation + Prefill: live total rates
 }, 1000);
 /* ---- PAT-4 patches page: extracted to uplift_patches.js (PH2-1 stage 8) and
    lazy-loaded on #settings/patches entry (FE-8); runPatches() in uplift.js

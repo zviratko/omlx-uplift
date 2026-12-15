@@ -13,7 +13,8 @@ users never see.
 
 ## Unreleased
 
-- **Generation card shows the real total speed.** The big number is now the current decode rate summed over all running requests (the same number as the header chip), updated every second. Before, it showed the server's per-request average, which with 4 parallel requests read like one request and only changed when a request finished. The per-request average moved to the line under it.
+- **Generation and Prefill cards show the real total speed.** The big numbers are now the current rates summed over all running requests (the same numbers as the header chip), updated every second. Before, they showed the server's per-request average, which with 4 parallel requests read like one request and only changed when a request finished. The per-request averages moved to the line under them.
+- **Requests card shows the exact active and waiting counts** instead of an average of the last 12 updates, which took about 24 s to show one new request.
 - **Metrics database stays small.** Raw 5-second samples are kept for 2 hours; windows longer than 1 hour read the 1-minute history. A store that held 7 days of raw samples (1.6 GB) shrinks to about 120 MB on the first start, and long charts load faster.
 
 ## [3.9] - 2026-12-13

@@ -341,7 +341,6 @@
  "uplift.label.tasks": "Tasks",
  "uplift.label.per_request": "per request",
  "uplift.label.tokens_per_s_all": "tok/s, all requests",
- "uplift.label.tokens_per_s": "tokens / s",
  "uplift.label.total_in": "in",
  "uplift.label.total_out": "out",
  "uplift.layout.cancel": "Cancel",

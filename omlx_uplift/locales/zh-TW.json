@@ -341,7 +341,6 @@
  "uplift.label.tasks": "工作",
  "uplift.label.per_request": "每個請求",
  "uplift.label.tokens_per_s_all": "tok/s（全部請求）",
- "uplift.label.tokens_per_s": "tokens/秒",
  "uplift.label.total_in": "輸入",
  "uplift.label.total_out": "輸出",
  "uplift.layout.cancel": "取消",
