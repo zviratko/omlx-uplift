@@ -227,6 +227,8 @@
  "uplift.gs.model.hf_cache_desc": "Reutiliza modelos baixados do cache HF local.",
  "uplift.gs.model.hf_path_label": "Caminho do cache HF",
  "uplift.gs.model.hf_token_cleared": "Token do Hugging Face removido.",
+ "uplift.se.manage_fold": "Gerenciar perfis e modelos ({p} perfis, {t} modelos)",
+ "uplift.se.save_current_as": "salvar atual como…",
  "uplift.gs.search_none": "Nenhuma configuração corresponde a este texto.",
  "uplift.gs.search_ph": "Encontrar uma configuração…",
  "uplift.board.window_hint": "Os cartões seguem esta janela, a menos que você escolha outra no cartão.",

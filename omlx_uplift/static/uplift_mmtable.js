@@ -405,7 +405,8 @@ async function renderModelAdmin(force) {
             const b = document.createElement('button');
             b.className = 'se-btn act';
             if (label.indexOf('DELETE') === 0) b.classList.add('danger');
-            if (label === 'HIDE' || label === 'SHOW' || label === 'EDIT') b.classList.add('edit');
+            // EDIT is the row's one primary action; HIDE/SHOW stay plain
+            if (label === 'EDIT') b.classList.add('edit');
             b.textContent = label; b.title = title || label;
             b.onclick = async () => {
                 b.disabled = true;    // no double-toggle while the write is in flight

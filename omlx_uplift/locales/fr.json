@@ -227,6 +227,8 @@
  "uplift.gs.model.hf_cache_desc": "Réutilise les modèles téléchargés depuis le cache HF local.",
  "uplift.gs.model.hf_path_label": "Chemin du cache HF",
  "uplift.gs.model.hf_token_cleared": "Jeton Hugging Face supprimé.",
+ "uplift.se.manage_fold": "Gérer les profils et modèles ({p} profils, {t} modèles)",
+ "uplift.se.save_current_as": "enregistrer l’actuel sous…",
  "uplift.gs.search_none": "Aucun réglage ne correspond à ce texte.",
  "uplift.gs.search_ph": "Trouver un réglage…",
  "uplift.board.window_hint": "Les cartes suivent cette fenêtre, sauf si vous en choisissez une autre sur la carte.",

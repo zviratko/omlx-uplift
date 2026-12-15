@@ -227,6 +227,8 @@
  "uplift.gs.model.hf_cache_desc": "Повторно использовать загруженные модели из локального кэша HF.",
  "uplift.gs.model.hf_path_label": "Путь кэша HF",
  "uplift.gs.model.hf_token_cleared": "Токен Hugging Face удалён.",
+ "uplift.se.manage_fold": "Профили и шаблоны (профилей: {p}, шаблонов: {t})",
+ "uplift.se.save_current_as": "сохранить текущие как…",
  "uplift.gs.search_none": "Нет настроек с таким текстом.",
  "uplift.gs.search_ph": "Найти настройку…",
  "uplift.board.window_hint": "Карточки используют это окно, если на карточке не выбрано другое.",
