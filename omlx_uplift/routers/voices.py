@@ -98,101 +98,55 @@ from __future__ import annotations
 import asyncio
 import base64
 import binascii
-import functools
 import io
 import json
 import logging
-import os
-import re
 import shutil
-import subprocess
-import tempfile
-import threading
 import time
 from pathlib import Path
-import weakref
 from typing import Optional
 
 from fastapi import Depends, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, Response
-from starlette.background import BackgroundTask
+from fastapi.responses import Response
 
 from .. import say_engine
 from .. import tts_cache
-from .base import api_router, page_router, read_json_object, require_admin
+from .base import api_router, read_json_object, require_admin
 from ..atomicio import write_text_atomic
 
 _log = logging.getLogger("omlx_uplift.voices")
 
 MAX_VOICES = 64
-MAX_VOICE_AUDIO_BYTES = 14 * 1024 * 1024     # base64 then <= 20 MiB chars
-MAX_NAME_CHARS = 64
-MAX_REF_TEXT_CHARS = 4000
-MAX_INSTRUCT_CHARS = 1000                    # VOICE-6: style instruction prose
-# TTS-1 caps: model keys are ids, speaker/language short ids (same cap
-# _sanitize gives a voice's own language/speaker); DEFAULT instruction
-# prose rides EVERY synth of the model, so it stays tighter than the
-# per-voice MAX_INSTRUCT_CHARS. The clip-less speak route's text cap is
-# the say engine's own number — one honest limit for spoken utterances.
-MAX_TTS_MODEL_CHARS = 128
-MAX_TTS_ID_CHARS = 64
-MAX_TTS_DEFAULT_INSTRUCT_CHARS = 500
-MAX_SPEECH_INPUT_CHARS = say_engine.MAX_SAY_CHARS
-ID_RE = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
-AUDIO_EXTS = {".wav", ".mp3", ".flac"}
-
-
-def _is_wav(data: bytes) -> bool:
-    return data[:4] == b"RIFF" and data[8:12] == b"WAVE"
-
-
-def _sniff_kind(data: bytes, ext: str) -> str:
-    """Content wins over the extension hint; the guess only names ffmpeg's
-    input file, ffmpeg probes the bytes themselves anyway."""
-    if data[:3] == b"ID3" or (len(data) > 1 and data[0] == 0xFF
-                              and data[1] & 0xE0 == 0xE0):
-        return "mp3"
-    if data[:4] == b"fLaC":
-        return "flac"
-    return (ext or "").lstrip(".").lower() or "audio"
-
-
-def _to_wav(data: bytes, kind: str) -> bytes:
-    """The store's single audio format is WAV (module docstring: vanilla
-    hardcodes the .wav tempfile suffix for ref bytes). WAV passes through
-    untouched; anything else transcodes via ffmpeg or fails honestly —
-    there is no other decoder on a ffmpeg-less keg."""
-    if _is_wav(data):
-        return data
-    exe = shutil.which("ffmpeg")
-    if not exe:
-        raise HTTPException(status_code=415, detail=(
-            "reference audio is %s, not WAV, and this server has no ffmpeg "
-            "to convert it — install ffmpeg or provide a WAV clip" % kind))
-    with tempfile.TemporaryDirectory(prefix="uplift-ref-") as td:
-        src = Path(td) / ("src." + kind)
-        dst = Path(td) / "dst.wav"
-        src.write_bytes(data)
-        try:
-            proc = subprocess.run(
-                [exe, "-hide_banner", "-loglevel", "error", "-y",
-                 "-i", str(src), "-ac", "1", str(dst)],
-                capture_output=True, timeout=120)
-        except subprocess.TimeoutExpired:
-            raise HTTPException(status_code=504,
-                                detail="ffmpeg conversion timed out")
-        if proc.returncode != 0 or not dst.is_file():
-            why = proc.stderr.decode(errors="replace").strip()[-300:]
-            raise HTTPException(status_code=400, detail=(
-                "ffmpeg could not decode the reference audio: "
-                + (why or "no output produced")))
-        out = dst.read_bytes()
-    if len(out) > MAX_VOICE_AUDIO_BYTES:
-        raise HTTPException(status_code=413, detail=(
-            "reference audio exceeds %d MiB after conversion to WAV — use a "
-            "shorter clip" % (MAX_VOICE_AUDIO_BYTES // (1024 * 1024))))
-    return out
-
+from .voices_store import (  # noqa: F401
+    AUDIO_EXTS,
+    ID_RE,
+    MAX_INSTRUCT_CHARS,
+    MAX_NAME_CHARS,
+    MAX_REF_TEXT_CHARS,
+    MAX_SPEECH_INPUT_CHARS,
+    MAX_TTS_DEFAULT_INSTRUCT_CHARS,
+    MAX_TTS_ID_CHARS,
+    MAX_TTS_MODEL_CHARS,
+    MAX_VOICE_AUDIO_BYTES,
+    SAY_CHAT_DEFAULT_LANGS,
+    _cache_owner,
+    _cleanup,
+    _family_hint,
+    _find,
+    _is_wav,
+    _live_owners,
+    _sanitize,
+    _say_chat_lock,
+    _say_chat_row,
+    _say_chat_tail,
+    _slug,
+    _sniff_kind,
+    _store_alock,
+    _store_alocks,
+    _store_cache,
+    _store_writer,
+    _to_wav,
+)
 
 def _store_dir() -> Path:
     from .. import paths
@@ -222,74 +176,6 @@ def _load() -> dict:
 
 def _save(store: dict) -> None:
     write_text_atomic(_index_path(), json.dumps(store, ensure_ascii=False, indent=1))
-
-
-# BUG-8: writer routes load, await (say probes, WAV conversion) and then save.
-# Without a lock a second writer could load the same old store in between and
-# its save dropped the first change. One asyncio.Lock per event loop (tests run
-# several loops; a lock is bound to the loop that first waits on it).
-_store_alocks: "weakref.WeakKeyDictionary" = weakref.WeakKeyDictionary()
-
-
-def _store_alock() -> asyncio.Lock:
-    loop = asyncio.get_running_loop()
-    lk = _store_alocks.get(loop)
-    if lk is None:
-        lk = _store_alocks[loop] = asyncio.Lock()
-    return lk
-
-
-def _store_writer(fn):
-    """Run a writer route with the store lock held from load to save."""
-    @functools.wraps(fn)
-    async def wrapper(*args, **kwargs):
-        async with _store_alock():
-            return await fn(*args, **kwargs)
-    return wrapper
-
-
-def _slug(name: str, taken: set) -> str:
-    base = re.sub(r"[^a-z0-9_-]+", "-", (name or "").lower()).strip("-")[:32]
-    if not base or not base[0].isalpha():
-        base = "voice-" + base
-    base = base[:32].rstrip("-")
-    sid, n = base, 2
-    while sid in taken or not ID_RE.match(sid):
-        sid = (base[:28] + "-" + str(n))
-        n += 1
-    return sid
-
-
-def _sanitize(raw: dict, existing: Optional[dict] = None) -> dict:
-    name = str(raw.get("name") or "").strip()[:MAX_NAME_CHARS]
-    model = str(raw.get("model") or "").strip()[:300]
-    if not name:
-        raise HTTPException(status_code=400, detail="voice name is required")
-    if not model:
-        raise HTTPException(status_code=400, detail="TTS model is required")
-    ref_text = str(raw.get("ref_text") or "").strip()[:MAX_REF_TEXT_CHARS]
-    v = dict(existing or {})
-    v.update({"name": name, "model": model, "ref_text": ref_text})
-    for k in ("language", "speed", "instructions", "speaker", "designed_from"):
-        if raw.get(k) not in (None, ""):
-            val = raw[k]
-            # VOICE-5/6/7 caps: language/speaker are short ids, instruct
-            # free text (vanilla feeds it to the model prompt; 1k chars is
-            # generous prose and keeps voices.json sane)
-            if k == "instructions":
-                val = str(val).strip()[:MAX_INSTRUCT_CHARS]
-            elif k in ("language", "speaker"):
-                val = str(val).strip()[:64]
-            elif k == "designed_from":       # VOICE-8: honest origin note
-                val = str(val).strip()[:MAX_INSTRUCT_CHARS]
-            v[k] = val
-        elif k == "designed_from":
-            # origin survives an edit that does not resend it (metadata,
-            # never re-sent to the engine — only _sanitize's editable set pops)
-            pass
-        else:
-            v.pop(k, None)
-    return v
 
 
 async def _synth_ref(model: str, text: str, ref_path: Optional[Path],
@@ -379,16 +265,6 @@ def _say_preferred() -> dict:
     return {str(k): str(v) for k, v in p.items()} if isinstance(p, dict) else {}
 
 
-def _cleanup(path) -> None:
-    """Delete a spool. Never loud: a temp file we could not remove must not
-    turn a delivered reply into an error."""
-    if not path:
-        return
-    try:
-        os.unlink(path)
-    except OSError:
-        pass
-
 
 def _say_chunk_chars() -> int:
     """Characters per `say` call, from the voice store. Cleaned, never
@@ -398,59 +274,6 @@ def _say_chunk_chars() -> int:
     (say_engine.max_audio_mb), a guardrail rather than a panel setting."""
     return say_engine.clean_chunk_chars(_load().get("say_chunk_chars"))
 
-
-# ---- SAY-CHAT (user 2026-10-21): macOS `say` voices in the Uplift web chat.
-# Availability IS a store voice carrying model 'say:<identifier>': the chat
-# picker lists store voices and every speech route already dispatches that
-# marker to the say engine (SAY-1/2), so marking a system voice available
-# needs no parallel plumbing. The first GET /voices on a Mac seeds the
-# default answer of each SAY_CHAT_DEFAULT_LANGS once per store (key
-# 'say_chat_seed') — deleting a seeded voice afterwards is a permanent
-# user choice, never silently re-added.
-SAY_CHAT_DEFAULT_LANGS = ("en", "cs")
-_say_chat_lock = threading.Lock()
-
-
-def _say_chat_tail(v: dict) -> str:
-    """The say engine tail of a store voice, '' when it is not a say row."""
-    is_say, tail = say_engine.say_split(v.get("model") or "")
-    return tail if is_say else ""
-
-
-def _say_chat_row(v: dict, taken: set) -> dict:
-    """Catalog row -> store voice: model addresses by IDENTIFIER (display
-    names collide — two system Samanthas), no clip, no speaker."""
-    addr = v.get("identifier") or v["name"]
-    return {"id": _slug(v["name"], taken), "name": v["name"],
-            "model": say_engine.SAY_PREFIX + addr,
-            "created": int(time.time())}
-
-
-def _seed_say_chat(store: dict) -> None:
-    """Mutate the store: append the web-chat default voices, set the seed
-    flag. Runs on the SAME routing chain the speech engine uses
-    (language_voice), so a seeded row is exactly what a `say` request in
-    that language speaks. Never duplicates a covered tail (identifier or
-    legacy display name), never fights the store cap; a language the Mac
-    cannot speak is simply skipped. The caller owns error handling: an
-    exception here must leave the flag unset so the next GET retries."""
-    pref = store.get("say_preferred")
-    if not isinstance(pref, dict):
-        pref = {}
-    covered = {_say_chat_tail(v) for v in store["voices"]} - {""}
-    for lang in SAY_CHAT_DEFAULT_LANGS:
-        v = say_engine.language_voice(lang, pref)
-        if not v:
-            continue
-        addr = v.get("identifier") or v["name"]
-        if addr in covered or v.get("name") in covered:
-            continue
-        if len(store["voices"]) >= MAX_VOICES:
-            break
-        store["voices"].append(
-            _say_chat_row(v, {x["id"] for x in store["voices"]}))
-        covered.add(addr)
-    store["say_chat_seed"] = True
 
 
 def _tts_defaults() -> dict:
@@ -498,116 +321,6 @@ def _tts_defaults_merge(model: str, language, instructions, speaker):
             else (d.get("instructions") or None),
             speaker if speaker is not None else (d.get("speaker") or None))
 
-
-async def _say_tail_ok(tail: str) -> bool:
-    """A stored voice may name an installed system voice OR a locale
-    that routes today ('say:cs-CZ', SAY-2); an empty tail (bare 'say')
-    routes per REQUEST language, so it is always a valid definition.
-    Anything else would only ever 502 — refuse it at the door."""
-    if not tail:
-        return True
-    if await asyncio.to_thread(say_engine.resolve, tail) is not None:
-        return True
-    if say_engine._LOCALEISH_RE.match(tail):
-        return await asyncio.to_thread(
-            say_engine.language_voice, tail, _say_preferred()) is not None
-    return False
-
-
-async def _say_response(name: str, text: str, speed=None,
-                        response_format: str = "wav",
-                        language=None, target=None) -> Response:
-    """Render one utterance with the macOS engine. The two blocking steps
-    (say subprocess, optional ffmpeg) run off the event loop; every failure
-    answers with the reason instead of a fake silent wav. WAV stays
-    byte-exact (no re-encode) — the common case pays nothing for formats
-    it never asked for. SAY-2: an empty `name` is no longer an error — it
-    routes through the preferred mark for `language`, the language's own
-    default, the detected language of the text, or the Mac's default
-    voice (say_engine.route)."""
-    if not say_engine.available():
-        raise HTTPException(status_code=404,
-                            detail="macOS say is not available on this server")
-    chunk_chars = await asyncio.to_thread(_say_chunk_chars)
-    refused = say_engine.ceiling_refusal(len((text or "").strip()))
-    if refused:
-        # Fail or pass up front: no render time is spent on a reply that
-        # cannot fit, and the log carries the same env hint the caller sees.
-        _log.warning("macOS say refused before rendering: %s", refused)
-        raise HTTPException(status_code=400, detail=refused)
-    try:
-        if len((text or "").strip()) <= say_engine.MAX_SAY_CHARS and \
-                chunk_chars > 0:
-            pieces = say_engine.split_text(text, chunk_chars)
-        else:
-            pieces = []
-        if len(pieces) > 1:
-            return await _say_response_spooled(
-                name, pieces, speed, response_format, language,
-                target=target)
-        wav = await asyncio.to_thread(
-            say_engine.synth_bytes, name or "", text, speed,
-            language, _say_preferred(), target)
-        data = await asyncio.to_thread(say_engine.convert_wav, wav,
-                                       response_format)
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    except RuntimeError as e:
-        _log.warning("macOS say failed: %s", e)
-        raise HTTPException(status_code=502, detail=str(e))
-    return Response(content=data,
-                    media_type=say_engine.media_type(response_format))
-
-
-async def _say_response_spooled(name, pieces, speed, response_format,
-                                language, target=None) -> Response:
-    """The long-reply path: render each piece, accumulate on disk, send the
-    file. One `say` render is held in memory at a time, so a ten minute answer
-    costs about what one sentence always did.
-
-    The reply leaves as a FileResponse rather than as bytes, which is why it is
-    not written through the audio cache: `tts_cache` stores bytes, the chat
-    already speaks in sentence-sized pieces so it never lands here, and a
-    caller that asks for an hour of speech in one request is not the caller the
-    cache was built for. The response says `spooled` in the cache header so a
-    reader can tell that from a silent miss."""
-    media = say_engine.media_type(response_format)
-    if target is None:                 # unless the caller already chose the row
-        try:
-            target = await asyncio.to_thread(
-                say_engine.route, name or "", language, _say_preferred(),
-                " ".join(pieces))
-        except LookupError as e:
-            raise HTTPException(status_code=502, detail=str(e))
-    fd, spool = tempfile.mkstemp(prefix="uplift-say-", suffix=".wav")
-    os.close(fd)
-    out = ""                                  # the file that gets sent
-    try:
-        await asyncio.to_thread(
-            say_engine.spool_wav, pieces, target, speed,
-            say_engine.max_audio_mb() * 1000000, spool)
-        if response_format in ("wav", ""):
-            out = spool
-        else:
-            suffix = say_engine._EXT_SUFFIX.get(response_format,
-                                                response_format)
-            fd2, out = tempfile.mkstemp(prefix="uplift-say-", suffix="." + suffix)
-            os.close(fd2)
-            await asyncio.to_thread(say_engine.convert_file, spool, out,
-                                    response_format)
-    except (ValueError, RuntimeError) as e:
-        _cleanup(out)
-        if out != spool:
-            _cleanup(spool)
-        if isinstance(e, ValueError):
-            raise HTTPException(status_code=400, detail=str(e)) from e
-        _log.warning("macOS say spool failed: %s", e)
-        raise HTTPException(status_code=502, detail=str(e)) from e
-    if out != spool:
-        _cleanup(spool)                       # the WAV served no one
-    return FileResponse(out, media_type=media,
-                        headers={"X-Uplift-TTS-Cache": "spooled"},
-                        background=BackgroundTask(_cleanup, out))
 
 
 async def _create_transcription(data: bytes, filename: str, model: str,
@@ -673,28 +386,6 @@ async def _synth(voice: dict, text: str, stream: bool = False,
                             instructions=instructions,
                             speaker=speaker)
 
-
-def _find(store: dict, key: str) -> Optional[dict]:
-    """id first, then case-insensitive display name (the 'Jake' UX)."""
-    key = (key or "").strip()
-    for v in store["voices"]:
-        if v["id"] == key:
-            return v
-    low = key.lower()
-    for v in store["voices"]:
-        if v["name"].lower() == low:
-            return v
-    return None
-
-
-def _family_hint(hint: str, model: str) -> bool:
-    """True when a 'Model:' prefix merely names the voice's own base
-    model (exact or as a substring — 'Qwen3-TTS' inside
-    'Qwen3-TTS-12Hz-0.6B-Base-8bit'). A family hint does NOT override
-    the stored model; anything else is an explicit model choice."""
-    h = (hint or "").lower().strip()
-    m = (model or "").lower()
-    return bool(h) and (h == m or h in m)
 
 
 def _alias_lookup(name: str, model: str):
@@ -866,216 +557,6 @@ async def voices_capabilities(model: str = "", _auth=Depends(require_admin)):
             "languages": langs, "speakers": speakers, "instruct": instruct}
 
 
-@api_router.get("/voices/say")
-async def voices_say_list(_auth=Depends(require_admin)):
-    """SAY-1: the macOS-voices tab catalog. Roster comes from `say -v ?`
-    — what THIS Mac can actually speak — plus the quality tier parsed
-    from the name and the 'additional' badge from on-disk voice bundles
-    (only proven downloads are badged; nothing is guessed). 'added' marks
-    voices already saved into the named-voice store so the tab can show
-    them as in use instead of offering a duplicate.
-    SAY-2: 'preferred' is the language→voice map, and each marked row
-    carries 'preferred_for' with the locale it answers — the tab's
-    preferred button.
-    SAY-2c: 'system_language' + 'system_voice' tell the tab what THIS
-    Mac answers by default; every row whose language would override it
-    carries 'answers_default' so its button can read honestly instead
-    of showing a star.
-    SAY-6: 'chunk_chars' is the limit a long reply is cut by, so the panel
-    shows what the server will actually do rather than what the code defaults
-    to. The audio ceiling is deliberately absent: its knob is the
-    OMLX_SAY_MAX_AUDIO_MB environment (say_engine.max_audio_mb), not the
-    panel - a reply that cannot fit is refused before rendering, and one
-    past the ceiling on a slow voice is aborted, never cut."""
-    if not say_engine.available():
-        return {"supported": False, "voices": []}
-    voices = await asyncio.to_thread(say_engine.list_voices)
-    sysl = await asyncio.to_thread(say_engine.system_language)
-    dv = (await asyncio.to_thread(say_engine.default_voice)) or {}
-    # TTS-4: 'default' answers "does THIS row speak its language by
-    # default" — computed through the routing chain (best installed tier;
-    # a downloaded Premium outranks the factory isDefault compact row),
-    # never the raw AVFoundation flag, so the badge and the voice that
-    # actually answers can never disagree
-    eff = await asyncio.to_thread(say_engine.effective_default_addrs)
-    store = _load()
-    saved = set()
-    for v in store["voices"]:
-        is_say, tail = say_engine.say_split(v.get("model") or "")
-        if is_say and tail:
-            saved.add(tail)
-    pref = _say_preferred()
-    addr2loc = {}
-    for loc, addr in pref.items():
-        if addr:
-            addr2loc[addr] = loc
-    chunk_chars = await asyncio.to_thread(_say_chunk_chars)
-    return {"supported": True, "preferred": pref,
-            "chunk_chars": chunk_chars,
-            "system_language": sysl, "system_voice": dv.get("name") or "",
-            "voices": [dict(
-                v, added=v["name"] in saved
-                or v.get("identifier") in saved,
-                preferred_for=addr2loc.get(v.get("identifier"))
-                or addr2loc.get(v["name"]) or "",
-                default=v.get("installed", True) is not False and (
-                    (v.get("identifier") or v["name"]) in eff),
-                answers_default=bool(sysl)
-                and say_engine._locale_score(sysl, v.get("locale")) > 0)
-                       for v in voices]}
-
-
-@api_router.post("/voices/say/limits")
-@_store_writer
-async def voices_say_limits(request: Request, _auth=Depends(require_admin)):
-    """SAY-6: the segment limit for long spoken replies. Body {chunk_chars} -
-    how many characters go into one `say` call before the reply is cut at a
-    sentence boundary and stitched back (0 = never split, one call whatever
-    the length; every extra call costs about a second of setup). A key that is
-    absent keeps its value. The audio ceiling is not offered on the panel:
-    256 MB is about ninety minutes of speech, past any reply this panel
-    speaks; the one knob is the OMLX_SAY_MAX_AUDIO_MB environment. A stray
-    'max_audio_mb' from an older panel is ignored. Values are cleaned, never
-    trusted."""
-    raw = await read_json_object(request)
-    store = _load()
-    if "chunk_chars" in raw:
-        store["say_chunk_chars"] = say_engine.clean_chunk_chars(raw["chunk_chars"])
-    store.pop("say_max_audio_mb", None)   # the stored knob is gone for good
-    _save(store)
-    chunk_chars = _say_chunk_chars()
-    _log.info("macOS say limits: %s chars per call, %d MB ceiling",
-              chunk_chars or "unsplit", say_engine.DEFAULT_MAX_AUDIO_MB)
-    return {"ok": True, "chunk_chars": chunk_chars}
-
-
-@api_router.post("/voices/say/preferred")
-@_store_writer
-async def voices_say_preferred(request: Request, _auth=Depends(require_admin)):
-    """SAY-2: mark which system voice answers for a language. Body
-    {locale, identifier}: the pair 'cs-CZ' + 'com.apple.voice…Zuzana'
-    means a `say` request carrying language cs-CZ (or plain cs) speaks
-    with that voice instead of falling through to the language default.
-    An empty identifier clears the mark. One voice per language; marking
-    a second voice in the same language replaces the first."""
-    raw = await read_json_object(request)
-    locale = say_engine._norm_locale(str(raw.get("locale") or "").strip())
-    if not locale:
-        raise HTTPException(status_code=400, detail="'locale' is required")
-    addr = str(raw.get("identifier") or "").strip()
-    store = _load()
-    pref = store.get("say_preferred")
-    if not isinstance(pref, dict):
-        pref = {}
-    if addr:
-        if not say_engine.available():
-            raise HTTPException(status_code=400, detail=(
-                "macOS say is not available on this server"))
-        v = await asyncio.to_thread(say_engine.resolve, addr)
-        if v is None:
-            raise HTTPException(status_code=404, detail=(
-                "'%s' is not an installed macOS voice" % addr[:64]))
-        pref[locale] = v.get("identifier") or v["name"]
-    else:
-        pref.pop(locale, None)
-    store["say_preferred"] = pref
-    _save(store)
-    return {"ok": True, "preferred": pref}
-
-
-@api_router.post("/voices/say/chat")
-@_store_writer
-async def voices_say_chat(request: Request, _auth=Depends(require_admin)):
-    """SAY-CHAT (user 2026-10-21): the per-voice 'make available for Uplift
-    web chat' switch. Body {identifier, on}. on=true stores the voice as
-    model 'say:<identifier>' — that store row IS the availability: the chat
-    picker lists store voices and every speech route already dispatches the
-    marker to the say engine, so no parallel plumbing exists to drift.
-    on=false removes that store entry; the system voice itself is
-    untouched. Idempotent both ways; validation mirrors POST /voices (the
-    voice must be installed on THIS Mac)."""
-    raw = await read_json_object(request)
-    addr = str(raw.get("identifier") or "").strip()
-    on = bool(raw.get("on"))
-    if not addr:
-        raise HTTPException(status_code=400, detail="'identifier' is required")
-    if not say_engine.available():
-        raise HTTPException(status_code=400, detail=(
-            "macOS say is not available on this server"))
-    v = await asyncio.to_thread(say_engine.resolve, addr)
-    if v is None:
-        raise HTTPException(status_code=404, detail=(
-            "'%s' is not an installed macOS voice" % addr[:64]))
-    ident = v.get("identifier") or v["name"]
-    # every spelling of THIS row: an identifier address, the display name
-    # the tab may have sent, and the resolved identifier. A legacy store
-    # voice pointing at another tier of the same root ('say:Zuzana' vs
-    # 'Zuzana (Premium)') matches neither and stays untouched.
-    tails = {ident, addr, v.get("name")} - {""}
-    store = _load()
-    if on:
-        for x in store["voices"]:
-            if _say_chat_tail(x) in tails:
-                return {"ok": True, "chat": True, "id": x["id"]}
-        if len(store["voices"]) >= MAX_VOICES:
-            raise HTTPException(status_code=507,
-                                detail="voice store is full (%d)" % MAX_VOICES)
-        row = _say_chat_row(v, {x["id"] for x in store["voices"]})
-        store["voices"].append(row)
-        _save(store)
-        return {"ok": True, "chat": True, "id": row["id"]}
-    kept, removed = [], None
-    for x in store["voices"]:
-        if removed is None and _say_chat_tail(x) in tails:
-            removed = x["id"]
-            continue
-        kept.append(x)
-    if removed is not None:
-        store["voices"] = kept
-        _save(store)
-    return {"ok": True, "chat": False, "removed": removed}
-
-
-@api_router.post("/voices/say/speech")
-async def voices_say_speech(request: Request, _auth=Depends(require_admin)):
-    """Audition a system voice from the tab before saving anything.
-    Body {name, input?}: the default text is the voice's OWN greeting
-    from the roster — every voice introduces itself in its own language."""
-    raw = await read_json_object(request)
-    name = str(raw.get("name") or "").strip()
-    v = await asyncio.to_thread(say_engine.resolve, name)
-    if v is None and name:
-        # SAY-CHAT: the TTS tab auditions stored rows by their model
-        # tail — an IDENTIFIER (the chat toggle's shape) or, on legacy
-        # rows, a LOCALE ('say:cs-CZ'). resolve cannot find a locale;
-        # the router can — the voice answering that language owns the
-        # greeting. An unresolvable name still 404s honestly.
-        try:
-            # The token goes to route() WHOLE. Splitting it into a name plus a
-            # language field would weaken it: a voice named on its own wins
-            # over a language field (the `say -v` contract), so 'Shelley:cs-CZ'
-            # would answer with some other Shelley instead of refusing.
-            addr = await asyncio.to_thread(say_engine.route, name, None,
-                                           _say_preferred())
-        except LookupError as e:
-            # 'Shelley' exists in fourteen languages; asking for one the
-            # Mac does not carry is answerable better than "not installed".
-            raise HTTPException(status_code=404, detail=str(e)) from e
-        if addr:
-            v = await asyncio.to_thread(say_engine.resolve, addr)
-    if v is None:
-        raise HTTPException(status_code=404,
-                            detail="'%s' is not an installed macOS voice"
-                                   % name[:64])
-    text = str(raw.get("input") or v.get("sample")
-               or "Hello! My name is %s." % v["name"].split(" (")[0])
-    # Say the row that was just resolved, not whatever its display name
-    # happens to route to a second time: names collide (the Eloquence family
-    # ships one 'Shelley' per language, the system two 'Samantha's), and an
-    # audition that answers a DIFFERENT voice than the row clicked is worse
-    # than no audition at all.
-    return await _say_response(v["name"], text, speed=raw.get("speed"),
-                               target=v.get("identifier") or v["name"])
 
 
 # ---------------------------------------------------------------------------
@@ -1321,24 +802,6 @@ async def voices_delete(vid: str, _auth=Depends(require_admin)):
     return {"ok": True, "deleted": v["id"]}
 
 
-def _cache_owner(raw: dict):
-    """VOICE-16b: the chat player sends {conv, msg, rev} with a chunk so the
-    result can outlive this page — the bubble owns its audio. A request
-    without that block (or a progressive stream) synthesizes uncached.
-
-    `rev` is the bubble's plan revision: an edited bubble re-plans with a new
-    one, and the previous chunks of that bubble stop being reachable (the chat
-    save prunes them, and the next synth of the bubble replaces them here)."""
-    c = raw.get("cache")
-    if not isinstance(c, dict) or raw.get("stream"):
-        return None
-    conv = tts_cache.token(c.get("conv"), "conv")
-    msg = tts_cache.token(c.get("msg"), "msg")
-    if not conv or not msg:
-        return None
-    return {"conv": conv, "msg": msg,
-            "rev": tts_cache.token(c.get("rev"), "rev") or "0"}
-
 
 @api_router.post("/voices/speech")
 async def voices_speech(request: Request, _auth=Depends(require_admin)):
@@ -1392,25 +855,6 @@ async def voices_speech(request: Request, _auth=Depends(require_admin)):
         _store_cache, resp, cache_key, owner, (v or {}).get("id") or voice_raw)
 
 
-def _store_cache(resp, key: str, owner, voice: str):
-    """Write-through for a synthesized chunk. A streamed (progressive) reply
-    has no single body to store, and anything over the entry cap is passed
-    through uncached rather than rejected — audio must keep working."""
-    if not key or not owner:
-        return resp
-    body = getattr(resp, "body", None)
-    try:
-        if body and tts_cache.put(key, body,
-                                  getattr(resp, "media_type", None) or "audio/wav",
-                                  dict(owner, voice=voice)):
-            resp.headers["X-Uplift-TTS-Cache"] = "stored"
-        elif body:
-            resp.headers["X-Uplift-TTS-Cache"] = "too-big"
-    except Exception:
-        # a cache that cannot be written must never eat the audio
-        _log.debug("speech cache write failed", exc_info=True)
-    return resp
-
 
 @api_router.get("/voices/speech-cache")
 async def speech_cache_stats(is_admin: bool = Depends(require_admin)):
@@ -1433,18 +877,6 @@ async def speech_cache_cleanup(is_admin: bool = Depends(require_admin)):
 
     return await asyncio.to_thread(_sync)
 
-
-def _live_owners() -> dict:
-    """conv id -> the message ids the chat store still holds. Read here (not
-    inside tts_cache) so the cache module stays free of the router graph."""
-    from .chat import _load as _history
-    convs = (_history() or {}).get("conversations") or {}
-    live = {}
-    for cid, conv in convs.items():
-        msgs = (conv or {}).get("messages") or []
-        live[str(cid)] = [str((m or {}).get("mid") or "")
-                          for m in msgs if isinstance(m, dict)]
-    return live
 
 
 @api_router.post("/voices/transcribe")
@@ -1512,49 +944,6 @@ async def voices_preview(request: Request, _auth=Depends(require_admin)):
             tmp_path.unlink(missing_ok=True)
 
 
-# --------------------------------------------------------------------------
-# Standard OpenAI surface: POST /uplift/v1/audio/speech
-# (https://developers.openai.com/api/reference — audio/speech/create)
-#
-# Contract honoured, field by field:
-#   input            required text (spec: invalid_request_error without it)
-#   model            required — UNLESS `voice` names a stored voice that
-#                    already carries its base model (uplift extension)
-#   voice            spec has a preset enum; here it ALSO resolves stored
-#                    voice names/ids (the cloning extension, PR #676
-#                    fields attached by the server, never over the wire)
-#                    … including 'Model:Voice' alias syntax in EITHER the
-#                    voice or model field: text after the LAST ':' picks
-#                    the stored voice, text before it is a base-model
-#                    hint (family prefix keeps the voice's model, any
-#                    other prefix overrides it for this synth)
-#   response_format  mp3|opus|aac|flac|wav|pcm|hc-webm upstream; default
-#                    mp3 per spec. We forward verbatim — vanilla owns the
-#                    honest unsupported-format 400 (aac/hc-webm decode
-#                    via libsndfile 1.2.2 in the keg, verified)
-#   speed            0.25–4.0 (spec range; coerced from form strings)
-#   stream           chunked audio response, passed through
-#   language         passed through (spec: only some models)
-#   instructions     accepted, forwarded (spec: only gpt-4o TTS; vanilla
-#                    ignores for Qwen — same honesty as upstream)
-# Body may be form-urlencoded, multipart (file parts ignored — reference
-# audio lives in the voice), or JSON; auth is the SAME Bearer key /
-# x-api-key as /v1/* plus the dashboard session cookie for UI use.
-# Errors use the OpenAI {"error": {message, type}} shape.
-# --------------------------------------------------------------------------
-
-_STD_METHODS = ("POST",)
-
-
-def _openai_err(status, message):
-    _types = {401: "authentication_error", 404: "not_found_error",
-              413: "invalid_request_error", 429: "rate_limit_error"}
-    return JSONResponse(status_code=status, content={"error": {
-        "message": message,
-        "type": _types.get(status, "server_error" if status >= 500
-                           else "invalid_request_error"),
-        "param": None, "code": None}})
-
 
 async def _infer_auth(request: Request) -> bool:
     """Bearer/x-api-key like /v1/audio/speech; dashboard session cookie
@@ -1578,118 +967,97 @@ async def _infer_auth(request: Request) -> bool:
     return await require_admin(request)
 
 
-async def _std_body(request: Request) -> dict:
-    ctype = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
-    if ctype == "application/json":
-        try:
-            b = await request.json()
-        except ValueError:
-            raise HTTPException(status_code=400, detail="invalid JSON body")
-        return b if isinstance(b, dict) else {}
-    form = await request.form()          # urlencoded AND multipart
-    out = {}
-    for k in form.keys():
-        val = form[k]
-        # UploadFile parts (a client uploading a ref clip) are ignored:
-        # reference audio belongs to the stored voice, never to the request
-        if isinstance(val, str):
-            out[k] = val
-    return out
 
+from .voices_say import (  # noqa: E402, F401
+    _say_response,
+    _say_response_spooled,
+    _say_tail_ok,
+    _seed_say_chat,
+    voices_say_chat,
+    voices_say_limits,
+    voices_say_list,
+    voices_say_preferred,
+    voices_say_speech,
+)
+from .voices_std import (  # noqa: E402, F401
+    _STD_METHODS,
+    _openai_err,
+    _std_body,
+    speech_std,
+)
 
-@page_router.api_route("/uplift/v1/audio/speech", methods=list(_STD_METHODS),
-                       include_in_schema=True)
-async def speech_std(request: Request):
-    try:
-        await _infer_auth(request)
-    except HTTPException as e:
-        return _openai_err(e.status_code, str(e.detail))
-    body = await _std_body(request)
-    text = str(body.get("input") or body.get("text") or "")
-    if not text.strip():
-        # vanilla's own create_speech answers 400 for empty input — mirror it
-        return _openai_err(400, "'input' field must not be empty")
-    fmt = str(body.get("response_format") or "mp3").strip().lower()
-    fmt_given = bool(str(body.get("response_format") or "").strip())
-    try:
-        speed = float(body.get("speed") or 1.0)
-    except (TypeError, ValueError):
-        return _openai_err(400, "speed must be a float between 0.25 and 4.0.")
-    if not 0.25 <= speed <= 4.0:
-        return _openai_err(400, "speed must be between 0.25 and 4.0.")
-    stream = str(body.get("stream", "")).lower() in ("1", "true", "yes", "on")
-    name = str(body.get("voice") or "").strip()
-    model = str(body.get("model") or "").strip()
-    # 'Model:Voice' alias syntax is accepted in EITHER field (the SDK
-    # habit of stuffing everything into `model` is just as common)
-    v, model_use, lookup = _alias_lookup(name or model, model)
-    # SAY-2: the say engine token may arrive in EITHER field — 'say'
-    # (route by the request's language) or 'say:<voice>' (explicit OS
-    # identifier or display name, no stored entry needed). A stored
-    # voice whose WHOLE string matches still wins: the lookup above
-    # tries the complete name first, exactly like every other alias.
-    say_hit = None
-    if v is None:
-        is_say, say_tail = say_engine.say_split(name)
-        if is_say:
-            say_hit = say_tail
-        else:
-            is_say, say_tail = say_engine.say_split(model_use or model)
-            if is_say:
-                say_hit = say_tail
-    if not v and name and say_hit is None:
-        # spec: unknown voice is a request error; uplift hint (available
-        # names) inside the OpenAI body shape
-        avail = ", ".join(x["name"] for x in _load()["voices"]) or "(none yet)"
-        return _openai_err(404, "Voice '%s' is not a stored uplift voice; "
-                                "available: %s" % (name, avail))
-    if not model_use and not v and say_hit is None:
-        return _openai_err(400, "You must provide a 'model' (or a stored "
-                                "voice name in 'voice').")
-
-    try:
-        if v:
-            _tgt = model_use or v.get("model") or ""
-            if say_engine.say_split(_tgt)[0] and not fmt_given:
-                fmt = "wav"        # same honest default as the anonymous leg
-            resp = await _synth(v, text, fmt=fmt, speed=speed, stream=stream,
-                                language=body.get("language") or None,
-                                instructions=body.get("instructions") or None,
-                                model=model_use)
-        elif say_hit is not None:
-            # system-voice call with no stored voice: explicit
-            # 'say:<Name>'/'say:<identifier>' or bare 'say' + language
-            # (SAY-2 preferred routing). The spec's mp3 DEFAULT would
-            # force an ffmpeg hop (or a 502 on a server without one) for
-            # a caller that never asked for a format; a WAV answer
-            # declared as WAV is the honest reading.
-            resp = await _say_response(
-                say_hit, text,
-                speed=speed,
-                response_format=fmt if fmt_given else "wav",
-                language=body.get("language") or None)
-        else:
-            # no named voice: pass-through to vanilla — anonymous
-            # ref_audio cloning (PR #676 fields) included verbatim.
-            # TTS-1 adds the model-default tier: `name` is empty here
-            # (a non-empty unknown name 404s above, a say name took the
-            # say leg), so request > tts_defaults[model] for
-            # language/instructions/speaker(=vanilla voice). No defaults
-            # row = the exact pre-TTS-1 request, field for field.
-            language, instructions, speaker = _tts_defaults_merge(
-                model_use,
-                body.get("language") or None,
-                body.get("instructions") or None,
-                name or None)
-            kw = dict(model=model_use, input=text, response_format=fmt,
-                      speed=speed, stream=stream,
-                      language=language,
-                      instructions=instructions,
-                      voice=speaker)
-            if body.get("ref_audio"):
-                kw["ref_audio"] = body["ref_audio"]
-                kw["ref_text"] = body.get("ref_text") or None
-            resp = await _create_speech(kw)
-    except HTTPException as e:
-        return _openai_err(e.status_code, str(e.detail))
-    return resp
+__all__ = [
+    "AUDIO_EXTS",
+    "ID_RE",
+    "MAX_INSTRUCT_CHARS",
+    "MAX_NAME_CHARS",
+    "MAX_REF_TEXT_CHARS",
+    "MAX_SPEECH_INPUT_CHARS",
+    "MAX_TTS_DEFAULT_INSTRUCT_CHARS",
+    "MAX_TTS_ID_CHARS",
+    "MAX_TTS_MODEL_CHARS",
+    "MAX_VOICES",
+    "MAX_VOICE_AUDIO_BYTES",
+    "SAY_CHAT_DEFAULT_LANGS",
+    "_STD_METHODS",
+    "_alias_lookup",
+    "_audio_dir",
+    "_cache_owner",
+    "_cleanup",
+    "_create_speech",
+    "_create_transcription",
+    "_family_hint",
+    "_find",
+    "_index_path",
+    "_infer_auth",
+    "_is_wav",
+    "_live_owners",
+    "_load",
+    "_log",
+    "_openai_err",
+    "_sanitize",
+    "_save",
+    "_say_chat_lock",
+    "_say_chat_row",
+    "_say_chat_tail",
+    "_say_chunk_chars",
+    "_say_preferred",
+    "_say_response",
+    "_say_response_spooled",
+    "_say_tail_ok",
+    "_seed_say_chat",
+    "_slug",
+    "_sniff_kind",
+    "_std_body",
+    "_store_alock",
+    "_store_alocks",
+    "_store_cache",
+    "_store_dir",
+    "_store_writer",
+    "_synth",
+    "_synth_ref",
+    "_to_wav",
+    "_tts_defaults",
+    "_tts_defaults_merge",
+    "shutil",
+    "speech_cache_cleanup",
+    "speech_cache_stats",
+    "speech_std",
+    "voices_capabilities",
+    "voices_create",
+    "voices_delete",
+    "voices_design",
+    "voices_list",
+    "voices_preview",
+    "voices_say_chat",
+    "voices_say_limits",
+    "voices_say_list",
+    "voices_say_preferred",
+    "voices_say_speech",
+    "voices_speech",
+    "voices_transcribe",
+    "voices_tts_defaults_get",
+    "voices_tts_defaults_set",
+    "voices_tts_speak",
+    "voices_update",
+]
