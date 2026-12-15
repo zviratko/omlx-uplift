@@ -1430,7 +1430,7 @@ function renderCtKwargs(container) {   // R10-5: container is the section body
             // R10-10: offer the model-reported effort options; fall back to
             // the standard preset list, current value always selectable
             const opts = ((CORE.seFormModel || {}).reasoning_effort_options || []).length
-                ? [...seFormModel.reasoning_effort_options]
+                ? [...CORE.seFormModel.reasoning_effort_options]
                 : ['low', 'medium', 'high', 'xhigh', 'max'];
             if (!e.custom && !opts.includes(e.value)) opts.unshift(e.value);
             opts.concat(['__custom__']).forEach(v => {

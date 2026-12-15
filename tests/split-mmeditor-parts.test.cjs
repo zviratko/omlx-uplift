@@ -51,3 +51,31 @@ test('each part registers under the key the core asks for', () => {
         assert.ok(core.includes(`${key}: require('./${f}')`), 'core requires ' + f + ' under node');
     }
 });
+
+test('parts never name a core binding directly (they run outside its scope)', () => {
+    // A part runs in its own closure: a bare reference to a core `let` or
+    // function is a ReferenceError at the moment that branch runs (e.g.
+    // `[...seFormModel.x]` broke EDIT for models with reasoning-effort
+    // options). Parts must go through CORE.x or declare their own binding.
+    const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '')
+        .replace(/'(?:[^'\\\n]|\\.)*'/g, "''").replace(/`(?:[^`\\]|\\.)*`/g, '``')
+        .replace(/\.\.\./g, ' ');                     // spread is not a member access
+    const core = strip(read('uplift_mmeditor.js'));
+    const coreNames = new Set();
+    for (const m of core.matchAll(/^(?:let|const|var|function)\s+([A-Za-z_$][\w$]*)/gm)) coreNames.add(m[1]);
+    assert.ok(coreNames.has('seFormModel') && coreNames.size > 20, 'core bindings found');
+    const leaks = [];
+    for (const f of PARTS) {
+        const src = strip(read(f));
+        const own = new Set();
+        for (const m of src.matchAll(/\b(?:let|const|var|function)\s+([A-Za-z_$][\w$]*)/g)) own.add(m[1]);
+        for (const m of src.matchAll(/function\s*[\w$]*\s*\(([^)]*)\)|\(([^()]*)\)\s*=>|([A-Za-z_$][\w$]*)\s*=>/g))
+            for (const g of m.slice(1)) if (g) for (const p of g.match(/[A-Za-z_$][\w$]*/g) || []) own.add(p);
+        for (const n of coreNames) {
+            if (own.has(n)) continue;
+            const re = new RegExp('(?<![.\\w$])' + n.replace(/\$/g, '\\$') + '\\b(?!\\s*:)');
+            if (re.test(src)) leaks.push(f + ': ' + n);
+        }
+    }
+    assert.deepStrictEqual(leaks, [], 'bare core names in part files');
+});
