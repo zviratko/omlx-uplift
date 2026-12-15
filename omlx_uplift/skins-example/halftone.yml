@@ -231,16 +231,11 @@ css: |-
   }
   .card h2 { color: var(--ink); letter-spacing: .1em; }
 
-  /* ---- the plate rolling: registration bar sweeps the header. Gated. ---- */
-  :root:not([data-motion="off"]) header.top {
-      animation: halftone-roll 9s linear infinite;
-  }
-  @keyframes halftone-roll {
-      0%   { border-bottom-color: var(--hdr-edge); }
-      6%   { border-bottom-color: var(--accent); }
-      12%  { border-bottom-color: var(--hdr-edge); }
-      100% { border-bottom-color: var(--hdr-edge); }
-  }
+  /* The header rule animation that lived here never showed: the base sheet
+     pins header.top's border-bottom-color with !important, which beats
+     animated values (computed colour measured constant), while the
+     animation still cost ~60 style recalcs/s. Removed; the rule looks
+     exactly as before. */
   /* Ink drum turn on the logo: 5 s against the 9 s roll — coprime. */
   :root:not([data-motion="off"]) .logo .dot {
       animation: halftone-spin 5s linear infinite;

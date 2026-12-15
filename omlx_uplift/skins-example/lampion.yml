@@ -137,16 +137,24 @@ css: |-
       from { background-position: 0 0, 0 0; }
       to   { background-position: 0 128px, 0 0; }
   }
-  /* Flame flicker: 3 s against the 26 s fall — coprime, never in step. */
-  :root:not([data-motion="off"]) .logo .dot {
+  /* Flame flicker: 3 s against the 26 s fall — coprime, never in step.
+     On the compositor: the flare halo sits on the dot's ::after and only
+     its opacity moves (flare at 38%, half-settled at 61%) over the resting
+     glow, instead of repainting box-shadow every frame. */
+  .logo .dot { position: relative; box-shadow: 0 0 5px rgba(240, 185, 92, .45); }
+  .logo .dot::after {
+      content: ""; position: absolute; inset: 0; border-radius: inherit;
+      pointer-events: none; opacity: 0;
+      box-shadow: 0 0 11px rgba(240, 185, 92, .85);
+  }
+  :root:not([data-motion="off"]) .logo .dot::after {
       animation: lampion-flicker 3s ease-in-out infinite;
   }
   @keyframes lampion-flicker {
-      0%, 100% { box-shadow: 0 0 5px rgba(240, 185, 92, .45); }
-      38%      { box-shadow: 0 0 11px rgba(240, 185, 92, .85); }
-      61%      { box-shadow: 0 0 7px rgba(240, 185, 92, .6); }
+      0%, 100% { opacity: 0; }
+      38%      { opacity: 1; }
+      61%      { opacity: .4; }
   }
-  .logo .dot { box-shadow: 0 0 5px rgba(240, 185, 92, .45); }
 
   /* ---- meters: wick to flame ---- */
   .meter { background: #120f0b; border: 1px solid var(--edge); }

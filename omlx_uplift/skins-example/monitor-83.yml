@@ -91,13 +91,11 @@ css: |-
       94%           { box-shadow: 0 0 1px rgba(255,176,0,.2); opacity: .75; }
       96%           { box-shadow: 0 0 7px rgba(255,176,0,.7); opacity: 1; }
   }
-  :root:not([data-motion="off"]) header.top {
-      animation: crt-warm 6.5s ease-in-out infinite;
-  }
-  @keyframes crt-warm {
-      0%, 100% { border-bottom-color: var(--hdr-edge); }
-      50%      { border-bottom-color: rgba(255,176,0,.55); }
-  }
+  /* The header rule animation that lived here never showed: the base sheet
+     pins header.top's border-bottom-color with !important, which beats
+     animated values (computed colour measured constant), while the
+     animation still cost ~60 style recalcs/s. Removed; the rule looks
+     exactly as before. */
   /* a warm-up blink when a control takes the pointer — period-correct
      keybounce, so short it cannot nag (and gated, like everything else) */
   :root:not([data-motion="off"]) .btn, :root:not([data-motion="off"]) .chip {

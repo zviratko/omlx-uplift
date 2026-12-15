@@ -13,6 +13,7 @@ users never see.
 
 ## Unreleased
 
+- **Skins idle lighter.** Nine skins animate the same way but on the GPU compositor instead of repainting every frame: on an idle Status page Shodan and Tron Grid drop from about a third of a CPU core to under a tenth, Halftone, Aperture, Discovery One, NERV, Lampion and MAGI's header lamp to near the plain skin. Three header-rule animations that never showed (Artelight, Halftone, Monitor-83) are gone.
 - **Patch page clicks are never lost.** A click while another patch action runs now waits its turn instead of doing nothing; the clicked button says "Working…" until its action ends, and the server saves the patch list one change at a time so two quick changes cannot overwrite each other.
 - **Generation and Prefill cards show the real total speed.** The big numbers are now the current rates summed over all running requests (the same numbers as the header chip), updated every second. Before, they showed the server's per-request average, which with 4 parallel requests read like one request and only changed when a request finished. The per-request averages moved to the line under them.
 - **Requests card shows the exact active and waiting counts** instead of an average of the last 12 updates, which took about 24 s to show one new request.

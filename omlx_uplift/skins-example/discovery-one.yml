@@ -83,12 +83,20 @@ css: |-
 
   /* --- REACTIVE MOTION -------------------------------------------------
      1. the eye breathes (one ambient pulse, 7 s, so it never nags) */
-  :root:not([data-motion="off"]) .logo .dot {
+  /* Glow pulse on the compositor: a brighter halo on the dot's own
+     ::after fades in and out (opacity) over the resting glow, instead of
+     repainting box-shadow every frame (~60 style recalcs/s at idle). */
+  .logo .dot { position: relative; box-shadow: 0 0 2px rgba(226,59,46,.30); }
+  .logo .dot::after {
+      content: ""; position: absolute; inset: 0; border-radius: inherit;
+      pointer-events: none; opacity: 0; box-shadow: 0 0 12px rgba(226,59,46,.85);
+  }
+  :root:not([data-motion="off"]) .logo .dot::after {
       animation: disc-eye 7s ease-in-out infinite;
   }
   @keyframes disc-eye {
-      0%, 100% { box-shadow: 0 0 2px rgba(226,59,46,.30); }
-      50%      { box-shadow: 0 0 12px rgba(226,59,46,.85); }
+      0%, 100% { opacity: 0; }
+      50% { opacity: 1; }
   }
 
   /* 2. a LOADING model row beats; a LOADED row holds steady light. The

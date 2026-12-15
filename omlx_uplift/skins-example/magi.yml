@@ -156,12 +156,20 @@ css: |-
   }
   /* LCL-amber instrument glow while motion is allowed */
   .logo .dot { box-shadow: 0 0 4px rgba(255,164,31,.4); }
-  :root:not([data-motion="off"]) .logo .dot {
+  /* Glow pulse on the compositor: a brighter halo on the dot's own
+     ::after fades in and out (opacity) over the resting glow, instead of
+     repainting box-shadow every frame (~60 style recalcs/s at idle). */
+  .logo .dot { position: relative; box-shadow: 0 0 4px rgba(255,164,31,.35); }
+  .logo .dot::after {
+      content: ""; position: absolute; inset: 0; border-radius: inherit;
+      pointer-events: none; opacity: 0; box-shadow: 0 0 11px rgba(255,164,31,.9);
+  }
+  :root:not([data-motion="off"]) .logo .dot::after {
       animation: magi-bias 3.7s ease-in-out infinite;
   }
   @keyframes magi-bias {
-      0%, 100% { box-shadow: 0 0 4px rgba(255,164,31,.35); }
-      50% { box-shadow: 0 0 11px rgba(255,164,31,.9); }
+      0%, 100% { opacity: 0; }
+      50% { opacity: 1; }
   }
   /* amber telemetry chips */
   .rqchip { box-shadow: 0 0 6px rgba(255,164,31,.35); }

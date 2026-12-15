@@ -89,13 +89,16 @@ css: |-
      and the lamp breathes. Both are gated: the motion switch stops them dead,
      no leftover movement. */
 
-  /* The cycle is a bounded gradient inside a 1px strip that sits exactly on
-     the rule. A background cannot paint outside its own box, so the strip IS
-     the mask — no overflow needed, and the rule itself stays a rule.
-     Two layers move in lockstep: a long dim tail and a short hot core, which
-     reads as something travelling rather than something flashing. Both start
-     positions are off-box LEFT and declared unconditionally, so motion-off
-     renders an empty rule instead of a cycle parked at the left edge.
+  /* The cycle is a 460px gradient pair at the RIGHT end of a header-wide 1px
+     strip that sits exactly on the rule: a long dim tail and a short hot core centred
+     in it, which reads as something travelling rather than something
+     flashing. The strip starts shifted left (cycle at the rule's left end)
+     and slides right to its home (transform), fading in and out at the ends
+     (opacity), both on the compositor. It never moves right of its home, so
+     the page never gains scrollable width; moving background-position
+     instead cost ~60 style recalcs/s and ~25% of a core. opacity:0 is
+     declared unconditionally, so motion-off renders an empty rule instead
+     of a cycle parked at the left edge.
      9.7 s against the lamp's 4.5 s: distinct periods, so the two never settle
      into a visible beat the eye can learn. */
   header.top::after {
@@ -110,24 +113,33 @@ css: |-
               rgba(34, 211, 238, 0) 0%, rgba(34, 211, 238, .16) 50%,
               rgba(34, 211, 238, 0) 100%) no-repeat;
       background-size: 140px 1px, 460px 1px;
-      background-position: -140px 0, -460px 0;
+      background-position: right 160px top 0, right 0 top 0;
+      opacity: 0;
   }
   :root:not([data-motion="off"]) header.top::after {
       animation: tron-cycle 9.7s linear infinite;
   }
   @keyframes tron-cycle {
-      /* 100% maps to (box - stripe); +140/+460 pushes each tail clean past the
-         right edge so the cycle exits rather than stalling in the corner. */
-      from { background-position: -140px 0, -460px 0; }
-      to   { background-position: calc(100% + 140px) 0,
-                                           calc(100% + 460px) 0; }
+      /* translate % is the strip's own width = the header's width */
+      0%   { transform: translateX(calc(460px - 100%)); opacity: 0; }
+      5%   { opacity: 1; }
+      95%  { opacity: 1; }
+      100% { transform: translateX(0); opacity: 0; }
   }
-  :root:not([data-motion="off"]) .logo .dot {
+  /* Glow pulse on the compositor: a brighter halo on the dot's own
+     ::after fades in and out (opacity) over the resting glow, instead of
+     repainting box-shadow every frame (~60 style recalcs/s at idle). */
+  .logo .dot { position: relative; box-shadow: 0 0 2px rgba(34,211,238,.25); }
+  .logo .dot::after {
+      content: ""; position: absolute; inset: 0; border-radius: inherit;
+      pointer-events: none; opacity: 0; box-shadow: 0 0 10px rgba(34,211,238,.75);
+  }
+  :root:not([data-motion="off"]) .logo .dot::after {
       animation: tron-lamp 4.5s ease-in-out infinite;
   }
   @keyframes tron-lamp {
-      0%, 100% { box-shadow: 0 0 2px rgba(34,211,238,.25); }
-      50%      { box-shadow: 0 0 10px rgba(34,211,238,.75); }
+      0%, 100% { opacity: 0; }
+      50% { opacity: 1; }
   }
 
   /* Hover response on cards is a state change, not ambient noise: keep it

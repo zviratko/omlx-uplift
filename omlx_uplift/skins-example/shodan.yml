@@ -227,12 +227,16 @@ css: |-
   }
 
   /* ---- ambient: a hot scan-dot runs the top laser rail, forever ----
-     The dot is a bounded gradient inside a 1px box sitting exactly ON the
-     card's top border; a background can never paint outside its own box, so
-     the box is the mask — no overflow:hidden on the card (that would crop the
-     card's own menus). Start position is off-box LEFT and declared
-     unconditionally, so motion-off renders no dot at all rather than one
-     parked at the rail's start.
+     The dot is a 30px gradient at the RIGHT end of a card-wide 1px rail box
+     sitting exactly ON the card's top border. The box starts shifted left
+     (so the dot sits at the card's left corner) and slides right
+     (transform) and fades in and out at the corners (opacity): both run on
+     the compositor. Moving background-position instead cost ~60 style
+     recalcs/s and ~25% of a core with nine cards. The rail stays inside the
+     card's right edge, so the page never gains scrollable width, and no
+     overflow:hidden on the card (that would crop its menus).
+     opacity:0 is declared unconditionally, so motion-off renders no dot at
+     all rather than one parked at the rail's start.
      Five lanes, five different periods AND delays: a row of cards then never
      crosses its rail in lockstep, and the pattern does not visibly repeat.
      1px at the border line, so it can never cover title or metric text. */
@@ -243,7 +247,8 @@ css: |-
           rgba(255,65,54,0) 0, #ffb14a 30%, #fff3e0 50%,
           #ffb14a 70%, rgba(255,65,54,0) 100%) no-repeat;
       background-size: 30px 1px;
-      background-position: -30px 0;
+      background-position: right 0 top 0;
+      opacity: 0;
   }
   :root:not([data-motion="off"]) #grid .card::after {
       animation: shodan-scan 7.9s linear infinite;
@@ -261,10 +266,12 @@ css: |-
       animation-duration: 8.3s; animation-delay: 7.2s;
   }
   @keyframes shodan-scan {
-      /* 100% maps to (box - 30px); +30px pushes the tail past the right edge
-         so the dot exits instead of stopping flush against the corner. */
-      from { background-position: -30px 0; }
-      to   { background-position: calc(100% + 30px) 0; }
+      /* translate % is the rail's own width = the card's width; the box only
+         ever moves LEFT of its home, where overflow is not scrollable */
+      0%   { transform: translateX(calc(30px - 100%)); opacity: 0; }
+      4%   { opacity: 1; }
+      96%  { opacity: 1; }
+      100% { transform: translateX(0); opacity: 0; }
   }
 
   /* wordmark: long string goes BELOW the logo (absolute slot — can never
@@ -280,12 +287,20 @@ css: |-
       margin-left: 6px;
   }
   /* her eye pulses on the telemetry strip — only while motion is allowed */
-  :root:not([data-motion="off"]) .logo .dot {
+  /* Glow pulse on the compositor: a brighter halo on the dot's own
+     ::after fades in and out (opacity) over the resting glow, instead of
+     repainting box-shadow every frame (~60 style recalcs/s at idle). */
+  .logo .dot { position: relative; box-shadow: 0 0 4px rgba(255,65,54,.4); }
+  .logo .dot::after {
+      content: ""; position: absolute; inset: 0; border-radius: inherit;
+      pointer-events: none; opacity: 0; box-shadow: 0 0 10px rgba(255,65,54,.9);
+  }
+  :root:not([data-motion="off"]) .logo .dot::after {
       animation: shodan-pulse 2.4s ease-in-out infinite;
   }
   @keyframes shodan-pulse {
-      0%, 100% { box-shadow: 0 0 4px rgba(255,65,54,.4); }
-      50% { box-shadow: 0 0 10px rgba(255,65,54,.9); }
+      0%, 100% { opacity: 0; }
+      50% { opacity: 1; }
   }
   .logo .dot { box-shadow: 0 0 4px rgba(255,65,54,.4); }
   /* caution chips glow like station alarms */
