@@ -50,3 +50,8 @@ test('editor: non-LLM models get the engine row with classic hint and reason', (
     assert.match(nl, /C\.tf\('modal\.model_settings\.transformers_engine_hint',/);
     assert.match(nl, /if \(!usable\) \{/);
 });
+
+test('editor: an incompatible engine with a draft_repo offers its download', () => {
+    assert.match(MED, /const eng = sel \|\| eeList\[0\];\s*const repo = eng && !eng\.compatible \? \(eng\.draft_repo \|\| ''\) : '';/);
+    assert.match(MED, /D\.postJson\(`\$\{API\}\/admin\/api\/hf\/download`, \{ repo_id: repoId \}\)/);
+});

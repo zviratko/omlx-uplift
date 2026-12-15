@@ -1673,6 +1673,22 @@ function renderEditorFields(container) {
         const eeNoteLine = document.createElement('div');
         eeNoteLine.className = 'se-hint se-hint-warn';
         eeNoteLine.hidden = true;
+        // classic downloadEngineDraft: an engine that cannot run this
+        // checkpoint may name a repo it can run (draft_repo); offer it
+        const eeDraftBtn = document.createElement('button');
+        eeDraftBtn.type = 'button'; eeDraftBtn.className = 'se-btn';
+        eeDraftBtn.hidden = true;
+        eeDraftBtn.onclick = () => {
+            const repoId = eeDraftBtn.dataset.repo;
+            if (!repoId) return;
+            eeDraftBtn.disabled = true;
+            D.postJson(`${API}/admin/api/hf/download`, { repo_id: repoId })
+                .then(() => D.toast(C.tf('js.success.download_started', 'Download started: {repo_id}')
+                    .replace('{repo_id}', repoId)))
+                .catch(e => D.toast(C.tf('js.error.start_download_failed', 'Failed to start download')
+                    + ': ' + D.errText(e), 'error'))
+                .finally(() => { eeDraftBtn.disabled = false; });
+        };
         function eeSyncNote() {
             // classic externalEngineNote(): the SELECTED engine's note, and
             // only while it is compatible (MO:1031 + dashboard.js)
@@ -1680,6 +1696,13 @@ function renderEditorFields(container) {
             const note = sel && sel.compatible ? (sel.note || '') : '';
             eeNoteLine.textContent = note;
             eeNoteLine.hidden = !note;
+            // classic externalEngineDraftRepo(): selected engine, else the first
+            const eng = sel || eeList[0];
+            const repo = eng && !eng.compatible ? (eng.draft_repo || '') : '';
+            eeDraftBtn.dataset.repo = repo;
+            eeDraftBtn.hidden = !repo;
+            eeDraftBtn.textContent = repo ? C.tf('modal.model_settings.external_engine_get_draft',
+                'Download {repo_id}').replace('{repo_id}', repo) : '';
         }
         const eeRow = seBind('select', 'external_engine', {
             label: C.tf('modal.model_settings.external_engine_select', 'Engine'),
@@ -1718,7 +1741,7 @@ function renderEditorFields(container) {
                 ? (e.label + ': ' + e.reason) : e.reason).join('\n');
             g.append(bad);
         }
-        g.append(eeNoteLine);
+        g.append(eeNoteLine, eeDraftBtn);
         eeSyncNote();
     }
     if (!S.isDiffusion(m)) {
