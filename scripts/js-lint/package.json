@@ -1,0 +1,9 @@
+{
+  "name": "uplift-js-lint",
+  "private": true,
+  "description": "Pinned ESLint for scripts/js-lint.sh (dev tool, not shipped)",
+  "devDependencies": {
+    "eslint": "9.39.1",
+    "globals": "15.15.0"
+  }
+}

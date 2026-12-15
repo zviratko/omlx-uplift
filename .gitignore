@@ -8,3 +8,6 @@ __pycache__/
 
 # probe-ssd-pool.py writes its report into the current directory
 uplift-probe-report-*.json
+
+# scripts/js-lint.sh installs its pinned ESLint here
+scripts/js-lint/node_modules/

@@ -1092,8 +1092,8 @@ function sayWrap(plan, mark) {
         // never sit next to each other with a loose space between them
         while (fr.from > 0 && /\s/.test(ftxt.charAt(fr.from - 1))) fr.from--;
     }
-    for (var i = runs.length - 1; i >= 0; i--) {
-        var r = runs[i];
+    for (var ri = runs.length - 1; ri >= 0; ri--) {
+        var r = runs[ri];
         if (r.node.parentNode !== r.par) continue;         // already moved
         var from = Math.max(0, Math.min(r.from, (r.node.nodeValue || '').length));
         var coveredLen = Math.max(0, Math.min(r.to, (r.node.nodeValue || '').length) - from);
