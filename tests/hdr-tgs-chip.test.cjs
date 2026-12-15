@@ -142,7 +142,7 @@ test('Generation tile shows the live total rate; per-request average moves to th
     const app = read('uplift.js');
     const fn = app.slice(app.indexOf('function paintGenTile() {'), app.indexOf('\nfunction render(s) {'));
     assert.ok(fn.length > 100, 'paintGenTile found');
-    assert.match(fn, /const \{ outp \} = CH\.liveTgs\(\);\n    setCounter\('v-gentps', outp\);/,
+    assert.match(fn, /const \{ outp \} = CH\.liveTgs\(\);\n    setCounter\('v-gentps', outp, true\);/,
         'big number = generation.tokens_s summed over running requests, same source as the chip');
     assert.match(fn, /uplift\.label\.per_request[\s\S]*?s\.genTps/, 'vanilla per-request average on the sub-line');
     assert.doesNotMatch(app, /setCounter\('v-gentps', s\.genTps\)/, 'the session average no longer drives the big number');

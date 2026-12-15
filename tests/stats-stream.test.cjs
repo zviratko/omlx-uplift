@@ -498,5 +498,5 @@ test('TOTAL TOKENS card: raw animated in/out, compact unit line below', () => {
         'no compact-total main number returns');
     // animation switch: the shared setCounter easeOutCubic lane, already
     // gated on motionOff() (prefs motion = auto/off) - no new motion code
-    assert.match(up, /if \(c\.value === null \|\| motionOff\(\) \|\| c\.value === target\)/);
+    assert.match(up, /if \(instant \|\| c\.value === null \|\| motionOff\(\) \|\| c\.value === target\)/);
 });

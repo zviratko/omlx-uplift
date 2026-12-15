@@ -2315,11 +2315,19 @@ function recordThroughputSample(s) {
 function counter(elId, format) {
     counters[elId] = { el: $(elId), format, value: null, raf: 0 };
 }
-function setCounter(elId, target) {
+/* INSTANT skips the tween: a value repainted every second would otherwise
+   keep a 600 ms rAF animation running most of the time. */
+function setCounter(elId, target, instant) {
     const c = counters[elId];
     if (!c) return;
-    if (target === null) { c.el.textContent = '—'; c.value = null; return; }
-    if (c.value === null || motionOff() || c.value === target) { c.value = target; c.el.textContent = c.format(target); return; }
+    if (target === null) { cancelAnimationFrame(c.raf); c.el.textContent = '—'; c.value = null; return; }
+    if (instant || c.value === null || motionOff() || c.value === target) {
+        cancelAnimationFrame(c.raf);
+        c.value = target;
+        const txt = c.format(target);
+        if (c.el.textContent !== txt) c.el.textContent = txt;
+        return;
+    }
     cancelAnimationFrame(c.raf);
     const from = c.value, start = performance.now(), dur = 600;
     const step = now => {
@@ -2369,7 +2377,7 @@ counter('v-u-compl',    v => C.fmtCompact(v));
    and on every stats snapshot. */
 function paintGenTile() {
     const { outp } = CH.liveTgs();
-    setCounter('v-gentps', outp);
+    setCounter('v-gentps', outp, true);
     const s = stats;
     const bits = [];
     if (s && s.genTps !== null)
