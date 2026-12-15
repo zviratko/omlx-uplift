@@ -2436,6 +2436,10 @@ label.se-row.pending-restart > .se-ctl > select {
 .mk-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
     gap: 12px 18px; }
 .mk-fields .field { display: flex; flex-direction: column; gap: 4px; }
+/* Transformers card: download progress, and the restart strip on its own line */
+.trx-bar { height: 4px; background: var(--edge); border-radius: var(--radius); overflow: hidden; }
+.trx-bar > div { height: 100%; background: var(--accent); }
+.trx-restart { grid-column: 1 / -1; align-items: center; }
 .mk-fields .field input[type="text"], .mk-fields .field input[type="number"],
 .mk-fields .field input[type="password"], .mk-fields .field input[type="url"],
 .mk-fields .field select { width: 100%; box-sizing: border-box; }

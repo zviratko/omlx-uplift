@@ -1147,6 +1147,34 @@ function renderEditorFields(container) {
         g.append(seBind('number', 'ttl_seconds', { label: 'TTL (Seconds)',
             min: 0, step: 60, disabled: !!(m && m.pinned),   // UP-18 (6)
             effHint: seEffHint('ttl_seconds') }));
+        // Transformers engine for embedding / reranker models (classic's
+        // non-LLM switch, upstream #5844): off = native MLX, on = the first
+        // compatible external engine (classic firstUsableExternalEngine).
+        // A two-option select on the normal write path, so dirty marks and
+        // the deferred engine-load store work as for the LLM engine row.
+        const nlEngines = m.external_engines || [];
+        if (nlEngines.length) {
+            const usable = nlEngines.find(e => e.compatible);
+            const cur = seValues.external_engine || '';
+            const opts = [{ value: '', label: 'Native oMLX engine' }];
+            if (usable) opts.push({ value: usable.id, label: usable.label });
+            else if (cur) opts.push({ value: cur, label: cur });   // keep a stored pick visible
+            g.append(seBind('select', 'external_engine', {
+                label: (nlEngines[0].label || 'Transformers') + ' \u00b7 '
+                    + C.tf('settings.integrations.transformers.experimental', 'Experimental'),
+                hint: C.tf('modal.model_settings.transformers_engine_hint',
+                    'Run this model with Hugging Face Transformers on PyTorch instead of MLX. Turn on the engine in Settings \u2192 Integrations first.'),
+                options: opts }));
+            if (!usable) {
+                // classic externalEngineReason(): why no engine fits
+                const bad = document.createElement('div');
+                bad.className = 'se-hint se-hint-warn';
+                bad.style.whiteSpace = 'pre-line';
+                bad.textContent = nlEngines.map(e => nlEngines.length > 1
+                    ? (e.label + ': ' + e.reason) : e.reason).join('\n');
+                g.append(bad);
+            }
+        }
         if (m.embedding_audio_supported) {
             seFam(g, 'embedding_audio_enabled',
                 seBind('bool', 'embedding_audio_enabled', { label: 'Audio Input',

@@ -172,7 +172,7 @@ async function renderHelperModels() {
     // helper model list.
     const box = $('hm-markitdown');
     box.textContent = '';
-    let integ = {}, ccSec = {}, stats = {}, eng = {};
+    let integ = {}, ccSec = {}, stats = {}, eng = {}, trx = null;
     let modelList = [];
     try {
         const gs = await HG.fetchJson(`${API}/admin/api/global-settings`);
@@ -180,6 +180,7 @@ async function renderHelperModels() {
         // the Splash launcher state rides the same GET (routes.py
         // _splash_status): available/path/auto_detected/reason/label/version
         eng = (gs.external_engines || {}).splash || {};
+        trx = (gs.external_engines || {}).transformers || null;
         ccSec = gs.claude_code || {};     // UP-26(2): the env-command half
     } catch (_) {}
     // UP-26(2): classic renders launch commands from stats (cli_prefix, host,
@@ -809,6 +810,7 @@ async function renderHelperModels() {
     exGrid.append(optErr);
     exCard.append(exHead, exDesc, exGrid);
     box.append(exCard);
+    renderTransformersCard(box, integ, trx);
 
     $('hm-sub').textContent = `${helpers.length} helpers · integrations editable${HG.GW_LIVE ? ' (live)' : ' (shadow)'}`;
     $('hm-sub').dataset.count = helpers.length;
@@ -865,6 +867,233 @@ async function renderHelperModels() {
     }
 }
 
+
+/* ---- Transformers engine card (classic Settings > Integrations > External
+   Engines, upstream #5844). Experimental engine on PyTorch MPS, chosen per
+   model in Model Settings > Advanced. Runtime download/remove, the engine
+   switch, the optional newer transformers package and its switch; both
+   switches need a server restart, which the card offers itself (classic's
+   own notice strip). Status comes from the global-settings GET
+   (external_engines.transformers) and /admin/api/transformers-runtime; the
+   card polls once a second only while a download runs. Labels ride
+   classic's settings.integrations.transformers.* keys. ---- */
+const TRX = { status: null, pypi: null, error: '', polling: false, busy: false };
+function trxKey(name, en) {
+    return C.tf('settings.integrations.transformers.' + name, en);
+}
+function renderTransformersCard(box, integ, status) {
+    if (status) TRX.status = status;
+    const st = TRX.status;
+    if (!st || !st.runtime) return;        // older server: no such engine
+    let card = box.querySelector('.trx-card');
+    if (!card) {
+        card = document.createElement('div');
+        card.className = 'mk-box trx-card';
+        box.append(card);
+    }
+    card.textContent = '';
+    const paint = () => renderTransformersCard(box, integ);
+    const size = b => C.fmtBytes(b || 0);
+    const rt = st.runtime, latest = st.latest || {};
+
+    const head = document.createElement('div'); head.className = 'mk-head';
+    const title = document.createElement('div'); title.className = 'mk-title';
+    title.textContent = 'Transformers';
+    const exp = document.createElement('span'); exp.className = 'spill off';
+    exp.textContent = trxKey('experimental', 'Experimental');
+    head.append(title, exp);
+    const desc = document.createElement('small'); desc.className = 'fhint dim';
+    desc.textContent = trxKey('description', 'Runs chat models (with image input on supported vision models), embedding models and rerankers with Hugging Face Transformers on PyTorch instead of MLX, inside the oMLX server. Choose it per model in Model Settings → Advanced.');
+    const grid = document.createElement('div'); grid.className = 'mk-fields';
+
+    async function request(method, path) {
+        TRX.error = ''; TRX.busy = true; paint();
+        try {
+            const url = `${API}/admin/api/transformers-runtime${path}`;
+            const d = method === 'GET' ? await D.fetchJson(url)
+                : method === 'DELETE' ? await D.deleteJson(url)
+                : await D.postJson(url, {});
+            if (d && d.runtime) TRX.status = d;
+        } catch (e) { TRX.error = D.errText(e); }
+        TRX.busy = false;
+        paint();
+        poll();
+    }
+    function poll() {
+        const s = TRX.status;
+        const installing = s && ((s.runtime || {}).state === 'installing'
+            || (s.latest || {}).state === 'installing');
+        if (!installing || TRX.polling) return;
+        TRX.polling = true;
+        setTimeout(async () => {
+            TRX.polling = false;
+            if (!card.isConnected) return;     // panel left: stop polling
+            try {
+                const d = await D.fetchJson(`${API}/admin/api/transformers-runtime`);
+                if (d && d.runtime) TRX.status = d;
+            } catch (_) {}
+            paint(); poll();
+        }, 1000);
+    }
+    function bar(done, total) {
+        const b = document.createElement('div'); b.className = 'trx-bar';
+        const f = document.createElement('div');
+        f.style.width = (total ? Math.round(100 * done / total) : 0) + '%';
+        b.append(f);
+        return b;
+    }
+    function btn(label, onclick, disabled) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'se-btn'; b.textContent = label;
+        b.disabled = !!disabled || TRX.busy; b.onclick = onclick;
+        return b;
+    }
+    function note(text, cls) {
+        const s = document.createElement('small');
+        s.className = 'fhint ' + (cls || 'dim'); s.textContent = text;
+        return s;
+    }
+
+    // PyTorch runtime (classic torchRuntimeText)
+    const rtField = document.createElement('div'); rtField.className = 'field';
+    const rtLab = document.createElement('span'); rtLab.textContent = trxKey('runtime', 'PyTorch runtime');
+    rtField.append(rtLab);
+    let rtText;
+    if (st.torch_version && !rt.active)
+        rtText = trxKey('runtime_system', 'Uses PyTorch {version} from this Python environment.')
+            .replace('{version}', st.torch_version);
+    else if (rt.state === 'installing')
+        rtText = trxKey('runtime_downloading', 'Downloading {done} of {total}…')
+            .replace('{done}', size(rt.downloaded_bytes)).replace('{total}', size(rt.download_bytes));
+    else if (rt.state === 'installed')
+        rtText = trxKey('runtime_installed', 'PyTorch {version} installed, {size} on disk.')
+            .replace('{version}', rt.version).replace('{size}', size(rt.size_bytes));
+    else
+        rtText = trxKey('runtime_hint', 'PyTorch {version} is not included in the app. The download is {size}.')
+            .replace('{version}', rt.version).replace('{size}', size(rt.download_bytes));
+    rtField.append(note(rtText));
+    if (rt.state === 'installing') rtField.append(bar(rt.downloaded_bytes, rt.download_bytes));
+    if (rt.state === 'error' && rt.error) rtField.append(note(rt.error, 'warn'));
+    if (rt.state === 'installed' && rt.active)
+        rtField.append(note(trxKey('remove_in_use', 'The server is using it. Turn off the engine and restart the server to remove it.')));
+    const rtBtns = document.createElement('div'); rtBtns.className = 'row buttons';
+    if ((rt.state === 'not_installed' || rt.state === 'error') && !st.torch_version)
+        rtBtns.append(btn(trxKey('download', 'Download'), () => request('POST', '/download')));
+    if (rt.state === 'installed')
+        rtBtns.append(btn(trxKey('remove', 'Remove'), () => {
+            if (!window.confirm(trxKey('remove_confirm', 'Remove the PyTorch runtime? This frees {size}.')
+                    .replace('{size}', size(rt.size_bytes)))) return;
+            request('DELETE', '');
+        }, rt.active));
+    if (rtBtns.childNodes.length) rtField.append(rtBtns);
+    grid.append(rtField);
+
+    // switches: per-key save, then refresh the status (classic toggleTransformersSetting)
+    function toggle(key, label, hint, canEnable) {
+        const cb = document.createElement('input'); cb.type = 'checkbox';
+        cb.checked = !!integ[key];
+        cb.disabled = TRX.busy || (!integ[key] && !canEnable);
+        cb.onchange = async () => {
+            cb.disabled = true;
+            let err = '';
+            try {
+                const r = await D.postJson(`${API}/admin/api/global-settings`, { [key]: cb.checked });
+                if (r && r.success === false) throw new Error(r.message || 'rejected');
+                integ[key] = cb.checked;
+            } catch (e) { err = D.errText(e); cb.checked = !!integ[key]; }
+            await request('GET', '');
+            TRX.error = err;
+            paint();
+        };
+        const f = document.createElement('label'); f.className = 'field';
+        const l = document.createElement('span'); l.textContent = label;
+        f.append(l, cb);
+        for (const h of [].concat(hint)) f.append(h);
+        return f;
+    }
+    const canRun = rt.state === 'installed' || !!st.torch_version;
+    grid.append(toggle('transformers_engine_enabled',
+        trxKey('enabled', 'Enable Transformers engine'),
+        note(integ.transformers_engine_enabled || canRun
+            ? trxKey('enabled_hint', 'PyTorch loads when the server starts.')
+            : trxKey('needs_runtime', 'Download the PyTorch runtime first.')),
+        canRun));
+
+    // newer transformers package (classic latestTransformersText)
+    const lf = document.createElement('div'); lf.className = 'field';
+    const ll = document.createElement('span');
+    ll.textContent = trxKey('latest', 'Latest transformers');
+    lf.append(ll);
+    let ltext;
+    if (latest.state === 'installing') {
+        ltext = latest.download_bytes && latest.downloaded_bytes >= latest.download_bytes
+            ? trxKey('latest_checking', 'Checking that oMLX starts with it…')
+            : trxKey('runtime_downloading', 'Downloading {done} of {total}…')
+                .replace('{done}', size(latest.downloaded_bytes)).replace('{total}', size(latest.download_bytes));
+    } else {
+        const parts = [trxKey('latest_bundled', 'Bundled {version}').replace('{version}', latest.bundled_version || '?')];
+        if (latest.version) parts.push(trxKey('latest_downloaded', 'downloaded {version}').replace('{version}', latest.version));
+        if (TRX.pypi && TRX.pypi.version) parts.push(trxKey('latest_pypi', 'latest on PyPI {version}').replace('{version}', TRX.pypi.version));
+        ltext = parts.join(' \u00b7 ');
+    }
+    lf.append(note(ltext));
+    if ((latest.packages || []).length)
+        lf.append(note(trxKey('latest_packages', 'Also downloaded: {packages}')
+            .replace('{packages}', latest.packages.join(', '))));
+    if (latest.state === 'installing') lf.append(bar(latest.downloaded_bytes, latest.download_bytes));
+    const lerr = latest.state !== 'installing' && (latest.error || (TRX.pypi && TRX.pypi.error));
+    if (lerr) lf.append(note(lerr, 'warn'));
+    if (latest.failure) lf.append(note(latest.failure, 'warn'));
+    if (latest.state === 'installed' && latest.version === latest.active_version)
+        lf.append(note(trxKey('latest_in_use', 'The server is using it. Turn it off and restart the server to remove it.')));
+    const lb = document.createElement('div'); lb.className = 'row buttons';
+    if (latest.state !== 'installing' && TRX.pypi && TRX.pypi.newer && TRX.pypi.version !== latest.version)
+        lb.append(btn(trxKey('latest_download', 'Download latest'), () => request('POST', '/latest/download')));
+    if (latest.state === 'installed')
+        lb.append(btn(trxKey('remove', 'Remove'), () => {
+            if (!window.confirm(trxKey('latest_remove_confirm', 'Remove transformers {version}? This frees {size}.')
+                    .replace('{version}', latest.version).replace('{size}', size(latest.size_bytes)))) return;
+            request('DELETE', '/latest');
+        }, latest.version === latest.active_version));
+    if (lb.childNodes.length) lf.append(lb);
+    grid.append(lf);
+    grid.append(toggle('latest_transformers_enabled',
+        trxKey('latest_enabled', 'Use latest transformers'),
+        integ.latest_transformers_enabled || latest.state === 'installed'
+            ? note(trxKey('latest_warning', 'Also used by MLX models. Restart required.'), 'warn')
+            : note(trxKey('latest_needs_download', 'Download a newer transformers first.')),
+        latest.state === 'installed'));
+
+    if (st.restart_required || latest.restart_required) {
+        const r = document.createElement('div'); r.className = 'row buttons trx-restart';
+        r.append(note(trxKey('restart_notice', 'Restart the server to apply this change.'), 'warn'),
+            btn(C.tf('settings.server.restart_button', 'Restart server'), async () => {
+                // same confirm and fallback as the Server Settings restart
+                if (!window.confirm(C.tf('settings.server.restart_confirm',
+                        'Restart the oMLX server? Running requests and benchmarks will be interrupted.'))) return;
+                try {
+                    const d = await D.postJson(`${API}/uplift/api/restart-server`, { force: false });
+                    D.toast(d && d.ok === false && !d.supervised
+                        ? C.tf('uplift.toast.restart_no_supervisor',
+                            'No service manager detected - press FORCE RESTART if something else restarts omlx.')
+                        : C.tf('uplift.toast.restart_requested', 'Restart requested - server restarts in ~5 s'));
+                } catch (e) { D.toast(D.errText(e), 'error'); }
+            }));
+        grid.append(r);
+    }
+    if (TRX.error) grid.append(note(TRX.error, 'warn'));
+    card.append(head, desc, grid);
+
+    // classic loads the PyPI check lazily, once, when the tab opens
+    if (!TRX.pypi) {
+        TRX.pypi = { version: '', newer: false, error: '' };
+        D.fetchJson(`${API}/admin/api/transformers-runtime/latest/pypi`)
+            .then(d => { TRX.pypi = d || TRX.pypi; })
+            .catch(e => { TRX.pypi = { version: '', newer: false, error: D.errText(e) }; })
+            .finally(() => { if (card.isConnected) paint(); });
+    }
+    poll();
+}
 
 /* UP-26(3): new-omlx-release nudge. Classic checks GET
    /admin/api/update-check at boot + hourly (dashboard.js:1163 checkForUpdate,
