@@ -44,6 +44,7 @@ from collections import deque
 from pathlib import Path
 from typing import Any, AsyncIterator, Optional
 
+from .atomicio import finite as _finite
 from . import paths
 
 logger = logging.getLogger("omlx.uplift.embed")
@@ -518,17 +519,6 @@ def _acc_file() -> Path:
 _accum: Optional[list[dict]] = None
 
 
-def _finite(v):
-    """Parent-side defense (the child sanitizes too): NaN/Inf from a
-    mteb metric would 500 the JSON route — map them to None."""
-    import math
-    if isinstance(v, float) and not math.isfinite(v):
-        return None
-    if isinstance(v, dict):
-        return {k: _finite(x) for k, x in v.items()}
-    if isinstance(v, list):
-        return [_finite(x) for x in v]
-    return v
 
 
 def get_accumulated() -> list[dict]:

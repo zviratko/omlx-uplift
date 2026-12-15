@@ -16,7 +16,6 @@ exactly as launchd left it. stdlib only, never raises.
 """
 
 import logging
-import os
 import sys
 
 _log = logging.getLogger("omlx_uplift.autopatch")

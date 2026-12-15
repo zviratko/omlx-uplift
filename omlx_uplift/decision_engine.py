@@ -91,6 +91,7 @@ import uuid
 from pathlib import Path
 from typing import Any, Optional
 
+from .atomicio import finite as _finite
 from . import paths
 from .evals.systemone import loader, metrics
 
@@ -301,7 +302,6 @@ def score_item(item: dict, res: dict, res_shuffle: Optional[dict]) -> dict:
     answers = res.get("answers") or {}
     out: dict[str, Any] = {"id": item["id"]}
     ca = answers.get("answer") or {}
-    gold_text = (item["options"] or {}).get(item["answer"])
     chosen = ca.get("choice")
     out["correct"] = (chosen == item["answer"]
                       if chosen is not None else None)
@@ -1021,15 +1021,6 @@ async def _decide_generic(engine, request: dict,
             "cached_tokens": result.get("cached_tokens")}
 
 
-def _finite(v):
-    import math
-    if isinstance(v, float) and not math.isfinite(v):
-        return None
-    if isinstance(v, dict):
-        return {k: _finite(x) for k, x in v.items()}
-    if isinstance(v, list):
-        return [_finite(x) for x in v]
-    return v
 
 
 async def cancel(run: DecisionRun) -> dict:

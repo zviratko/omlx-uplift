@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from . import paths
-from .atomicio import write_text_atomic
+from .atomicio import finite as _finite, write_text_atomic
 
 logger = logging.getLogger("omlx.uplift.history")
 
@@ -142,15 +142,6 @@ def capture_run(run: Any) -> None:
         logger.warning(f"bench history capture failed: {e}")
 
 
-def _finite(v):
-    import math
-    if isinstance(v, float) and not math.isfinite(v):
-        return None
-    if isinstance(v, dict):
-        return {k: _finite(x) for k, x in v.items()}
-    if isinstance(v, list):
-        return [_finite(x) for x in v]
-    return v
 
 
 def entries(surface: str) -> dict:

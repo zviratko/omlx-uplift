@@ -8,12 +8,11 @@ read-only and only when the file is reachable locally.
 
 from __future__ import annotations
 
-import json
 import urllib.error
 import urllib.request
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from .router import _LOGIN_HTML, _static_file
 

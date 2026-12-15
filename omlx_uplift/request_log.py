@@ -27,7 +27,7 @@ import json
 import logging
 import threading
 import time
-from collections import OrderedDict, deque
+from collections import deque
 from typing import Any
 
 log = logging.getLogger("omlx_uplift.request_log")

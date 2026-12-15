@@ -394,7 +394,6 @@ def check(live: Optional[Dict[str, List[str]]] = None) -> dict:
             out["bytes"] += int(e.get("bytes") or 0)
         gone_conv: Dict[str, dict] = {}
         for key, entry in store["files"].items():
-            nb = {"count": 0, "bytes": 0}
             name = str(entry.get("name") or "")
             size = int(entry.get("bytes") or 0)
             if name not in on_disk:

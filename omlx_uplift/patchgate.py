@@ -40,8 +40,6 @@ def compile_gate(parsed: dict, tree_root: str,
 
     reverse: True checks the REVERSAL result (the pre-image) — a reversal
     patch must leave compilable code too."""
-    import py_compile
-    import tempfile
 
     problems: list[str] = []
     for fp in parsed["files"]:

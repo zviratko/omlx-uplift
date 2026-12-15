@@ -11,7 +11,6 @@ from __future__ import annotations
 import argparse
 import logging
 import os
-import site
 import subprocess
 import sys
 from pathlib import Path
@@ -1113,7 +1112,6 @@ def cmd_patches(argv=None) -> int:
         ap.error("--target both only works with status, apply, check, and "
                  "update-all; pass --target omlx or --target dev for "
                  "add/update/curated")
-    root = rows[0][2] if rows else None
     tree_root = rows[0][1] if rows else ""
 
     if args.action in ("add", "update"):

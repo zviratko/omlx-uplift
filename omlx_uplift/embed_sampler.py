@@ -52,7 +52,6 @@ honestly start at install day — same doctrine as prefill.tokens_s.
 from __future__ import annotations
 
 import threading
-import time
 from typing import Optional
 
 KEY_EMBEDDING_TOKENS = "embedding.tokens_s"

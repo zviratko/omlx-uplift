@@ -462,7 +462,6 @@ def subtask_counts() -> Optional[dict[str, int]]:
     if bench_env.status()["state"] != "ready":
         return None          # no lazy venv build for a label; honest miss
     import subprocess
-    import sys as _sys
     py = bench_env.harness_python()
     if py is None:
         return None

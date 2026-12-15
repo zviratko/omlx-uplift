@@ -9,6 +9,7 @@ lock around load-modify-save; this module only makes the final step safe.
 
 from __future__ import annotations
 
+import math
 import os
 import tempfile
 from pathlib import Path
@@ -35,3 +36,17 @@ def write_text_atomic(path, text: str, *, fsync: bool = False,
             pass
         raise
     return p
+
+
+def finite(v):
+    """Replace NaN/Inf floats (also nested in dicts and lists) with None.
+
+    json.dumps writes them as NaN/Infinity, which is not JSON: the browser's
+    JSON.parse and strict readers reject the whole document."""
+    if isinstance(v, float) and not math.isfinite(v):
+        return None
+    if isinstance(v, dict):
+        return {k: finite(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [finite(x) for x in v]
+    return v

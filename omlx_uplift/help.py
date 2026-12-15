@@ -166,7 +166,6 @@ def print_help(cmd: str | None = None) -> int:
 
 def man_path() -> str:
     """Absolute path of the bundled roff man page (None if not shipped)."""
-    import pkgutil
 
     # package-relative: man/omlx-uplift.1 lives next to this module
     here = os.path.dirname(os.path.abspath(__file__))

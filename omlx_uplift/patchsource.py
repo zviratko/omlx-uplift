@@ -564,10 +564,6 @@ def _add_store_version(store, manifest, patch, creating: bool,
                        result: dict) -> tuple[PatchOpResult, dict | None]:
     """Source/scope recorded, version written (or verdict: unchanged /
     obsolete-but-held). Returns (result, version_entry|None)."""
-    source_clean = {k: result.get("source_" + k) or result.get(k)
-                    for k in ("kind", "repo", "pr", "url", "insecure_tls")
-                    if (result.get("source_" + k) or result.get(k)) is not None}
-    data = result["diff"]
     sha = result["content_sha256"]
     same = [v for v in patch["versions"] if v.get("content_sha256") == sha]
     if same:
