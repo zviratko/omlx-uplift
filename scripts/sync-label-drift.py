@@ -91,6 +91,11 @@ ALLOW = {
         "collision with the sibling _hint key",
     "Custom target must be a whole number of at least 2,048 tokens.":
         "uplift bench validation",
+    "Assign it in a model's settings (DFlash / MTP / SpecPrefill)":
+        "uplift's own hint for an unassigned DFlash/MTP/SpecPrefill chip "
+        "(uplift.helper.unused_hint); the 5-word run \"it in a model's "
+        "settings\" collides with classic's LoRA hint (models.detail."
+        "lora_info) - different feature, coincidence of phrasing",
     "Generation tokens must be a whole number of at least 1.":
         "uplift bench validation",
     "Parallel requests must be a whole number between 1 and 256.":
@@ -155,7 +160,10 @@ def classic_catalog(src, sha):
 
 
 def unesc(s):
-    # JS source carries '\n' as two bytes; the catalog has a real newline
+    # JS source carries '\n' as two bytes; the catalog has a real newline.
+    # '\\uXXXX' escapes decode too - a classic copy written with \\u2192 for
+    # the arrow is byte-identical to the catalog's real arrow once decoded.
+    s = re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m.group(1), 16)), s)
     return (s.replace("\\n", "\n").replace("\\t", "\t")
              .replace('\\"', '"').replace("\\'", "'"))
 
