@@ -142,12 +142,12 @@ css: |-
      its opacity moves (flare at 38%, half-settled at 61%) over the resting
      glow, instead of repainting box-shadow every frame. */
   .logo .dot { position: relative; box-shadow: 0 0 5px rgba(240, 185, 92, .45); }
-  .logo .dot::after {
+  .logo .dot::before {
       content: ""; position: absolute; inset: 0; border-radius: inherit;
       pointer-events: none; opacity: 0;
       box-shadow: 0 0 11px rgba(240, 185, 92, .85);
   }
-  :root:not([data-motion="off"]) .logo .dot::after {
+  :root:not([data-motion="off"]) .logo .dot::before {
       animation: lampion-flicker 3s ease-in-out infinite;
   }
   @keyframes lampion-flicker {

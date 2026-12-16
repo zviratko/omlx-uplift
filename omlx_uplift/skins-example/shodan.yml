@@ -340,11 +340,11 @@ css: |-
      ::after fades in and out (opacity) over the resting glow, instead of
      repainting box-shadow every frame (~60 style recalcs/s at idle). */
   .logo .dot { position: relative; box-shadow: 0 0 4px rgba(255,65,54,.4); }
-  .logo .dot::after {
+  .logo .dot::before {
       content: ""; position: absolute; inset: 0; border-radius: inherit;
       pointer-events: none; opacity: 0; box-shadow: 0 0 10px rgba(255,65,54,.9);
   }
-  :root:not([data-motion="off"]) .logo .dot::after {
+  :root:not([data-motion="off"]) .logo .dot::before {
       animation: shodan-pulse 2.4s ease-in-out infinite;
   }
   @keyframes shodan-pulse {

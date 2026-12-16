@@ -159,3 +159,24 @@ test('preboot: legacy dark paints night-watch from the cache', () => {
     const r = preboot({ theme: 'dark' }, '.bundled-night-watch-5181442345', day(6, 1));
     assert.equal(r.theme, '.bundled-night-watch-5181442345');
 });
+
+test('the status light is a visible box (inline-block), not a zero-width span', () => {
+    const css = fs.readFileSync(path.join(STATIC, 'uplift.css'), 'utf8');
+    const rule = css.match(/^\.logo \.dot \{[^}]*\}/m);
+    assert.ok(rule, '.logo .dot rule present');
+    assert.match(rule[0], /display:\s*inline-block/);
+    assert.match(rule[0], /width:\s*10px/);
+});
+
+test('the red status state outranks the header tint', () => {
+    const css = fs.readFileSync(path.join(STATIC, 'uplift.css'), 'utf8');
+    assert.match(css, /^header\.top \.logo \.dot\.bad \{ background: var\(--red\); \}/m);
+});
+
+test('no crate hangs its glow on the logo-dot icon pseudo (the icon would blink with it)', () => {
+    for (const f of fs.readdirSync(CRATES)) {
+        const y = fs.readFileSync(path.join(CRATES, f), 'utf8');
+        if (!/logo-dot\.svg:/.test(y)) continue;
+        assert.doesNotMatch(y, /\.logo \.dot(\.bad)?::after/, f);
+    }
+});

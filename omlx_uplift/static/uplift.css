@@ -189,7 +189,12 @@ body::before {
    91px tagline. 16px buys the version line the room it needs without
    truncating it, and the whole cluster still ends ~100px before the tabs. */
 .logo.has-build-lines::after { line-height: 16px; margin-left: 16px; }
-.logo .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ink); }
+/* Status light (red = the server reports hard memory pressure). The span is inline and
+   empty, so without inline-block it rendered 0px wide: invisible in every
+   theme, and a skin's logo-dot icon painted only a 2px sliver left of the
+   wordmark (user 2026-12-16: "make it visible"). Costs 18px of header. */
+.logo .dot { display: inline-block; vertical-align: middle; position: relative; top: -2px;
+    width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; background: var(--ink); }
 .logo .dot.bad { background: var(--red); }
 /* U10: keg flavor wordmark. 'Uplift' keeps the old inline look; when the
    serving process is the omlx-dev keg, uplift_boot.js swaps the text to
@@ -336,6 +341,8 @@ header.top {
 
 header.top .logo { color: var(--hdr-ink); font-weight: var(--hdr-weight); }
 header.top .logo .dot { background: var(--hdr-ink); }
+/* the red state must outrank the header tint above (it never showed) */
+header.top .logo .dot.bad { background: var(--red); }
 header.top .tabs { border-color: var(--hdr-ink); }
 header.top .tabs a { color: var(--hdr-ink); font-weight: var(--hdr-weight); }
 header.top .tabs a:hover { background: var(--hdr-hover); color: var(--hdr-ink); }
