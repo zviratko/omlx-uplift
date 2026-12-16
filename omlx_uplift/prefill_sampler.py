@@ -210,7 +210,8 @@ class PrefillSampler:
         except Exception:  # noqa: BLE001 — telemetry must never break serving
             log.debug("prefill note_chunk failed", exc_info=True)
 
-    def note_end(self, rid, *, now: Optional[float] = None) -> None:
+    def note_end(self, rid, *, now: Optional[float] = None,
+                 mono: Optional[float] = None) -> None:
         """Tracker dropped ``rid`` — completion OR abort.
 
         Upstream calls update() BEFORE the final chunk, so one chunk of
@@ -223,7 +224,7 @@ class PrefillSampler:
         now = time.time() if now is None else now
         try:
             with self._lock:
-                self._busy.close(rid, time.monotonic())   # BUSY-1
+                self._busy.close(rid, time.monotonic() if mono is None else mono)   # BUSY-1
                 row = self._rows.pop(rid, None)
                 if row is None or row[1] <= 0:
                     # never observed any computed chunk -> the remainder

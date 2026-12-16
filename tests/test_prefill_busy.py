@@ -32,9 +32,9 @@ def test_chunked_prompt_open_until_remove():
     s.note_chunk("r1", 2048, 4096, "m", "prefill", now=100.3, mono=1000.3)
     out = s.drain(now=100.5, channel="fast", mono=1000.5)
     assert abs(out[KEY_PREFILL_BUSY] - 0.8) < 1e-9          # open up to the drain
-    s.note_end("r1")                                          # completion via remove
+    s.note_end("r1", mono=1000.8)                             # completion via remove
     out = s.drain(now=101.0, channel="fast", mono=1001.0)
-    assert out[KEY_PREFILL_BUSY] > 0.0
+    assert abs(out[KEY_PREFILL_BUSY] * 0.5 - 0.3) < 1e-9     # 1000.5 -> 1000.8
 
 
 def test_draft_phase_is_not_busy():
