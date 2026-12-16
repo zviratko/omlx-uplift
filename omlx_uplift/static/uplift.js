@@ -2344,18 +2344,13 @@ function liveRates(s) {
     }
     return { gen, prefill };
 }
-/* LOAD-1: html[data-load] 0..4 for skins (C.loadLevel). Rates are averaged
-   over the last 3 samples so one gap between requests does not flicker the
-   level; the peak is kept in localStorage (written at most every 30 s) so
-   it survives a reload. The attribute is written only when it changes. */
+/* LOAD-1: html[data-load] 0..4 for skins (C.loadLevel). The peak is kept
+   in localStorage (written at most every 30 s) so it survives a reload. The
+   attribute is written only when it changes. */
 const LOAD_PEAK_KEY = 'omlx-uplift-load-peak';
 const loadWin = [];
 let loadPeak = null, loadPeakSaved = 0;
-function updateLoadLevel(s) {
-    loadWin.push(liveRates(s));
-    if (loadWin.length > 3) loadWin.shift();
-    const gen = loadWin.reduce((a, x) => a + x.gen, 0) / loadWin.length;
-    const prefill = loadWin.reduce((a, x) => a + x.prefill, 0) / loadWin.length;
+function setLoadLevel(gen, prefill) {
     if (loadPeak === null) {
         try { loadPeak = JSON.parse(localStorage.getItem(LOAD_PEAK_KEY)); } catch (_) { loadPeak = null; }
     }
@@ -2368,6 +2363,61 @@ function updateLoadLevel(s) {
     }
     const de = document.documentElement;
     if (de.dataset.load !== String(r.level)) de.dataset.load = String(r.level);
+}
+/* Fallback only (no live stream): the snapshot's in-flight rates, averaged
+   over the last 3 snapshots so one gap between requests does not flicker. */
+function updateLoadLevel(s) {
+    loadWin.push(liveRates(s));
+    if (loadWin.length > 3) loadWin.shift();
+    setLoadLevel(loadWin.reduce((a, x) => a + x.gen, 0) / loadWin.length,
+                 loadWin.reduce((a, x) => a + x.prefill, 0) / loadWin.length);
+}
+/* SHORT-REQ-1 (user 2026-12-16): the in-flight lists ride a ~2 s stats
+   snapshot, and a request that starts and ends between two snapshots never
+   appears in them (measured: 0.4 s and 1.0 s requests were never seen; a
+   2.4 s one once). The 2 Hz livefeed columns generation.tokens_s and
+   prefill.tokens_s are event-fed by the request birth/cleanup hooks and
+   count every token (measured: 5600 of 5600). While the stream is open,
+   Avg 5m and data-load read those columns; the snapshot path stays as the
+   fallback for a board without the stream. Window maths run on the server
+   clock (livefeed.serverNow), never mixing clocks. */
+const LIVE_GEN_KEY = 'generation.tokens_s';
+const LIVE_PREFILL_KEY = 'prefill.tokens_s';
+const LOAD_SPAN_MS = 1500;      // peak of the last 3 live samples (C.liveRateNow)
+function liveFeedOpen() {
+    const LF = window.Uplift && window.Uplift.livefeed;
+    return !!(LF && typeof LF.liveOpen === 'function' && LF.liveOpen());
+}
+function paintLiveRates() {
+    if (!liveFeedOpen()) return false;
+    const LF = window.Uplift.livefeed;
+    const g = LF.liveCol(LIVE_GEN_KEY), p = LF.liveCol(LIVE_PREFILL_KEY);
+    const now = LF.serverNow();
+    const txt = avg5Label(C.liveMeanNonZero(g, AVG5_WINDOW_MS, now),
+                          C.liveMeanNonZero(p, AVG5_WINDOW_MS, now));
+    const el = $('v-avg5m');
+    if (el && el.textContent !== txt) el.textContent = txt;
+    setLoadLevel(C.liveRateNow(g, LOAD_SPAN_MS), C.liveRateNow(p, LOAD_SPAN_MS));
+    return true;
+}
+/* render(): the live columns when the stream is open, else the snapshot.
+   The snapshot window keeps filling either way, so a stream drop hands
+   over to a warm fallback. */
+function paintRates(s) {
+    const snapTxt = recordThroughputSample(s);
+    if (paintLiveRates()) return;
+    $('v-avg5m').textContent = snapTxt;
+    updateLoadLevel(s);
+}
+if (window.Uplift.livefeed && window.Uplift.livefeed.onFrame)
+    window.Uplift.livefeed.onFrame(paintLiveRates);
+function avg5Label(g, p) {
+    return C.tf('status.active_models.avg_window', 'Avg 5m') + ': '
+        + (g > 0 ? g.toFixed(1) + ' '
+            + C.tf('status.active_models.avg_gen', 'tok/s gen') : '—')
+        + ' · '
+        + (p > 0 ? p.toFixed(0) + ' '
+            + C.tf('status.active_models.avg_prefill', 'tok/s prefill') : '—');
 }
 function recordThroughputSample(s) {
     let gen = 0, prefill = 0;
@@ -2382,13 +2432,7 @@ function recordThroughputSample(s) {
         const xs = avg5Samples.filter(x => x[key] > 0);
         return xs.length ? xs.reduce((a, x) => a + x[key], 0) / xs.length : 0;
     };
-    const g = avg('gen'), p = avg('prefill');
-    return C.tf('status.active_models.avg_window', 'Avg 5m') + ': '
-        + (g > 0 ? g.toFixed(1) + ' '
-            + C.tf('status.active_models.avg_gen', 'tok/s gen') : '—')
-        + ' · '
-        + (p > 0 ? p.toFixed(0) + ' '
-            + C.tf('status.active_models.avg_prefill', 'tok/s prefill') : '—');
+    return avg5Label(avg('gen'), avg('prefill'));
 }
 function counter(elId, format) {
     counters[elId] = { el: $(elId), format, value: null, raf: 0 };
@@ -2492,8 +2536,7 @@ function render(s) {
     // took ~24 s to show one new request.
     $('v-active2').textContent = s.active !== null ? String(s.active) : '—';
     $('v-waiting2').textContent = s.waiting !== null ? String(s.waiting) : '—';
-    $('v-avg5m').textContent = recordThroughputSample(s);
-    updateLoadLevel(s);
+    paintRates(s);
 
     const dot = $('status-dot');
     dot.classList.toggle('bad', s.pressure === 'hard');

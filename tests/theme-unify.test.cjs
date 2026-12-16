@@ -210,8 +210,10 @@ test('loadLevel: the peak halves in 24 h', () => {
     assert.ok(Math.abs(r.peak.gen - 100) < 1e-9);
 });
 
-test('the board writes data-load from the stats render', () => {
+test('the board writes data-load from the live columns, snapshot as fallback', () => {
     const src = fs.readFileSync(path.join(STATIC, 'uplift.js'), 'utf8');
-    assert.match(src, /recordThroughputSample\(s\);\n\s*updateLoadLevel\(s\);/);
+    assert.match(src, /setLoadLevel\(C\.liveRateNow\(g, LOAD_SPAN_MS\), C\.liveRateNow\(p, LOAD_SPAN_MS\)\)/);
+    assert.match(src, /if \(paintLiveRates\(\)\) return;\n\s*\$\('v-avg5m'\)\.textContent = snapTxt;\n\s*updateLoadLevel\(s\);/);
+    assert.match(src, /livefeed\.onFrame\(paintLiveRates\)/);
     assert.match(src, /de\.dataset\.load !== String\(r\.level\)/);
 });

@@ -48,6 +48,7 @@ function avg5Harness() {
         ${consts[0]}
         const C = { tf: (k, fb) => fb };
         ${slice(UPLIFT_SRC, 'recordThroughputSample')}
+        ${slice(UPLIFT_SRC, 'avg5Label')}
         return { recordThroughputSample, avg5Samples };
     `;
     const api = vm.runInNewContext('(() => {' + body + '})()',
@@ -96,10 +97,13 @@ test('samples older than the 5-minute window are pruned', () => {
     assert.equal(h.avg5Samples.length, 0);
 });
 
-test('the readout is painted per snapshot in render', () => {
-    assert.match(UPLIFT_SRC,
-        /\$\('v-avg5m'\)\.textContent = recordThroughputSample\(s\);/,
-        'render() must repaint the tile span from the same snapshot');
+test('the readout is painted per snapshot in render (snapshot = fallback path)', () => {
+    // SHORT-REQ-1: render() hands the snapshot to paintRates(), which paints
+    // the live columns while the stream is open and this snapshot text
+    // otherwise (the window keeps filling either way).
+    assert.match(UPLIFT_SRC, /\n    paintRates\(s\);\n/);
+    assert.match(slice(UPLIFT_SRC, 'paintRates'),
+        /const snapTxt = recordThroughputSample\(s\);[\s\S]*\$\('v-avg5m'\)\.textContent = snapTxt;/);
     assert.match(INDEX_SRC, /<span id="v-avg5m"><\/span>/,
         'the Requests tile label must carry the span');
 });

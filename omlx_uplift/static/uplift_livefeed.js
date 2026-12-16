@@ -66,6 +66,7 @@ let source = null, probing = false, everLive = false;
    Older servers simply never send s/sa: unknown fields cost nothing. */
 const statsCbs = [];
 let statsAt = 0;
+let srvAt = 0, srvAtRecv = 0;
 /* Layout toggle (FAST-1): the user can turn the display path off without
    a reload. The server sampler keeps running (it costs 0.05 ms/tick and
    other tabs may read it); this client just stops connecting and stops
@@ -98,6 +99,9 @@ function ingest(d) {
     }
     if (d.live === false) return;             // sampler dead: columns freeze
     everLive = true;
+    // SHORT-REQ-1: the server clock of this frame, so window maths over the
+    // columns ('last 5 min') never mixes server and browser clocks
+    if (typeof d.at === 'number' && isFinite(d.at)) { srvAt = d.at * 1000; srvAtRecv = Date.now(); }
     const add = (key, ts, v) => {
         if (!(key in LIVE_KEYS)) return;
         if (typeof ts !== 'number' || typeof v !== 'number' || !isFinite(v)) return;
@@ -207,6 +211,16 @@ function disable() {
     for (const k of Object.keys(live)) delete live[k];   // freeze = fall back
 }
 function enable() { disabled = false; }
+/* SHORT-REQ-1: the stream is the live-rate source while it is open and its
+   sampler frames keep arriving (memory gauges move every tick, so an open
+   healthy stream lands a frame at ~2 Hz even on an idle server). */
+function liveOpen() {
+    return !disabled && everLive && !!source && !!window.EventSource
+        && source.readyState === window.EventSource.OPEN
+        && srvAtRecv > 0 && Date.now() - srvAtRecv < 15_000;
+}
+/* Best estimate of the server's 'now' in ms (newest frame + time since). */
+function serverNow() { return srvAt ? srvAt + (Date.now() - srvAtRecv) : Date.now(); }
 function smoothK() { return LIVE_SMOOTH_K; }
 function isLive() { return everLive; }
 
@@ -222,7 +236,7 @@ window.addEventListener('focus', () => connect());
 
 window.Uplift.livefeed = {
     connect, close, probe, liveUsable, liveCol, liveForWindow, smoothK, isLive,
-    disable, enable, onFrame, onStats, statsFresh,
+    disable, enable, onFrame, onStats, statsFresh, liveOpen, serverNow,
     LIVE_KEYS, LIVE_MAX_WIN_S,
 };
 })();

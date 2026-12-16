@@ -558,6 +558,39 @@ function loadLevel(gen, prefill, peak, now) {
     const level = (g0 === 0 && p0 === 0) ? 0 : r < 0.25 ? 1 : r < 0.5 ? 2 : r < 0.8 ? 3 : 4;
     return { level, peak: { gen: pg, prefill: pp, t: now } };
 }
+/* SHORT-REQ-1 (user 2026-12-16): live-rate maths over a livefeed column
+   ({ts: [ms...], v: [...]}, server clock, change-driven: a value holds
+   until the next sample). The 2 Hz generation/prefill columns are event-fed
+   (request birth/cleanup hooks), so a request shorter than any snapshot
+   interval still lands its tokens here. */
+// Mean of the non-zero samples in the last windowMs before `now` ('average
+// while working', the #5494 rule) - 0 when nothing ran in the window.
+function liveMeanNonZero(col, windowMs, now) {
+    if (!col || !col.ts || !col.ts.length) return 0;
+    const from = now - windowMs;
+    let sum = 0, n = 0;
+    for (let i = col.ts.length - 1; i >= 0 && col.ts[i] >= from; i--) {
+        const v = col.v[i];
+        if (v > 0 && Number.isFinite(v)) { sum += v; n++; }
+    }
+    return n ? sum / n : 0;
+}
+// The current rate: the newest value holds (change-driven frames), so a
+// zero newest value is idle; otherwise the HIGHEST value in the newest
+// spanMs. Max, not mean: a request shorter than one 500 ms window shows as
+// a partial-window rate, and a mean over the span would dilute it further.
+function liveRateNow(col, spanMs) {
+    if (!col || !col.ts || !col.ts.length) return 0;
+    const last = col.ts.length - 1;
+    if (!(col.v[last] > 0)) return 0;
+    const from = col.ts[last] - spanMs;
+    let best = 0;
+    for (let i = last; i >= 0 && col.ts[i] >= from; i--) {
+        const v = col.v[i];
+        if (Number.isFinite(v) && v > best) best = v;
+    }
+    return best;
+}
 function loadPrefs(storage) {
     let p = {};
     try { p = JSON.parse(storage.getItem(PREFS_KEY)) || {}; } catch (_) { /* storage may be denied */ }
@@ -750,7 +783,7 @@ return { num, r, normalize, modelState, appendSample, pruneOlderThan, eventsBetw
          setLocale, getLocale, t, tf,
          PREFS_KEY, SKIN_DIR_KEY, PREFS_DEFAULTS, THEMES, SKIN_NAME_RE, loadPrefs, savePrefs,
          NIGHT_SKIN, RETIRED_THEMES, SEASON_SKIN, seasonKey, seasonForced, skinBase, resolveTheme,
-         LOAD_PEAK_FLOOR, loadLevel,
+         LOAD_PEAK_FLOOR, loadLevel, liveMeanNonZero, liveRateNow,
          LAYOUT_KEY, LAYOUT_DEFAULTS, LAYOUT_WINDOWS, LAYOUT_INTERVALS, LAYOUT_PERCENTILES, LAYOUT_SMOOTHES,
          EXPLORE_METRICS, EXPLORE_KEYS, metricBlockId, blockMetricKey, loadLayout, saveLayout, clampSpan,
          fmtCompact, fmtBytes, fmtDuration, fmtNumber, errorText };
