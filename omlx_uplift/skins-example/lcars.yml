@@ -248,13 +248,22 @@ css: |-
      and title read as one bent shape; a small concave fillet (h2::after)
      makes the inside bend. No overflow clipping: card menus stay free. */
   /* Spacing: the engine's 2px grid margin is invisible on black glass, so
-     the crate widens it to 6px per side (12px of black between cards).
-     GridStack writes the margin vars INLINE on #grid at init, so the
-     override needs !important. */
+     the crate widens the gap between cards to 12px. GridStack writes the
+     margin vars INLINE on #grid at init, so the overrides need !important.
+     The whole 12px rides the BOTTOM side: the first row then sits flush
+     under the chart-window bar (user 2026-12-16: lose the gap above the
+     top row), and row pairs still separate by 12px. */
   #grid {
-      --gs-item-margin-top: 6px !important; --gs-item-margin-bottom: 6px !important;
+      --gs-item-margin-top: 0 !important; --gs-item-margin-bottom: 12px !important;
       --gs-item-margin-left: 6px !important; --gs-item-margin-right: 6px !important;
   }
+  /* Top band flush: the engine reserves 36px above the header and 10px
+     under the chart-window bar; LCARS runs as a console, so the board
+     starts near the screen top. The header's 18px bottom margin stays -
+     the segmented console bar hangs in it (header.top::after, bottom
+     -13px). */
+  .wrap { padding-top: 12px; }
+  #board-bar { margin-bottom: 4px; }
   #pages .card { margin-bottom: 8px; }
   .card { --lc: #ff9900; }
   #grid .card:nth-child(5n+2), #pages .card:nth-of-type(5n+2) { --lc: #b366ff; }
