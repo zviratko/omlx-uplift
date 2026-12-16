@@ -10,8 +10,8 @@
 #   - the top-left corner carries the boot line "(c) 1989 DIDAKTIK SKALICA"
 #     (user 2026-12-16); the tagline under the logo is the command that
 #     started it all: LOAD "oMLX".
-#   - the 15-colour Spectrum palette (normal + BRIGHT), black paper, card
-#     titles as BRIGHT white on blue attribute blocks.
+#   - the Spectrum palette on its power-on white paper with black ink; card
+#     titles as BRIGHT white on black blocks (inverse video).
 # Font: Press Start 2P by CodeMan38, an 8x8 pixel font in the spirit of
 # the Spectrum ROM letters (SIL OFL 1.1, licence in fonts/OFL.txt). It is
 # used only for titles and the boot line; body text keeps the house fonts,
@@ -22,31 +22,36 @@
 skin_version: 1
 label: "DIDAKTIK"
 classic:
-  theme: dark
+  theme: light
   enhanced: false
-tokens:
-  bg: "#000000"          # PAPER 0
-  card: "#000000"
-  row2: "#000040"        # a dark blue wash for alternating rows
-  field: "#000000"
-  panel: "#000040"
+tokens:              # light (user 2026-12-16: "swap the black/white colour
+                     # scheme ... make it light"): the Spectrum's own white
+                     # paper and black ink, as after power-on
+  bg: "#ffffff"          # PAPER 7, BRIGHT 1
+  card: "#ffffff"
+  row2: "#e0e0ff"        # a light blue wash for alternating rows
+  field: "#ffffff"
+  panel: "#e0e0ff"
   edge: "#0000d7"         # BLUE: lines and frames
-  ink: "#ffffff"       # INK 7, BRIGHT 1
-  dim: "#00d7d7"          # INK 5
-  accent: "#ff00ff"
-  chart-1: "#ffffff"
-  chart-2: "#00ffff"
-  grid: "#00006b"
-  heat: "#ff00ff"
-  frame: "#d7d7d7"
-  red: "#ff0000"
-  good: "#00ff00"
-  warn: "#ffff00"
-  bad: "#ff0000"
-  hdr-ink: "#ffff00"
+  ink: "#000000"         # INK 0
+  dim: "#0000d7"          # INK 1 (10.6:1 on white)
+  accent: "#d700d7"
+  chart-1: "#000000"
+  chart-2: "#d700d7"
+  grid: "#c8c8f0"
+  heat: "#d700d7"
+  frame: "#0000d7"
+  red: "#d70000"
+  # Spectrum green and yellow are unreadable on white paper (1.5-2:1):
+  # the same hues, darkened until they read
+  good: "#007a00"
+  warn: "#8a6d00"
+  bad: "#d70000"
+  hdr-ink: "#0000d7"
   hdr-edge: "#0000d7"
-  hdr-hover: "#0000d7"
+  hdr-hover: "#e0e0ff"
   hdr-weight: "400"
+  gs-tab-ink: "#000000"  # black on the magenta slab (4.9:1)
   radius: "0px"
 fonts:
   # SIL OFL 1.1 notice for the Press Start 2P blob below; it travels with
@@ -150,7 +155,7 @@ css: |-
   @font-face { font-family: 'DIDAKTIK ROM'; font-style: normal;
     font-weight: 400; font-display: swap;
     src: url('res/fonts/press-start-2p-latin.woff2') format('woff2'); }
-  html { color-scheme: dark; }
+  html { color-scheme: light; }
 
   /* ---- the BORDER --------------------------------------------------------
      Four strips round the screen: top = the engine's 4px institution strip
@@ -225,25 +230,30 @@ css: |-
     /* two spaces: the \a9 escape eats one */
     content: "\a9  1989 DIDAKTIK SKALICA"; flex: none; order: -1;
     font: 400 8px/1 'DIDAKTIK ROM', var(--mono); letter-spacing: 0;
-    color: #ffffff; padding-right: 6px; white-space: nowrap;
+    color: #000; padding-right: 6px; white-space: nowrap;
   }
   @media (max-width: 1000px) { header.top .hdr-stats::before { display: none; } }
   .logo { font: 400 14px/1 'DIDAKTIK ROM', var(--sans); letter-spacing: 0; }
   .logo .logo-below::after {
     /* user 2026-12-16: the command, not a tape header */
     content: "LOAD \"oMLX\""; font: 400 8px/1 'DIDAKTIK ROM', var(--mono);
-    letter-spacing: 0; color: #00d7d7; text-transform: none;
+    letter-spacing: 0; color: #0000d7; text-transform: none;
   }
 
-  /* ---- cards: black paper, blue frame, titles as attribute blocks ---- */
-  .card, #pages .card { background: #000; border-color: #0000d7; }
+  /* ---- cards: white paper, blue frame, titles in inverse video ---- */
+  .card, #pages .card { background: #fff; border-color: #0000d7; }
   .card h2 {
     font: 400 8px/1.6 'DIDAKTIK ROM', var(--mono); letter-spacing: 0;
-    background: #0000d7; color: #ffffff; border-bottom: 0;
+    background: #000; color: #ffffff; border-bottom: 0;   /* user 2026-12-16: black, not blue */
   }
-  /* what rides the blue title block takes inks that read on blue */
-  .card h2 .right, .card h2 .ts-chip, .card h2 .ts-more { color: #00ffff; }
+  /* what rides the black title block takes the BRIGHT inks */
+  .card h2 .right, .card h2 .ts-chip, .card h2 .ts-more, .card h2 .metric-res { color: #00ffff; }
   .card h2 .right b, .card h2 .metric-now { color: #ffff00; }
   .card h2 .ts-chip.on { background: #ffff00; color: #000; border-color: #ffff00; }
+  /* buttons in a title block (Activity: inspect processed requests) */
+  .card h2 .se-btn { background: transparent; color: #00ffff; border-color: #00ffff; }
+  .card h2 .se-btn:hover { background: #00ffff; color: #000; }
+  /* the DEV tag takes Spectrum red, not the darkened warn ochre */
+  .logo .logo-flavor.dev-tag { color: #d70000; }
   .logo .dot { border-radius: 0; }
   ::selection { background: #00ffff; color: #000; }
