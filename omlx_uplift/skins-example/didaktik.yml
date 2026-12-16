@@ -67,8 +67,8 @@ tokens:              # light (user 2026-12-16: "make it light"). Round 3
   radius: "0px"
 icons:
   miner.png: "iVBORw0KGgoAAAANSUhEUgAAACAAAAAQCAYAAAB3AH1ZAAAAc0lEQVR42s2TQQ4AIQgD+f+n2T0SglIKUYle1KlAg8irofovs4/yHrYiiFiLX8FoRV0+FEIrn+SFynqQD6s4xtO+TfCaREcDBiMRf5/peA17TnWiZuHlBNq8h9guVK3bflZNgkoge8hMAswhfqG+rqYn4j63Ty/trvbfqwAAAABJRU5ErkJggg=="
-  title-dev.png: "iVBORw0KGgoAAAANSUhEUgAAABcAAAAMCAYAAACJOyb4AAAAcklEQVR42r1SiwrAIAj0/3/a4Zir2ek5iI6kDDnPh4hBVV8j0Pt0EQkf3zJ9Sf0fk5u01S/IB+H8zpV7gpGIKF/vui2xAtjzqi3RcuXp4DB5VzFNMAdGk79g5aLySr/aYfdT1bvIjymH6vmG4J43hgVjL8Ci1SuO+7J1AAAAAElFTkSuQmCC"
-  title-uplift.png: "iVBORw0KGgoAAAANSUhEUgAAACMAAAAMCAYAAADoIwS6AAAAjElEQVR42r2USxKAMAhDuf+lcepYP2mBgFWUUdzwiKEiXqjqmUHofn8VCHDUjewJ0b/PYdooXv0a5gK4v9tNOkANhFBmfPqN6iCOZ7zfhLlOGdOocxhWkbpnkttkKWNNNVyCpL0mtylacRhJ1eo3FgBDeIaBCRWiYAjPZJX5BcbyTE4ZNBOxTZirzpcNpRUb8+N+lDUAAAAASUVORK5CYII="
+  title-dev.png: "iVBORw0KGgoAAAANSUhEUgAAABkAAAAQCAYAAADj5tSrAAAAeElEQVR42t2TgQqAIAxE/f+fXhhMTW+3Q8IgadhC9rxdK+XoMrMW2dH72QGAvBKfxf07htQrxjmB9MLje6zEC8/AVMm683atAOIJa9ccuZLQYAxRFcig/63BsRb7xRJDkXE0V6bZ81DF25DjSqAafTawJ8pQffpnXkgz1SswPK8rAAAAAElFTkSuQmCC"
+  title-uplift.png: "iVBORw0KGgoAAAANSUhEUgAAACUAAAAQCAYAAACRKbYdAAAAlUlEQVR42u2UgQqAIAxE/f+fXhiYOr3tTDOCVqM0Yc/rXAifDBG50lt63juAOuNIWMOk+T5U3JI1XgaVQcp3XCyBzAERSrVPu+A8kOEp6/fpXK8UNHQfilXoMbA/oJ/IPoU8hXzQXNVHvXigT3lNVG1NBNUzJ0so4vQxUK5iQ1DE6RtVaisU8tQ9pbTpiD6lc08nfzEOlkob89zxL9oAAAAASUVORK5CYII="
 fonts:
   # SIL OFL 1.1 notice for the Press Start 2P blob below; it travels with
   # the font as the licence requires (served at res/fonts/OFL.txt).
@@ -262,24 +262,26 @@ css: |-
      "slower (50%?)"), on the same clock as the L cursor. A
      release board (no DEV) swaps OMLX and UPLIFT. The engine's text stays
      in place as an invisible spacer, so nothing in the header moves. The
-     art box is 18px tall (3px per pixel) and ends 4px above the LOAD line.
+     art is 18px tall (3px per pixel) in a 24px box with a clear 3px rim,
+     and ends 4px above the LOAD line.
      Both words are centred on the same middle (user 2026-12-16).
      Motion off: the plain text title, OMLX DEV, side by side. */
   :root:not([data-motion="off"]) header.top .logo { color: transparent; }
   :root:not([data-motion="off"]) header.top .logo.is-dev .logo-flavor { display: none; }
   :root:not([data-motion="off"]) header.top .logo:not(.is-dev) .logo-flavor { visibility: hidden; }
   :root:not([data-motion="off"]) header.top .logo::before {
-    content: ""; position: absolute; left: 22px; top: 50%; margin-top: -11px;
-    width: 69px; height: 18px; pointer-events: none;
-    background: url('res/icons/title-dev.png') 0 0 / 69px 36px no-repeat;
+    content: ""; position: absolute; left: 19px; top: 50%; margin-top: -14px;
+    width: 75px; height: 24px; pointer-events: none;
+    background: url('res/icons/title-dev.png') 0 0 / 75px 48px no-repeat;
     image-rendering: pixelated;
+    will-change: transform;   /* own layer: redrawn whole at every flash */
     animation: zx-title 1.28s step-end infinite;
   }
   :root:not([data-motion="off"]) header.top .logo:not(.is-dev)::before {
-    width: 105px; left: 4px;
-    background-image: url('res/icons/title-uplift.png'); background-size: 105px 36px;
+    width: 111px; left: 1px;
+    background-image: url('res/icons/title-uplift.png'); background-size: 111px 48px;
   }
-  @keyframes zx-title { 50% { background-position: 0 -18px; } }
+  @keyframes zx-title { 50% { background-position: 0 -24px; } }
   /* boot line, top left of the band */
   header.top .hdr-stats::before {
     /* two spaces: the \a9 escape eats one */
@@ -304,6 +306,7 @@ css: |-
   .logo .logo-below::before {
     content: "L"; order: 2; font: 400 8px/1 'DIDAKTIK ROM', var(--mono);
     padding: 1px 0 0 1px; background: #ffffff; color: #000;
+    will-change: transform;   /* own layer: no 1px leftover at the flash */
   }
   @keyframes zx-flash { 50% { background: #000; color: #ffffff; } }
   :root:not([data-motion="off"]) .logo .logo-below::before { animation: zx-flash 1.28s step-end infinite; }
