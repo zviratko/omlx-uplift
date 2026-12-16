@@ -34,6 +34,9 @@ const LIVE_KEEP_S = 330_000;         // ring span on the server is 360 s
    the eligible set explicitly and a key can be demoted without surgery. */
 const LIVE_KEYS = {
     'generation.tokens_s': 'generation.tokens_s',
+    // BUSY-1: share of each window with a request decoding (0..1). Not a
+    // chart line: Avg 5m divides tokens by busy seconds (uplift.js).
+    'generation.busy_s': 'generation.busy_s',
     'prefill.tokens_s': 'prefill.tokens_s',
     // EMBED-1: embedding work rides the same fast channel (per-channel
     // drain in embed_sampler) so its line moves at 2 Hz beside prefill.

@@ -148,8 +148,11 @@ def collect_generation(pool: Any, *, now: float,
                     # model-qualified key: request ids are not guaranteed
                     # unique across engines — a shared row would credit one
                     # model's tokens against another's delta.
+                    # BUSY-1: third field = decode start (monotonic, set
+                    # on the first decode step; None while prefilling)
                     rows.append((f"{mid}\x00{rid}",
-                                 getattr(req, "num_output_tokens", None)))
+                                 getattr(req, "num_output_tokens", None),
+                                 getattr(req, "generation_started_at", None)))
             except Exception:
                 log.debug("decode row walk failed for %s", mid,
                           exc_info=True)

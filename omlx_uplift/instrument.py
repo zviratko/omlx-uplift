@@ -105,6 +105,13 @@ def _harvest(core, rid) -> dict:
     snap = {"has_output": False, "output_text": "", "completion_tokens": 0,
             "finish_reason": "", "params": ""}
     req = _request_obj(core, rid)
+    # BUSY-1: decode start for the busy-time union (monotonic; None when
+    # the request never reached decode)
+    try:
+        gs = getattr(req, "generation_started_at", None) if req is not None else None
+        snap["gen_started_at"] = float(gs) if gs is not None else None
+    except Exception:  # noqa: BLE001
+        snap["gen_started_at"] = None
     if req is not None:
         try:
             text = getattr(req, "output_text", "") or ""
@@ -219,11 +226,100 @@ def install() -> None:
                 from .decode_sampler import get_decode_sampler
                 get_decode_sampler().note_end(
                     f"{_model_for_core(self)}\x00{request_id}",
-                    snap.get("completion_tokens"))
+                    snap.get("completion_tokens"),
+                    gen_start=snap.get("gen_started_at"))
             except Exception:  # noqa: BLE001
                 log.debug("decode note_end failed", exc_info=True)
         _cleanup_request._uplift_hook = True
         EngineCore._cleanup_request = _cleanup_request
+
+
+_sched_model_cache: "weakref.WeakKeyDictionary" = weakref.WeakKeyDictionary()
+
+
+def _model_for_scheduler(sched) -> str:
+    """Model id of a scheduler (reverse pool scan, the walk collectors use,
+    cached per instance; '' when unresolvable, never a guess)."""
+    try:
+        return _sched_model_cache[sched]
+    except (KeyError, TypeError):
+        pass
+    model = ""
+    try:
+        from .corewalk import scheduler_for
+        from .router import engine_pool
+
+        pool = engine_pool()
+        if pool is not None:
+            for mid in pool.get_loaded_model_ids():
+                try:
+                    if scheduler_for(pool.get_entry(mid)) is sched:
+                        model = mid
+                        break
+                except Exception:  # noqa: BLE001
+                    continue
+    except Exception:  # noqa: BLE001
+        log.debug("scheduler match probe failed", exc_info=True)
+    if model:
+        try:
+            _sched_model_cache[sched] = model
+        except TypeError:
+            pass
+    return model
+
+
+def install_decode_finish_hook() -> None:
+    """BUSY-1 / short-request accounting: wrap Scheduler._cleanup_finished.
+
+    Measured 2026-12-16: the departure flush on EngineCore._cleanup_request
+    fires AFTER the scheduler dropped the Request and after the consumer
+    drained the output, so its harvest read completion_tokens 0 for most
+    short requests - the tail after the last 500 ms walk was lost (~20 % of
+    the tokens of 100-token requests). _cleanup_finished is the scheduler's
+    own completion point: the Request is still in ``running`` with its
+    exact num_output_tokens and generation_started_at. Reads only (no
+    vanilla state touched), O(finished) per step, total: any failure
+    degrades to the old paths, never to a serving error."""
+    try:
+        from omlx.scheduler import Scheduler
+    except Exception:  # noqa: BLE001 - omlx layout changed
+        log.debug("scheduler import failed; decode finish hook skipped",
+                  exc_info=True)
+        return
+    orig = getattr(Scheduler, "_cleanup_finished", None)
+    if orig is None or getattr(orig, "_uplift_hook", False):
+        return
+
+    @functools.wraps(orig)
+    def _cleanup_finished(self, finished_ids, *args, **kwargs):
+        seen = []
+        try:
+            running = getattr(self, "running", None) or {}
+            for rid in (finished_ids or ()):
+                req = running.get(rid)
+                if req is None:
+                    continue
+                seen.append((rid, getattr(req, "num_output_tokens", None),
+                             getattr(req, "generation_started_at", None)))
+        except Exception:  # noqa: BLE001
+            log.debug("decode finish read failed", exc_info=True)
+        out = orig(self, finished_ids, *args, **kwargs)
+        if seen:
+            try:
+                import time as _time
+
+                from .decode_sampler import get_decode_sampler
+                mono = _time.monotonic()
+                mid = _model_for_scheduler(self)
+                ds = get_decode_sampler()
+                for rid, n, gs in seen:
+                    ds.note_end(f"{mid}\x00{rid}", n, gen_start=gs, mono=mono)
+            except Exception:  # noqa: BLE001
+                log.debug("decode finish note_end failed", exc_info=True)
+        return out
+
+    _cleanup_finished._uplift_hook = True
+    Scheduler._cleanup_finished = _cleanup_finished
 
 
 def install_prefill_tracker() -> None:

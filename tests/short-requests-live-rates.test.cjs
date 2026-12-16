@@ -37,3 +37,27 @@ test('liveRateNow: a zero newest value is idle; else the recent peak', () => {
         'samples older than the span do not smooth in');
     assert.equal(C.liveRateNow(null, 1500), 0);
 });
+
+/* BUSY-1: tokens / busy seconds, from change-driven columns */
+test('liveIntegral: values hold until the next sample, clipped to the range', () => {
+    const c = col([[0, 2], [1000, 0], [3000, 4]]);
+    assert.equal(C.liveIntegral(c, 0, 5000), 2 * 1000 + 4 * 2000);
+    assert.equal(C.liveIntegral(c, 500, 3500), 2 * 500 + 4 * 500);
+    assert.equal(C.liveIntegral(null, 0, 1), 0);
+});
+
+test('liveRateWhileBusy: a 0.4 s burst at 316 tok/s reads 316, not a partial window', () => {
+    // the 500 ms window that held the burst: 126.4 tokens -> 252.8 tok/s
+    // over the window, busy 0.8 of it (0.4 s)
+    const rate = col([[0, 0], [500, 252.8], [1000, 0]]);
+    const busy = col([[0, 0], [500, 0.8], [1000, 0]]);
+    const r = C.liveRateWhileBusy(rate, busy, 300000, 10000);
+    assert.ok(Math.abs(r - 316) < 1e-6, String(r));
+    // the old estimator on the same data
+    assert.equal(C.liveMeanNonZero(rate, 300000, 10000), 252.8);
+});
+
+test('liveRateWhileBusy: null without a busy column, 0 when idle', () => {
+    assert.equal(C.liveRateWhileBusy(col([[0, 5]]), null, 1000, 10), null);
+    assert.equal(C.liveRateWhileBusy(col([[0, 0]]), col([[0, 0]]), 1000, 10), 0);
+});

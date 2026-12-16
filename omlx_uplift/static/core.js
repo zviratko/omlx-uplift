@@ -591,6 +591,32 @@ function liveRateNow(col, spanMs) {
     }
     return best;
 }
+/* BUSY-1: the integral of a change-driven column over [from, to] (each
+   value holds until the next sample; the newest holds up to `to`). */
+function liveIntegral(col, from, to) {
+    if (!col || !col.ts || !col.ts.length || !(to > from)) return 0;
+    let sum = 0;
+    for (let i = 0; i < col.ts.length; i++) {
+        const a = Math.max(col.ts[i], from);
+        const b = Math.min(i + 1 < col.ts.length ? col.ts[i + 1] : to, to);
+        const v = col.v[i];
+        if (b > a && Number.isFinite(v) && v > 0) sum += v * (b - a);
+    }
+    return sum;
+}
+/* Generation rate WHILE generating over the window: decoded tokens divided
+   by the seconds in which at least one request was decoding (the server's
+   generation.busy_s column). Exact for bursts shorter than the 500 ms
+   sampling window, which a mean of window rates under-reads (a 0.4 s
+   request at 316 tok/s read ~130). null when the server sends no busy
+   column (older server): the caller falls back to liveMeanNonZero. */
+function liveRateWhileBusy(rateCol, busyCol, windowMs, now) {
+    if (!busyCol || !busyCol.ts || !busyCol.ts.length) return null;
+    const from = now - windowMs;
+    const busy = liveIntegral(busyCol, from, now);
+    if (!(busy > 0)) return 0;
+    return liveIntegral(rateCol, from, now) / busy;
+}
 function loadPrefs(storage) {
     let p = {};
     try { p = JSON.parse(storage.getItem(PREFS_KEY)) || {}; } catch (_) { /* storage may be denied */ }
@@ -783,7 +809,8 @@ return { num, r, normalize, modelState, appendSample, pruneOlderThan, eventsBetw
          setLocale, getLocale, t, tf,
          PREFS_KEY, SKIN_DIR_KEY, PREFS_DEFAULTS, THEMES, SKIN_NAME_RE, loadPrefs, savePrefs,
          NIGHT_SKIN, RETIRED_THEMES, SEASON_SKIN, seasonKey, seasonForced, skinBase, resolveTheme,
-         LOAD_PEAK_FLOOR, loadLevel, liveMeanNonZero, liveRateNow,
+         LOAD_PEAK_FLOOR, loadLevel, liveMeanNonZero, liveRateNow, liveIntegral,
+         liveRateWhileBusy,
          LAYOUT_KEY, LAYOUT_DEFAULTS, LAYOUT_WINDOWS, LAYOUT_INTERVALS, LAYOUT_PERCENTILES, LAYOUT_SMOOTHES,
          EXPLORE_METRICS, EXPLORE_KEYS, metricBlockId, blockMetricKey, loadLayout, saveLayout, clampSpan,
          fmtCompact, fmtBytes, fmtDuration, fmtNumber, errorText };

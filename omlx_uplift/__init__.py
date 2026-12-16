@@ -59,6 +59,9 @@ def register(app) -> None:
         instrument.install_embed_hooks()
         # MTP acceptance: finish-hook wrap, independent of both above.
         instrument.install_mtp_hooks()
+        # BUSY-1: exact final token count + decode interval at the
+        # scheduler's own completion point (independent of the above).
+        instrument.install_decode_finish_hook()
     except Exception:  # never break the server for a capture failure
         import logging
 

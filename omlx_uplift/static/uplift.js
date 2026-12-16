@@ -2382,6 +2382,7 @@ function updateLoadLevel(s) {
    fallback for a board without the stream. Window maths run on the server
    clock (livefeed.serverNow), never mixing clocks. */
 const LIVE_GEN_KEY = 'generation.tokens_s';
+const LIVE_BUSY_KEY = 'generation.busy_s';     // BUSY-1
 const LIVE_PREFILL_KEY = 'prefill.tokens_s';
 const LOAD_SPAN_MS = 1500;      // peak of the last 3 live samples (C.liveRateNow)
 function liveFeedOpen() {
@@ -2393,11 +2394,21 @@ function paintLiveRates() {
     const LF = window.Uplift.livefeed;
     const g = LF.liveCol(LIVE_GEN_KEY), p = LF.liveCol(LIVE_PREFILL_KEY);
     const now = LF.serverNow();
-    const txt = avg5Label(C.liveMeanNonZero(g, AVG5_WINDOW_MS, now),
+    // BUSY-1: gen = tokens / busy seconds (exact for sub-window bursts);
+    // a server without the busy column keeps the mean of window rates
+    const busyRate = C.liveRateWhileBusy(g, LF.liveCol(LIVE_BUSY_KEY), AVG5_WINDOW_MS, now);
+    const txt = avg5Label(busyRate !== null ? busyRate : C.liveMeanNonZero(g, AVG5_WINDOW_MS, now),
                           C.liveMeanNonZero(p, AVG5_WINDOW_MS, now));
     const el = $('v-avg5m');
     if (el && el.textContent !== txt) el.textContent = txt;
-    setLoadLevel(C.liveRateNow(g, LOAD_SPAN_MS), C.liveRateNow(p, LOAD_SPAN_MS));
+    // BUSY-1: while generating, the rate over the busy seconds of the last
+    // 1.5 s (a sub-window burst reads its true speed, not a partial window)
+    let genNow = C.liveRateNow(g, LOAD_SPAN_MS);
+    if (genNow > 0) {
+        const r = C.liveRateWhileBusy(g, LF.liveCol(LIVE_BUSY_KEY), LOAD_SPAN_MS, now);
+        if (r !== null && r > genNow) genNow = r;
+    }
+    setLoadLevel(genNow, C.liveRateNow(p, LOAD_SPAN_MS));
     return true;
 }
 /* render(): the live columns when the stream is open, else the snapshot.
