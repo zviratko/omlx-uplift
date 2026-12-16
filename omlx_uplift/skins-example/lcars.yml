@@ -238,17 +238,22 @@ css: |-
 
   /* ---- cards are elbows ----
      A coloured side bar (border-left) and a foot bar (border-bottom) in the
-     card's console colour. The title bar is pulled left over the side bar
-     and rounds its top-left corner with the SAME radius as the card, so bar
+     card's console colour. On the board the elbow rides the
+     .grid-stack-item-content box: the item box is GridStack's layout cell
+     and the cells butt together edge to edge, so an elbow painted on the
+     item box left the cards touching. The content box is inset from the
+     cell by the item margin vars, so widening them opens a black gap
+     between cards. The title bar is pulled left over the side bar and
+     rounds its top-left corner with the SAME radius as the card, so bar
      and title read as one bent shape; a small concave fillet (h2::after)
-     makes the inside bend. No overflow clipping: card menus stay free.
-     Spacing: the engine's 2px grid margin is invisible on black glass, so
-     the crate widens it to 6px per side (12px between cards). GridStack
-     reads --gs-item-margin-* off #grid, and the card title pulls up and
-     left by the same vars, so the elbow stays glued to its title bar. */
+     makes the inside bend. No overflow clipping: card menus stay free. */
+  /* Spacing: the engine's 2px grid margin is invisible on black glass, so
+     the crate widens it to 6px per side (12px of black between cards).
+     GridStack writes the margin vars INLINE on #grid at init, so the
+     override needs !important. */
   #grid {
-      --gs-item-margin-top: 6px; --gs-item-margin-bottom: 6px;
-      --gs-item-margin-left: 6px; --gs-item-margin-right: 6px;
+      --gs-item-margin-top: 6px !important; --gs-item-margin-bottom: 6px !important;
+      --gs-item-margin-left: 6px !important; --gs-item-margin-right: 6px !important;
   }
   #pages .card { margin-bottom: 8px; }
   .card { --lc: #ff9900; }
@@ -260,6 +265,17 @@ css: |-
       border: 0; border-left: 14px solid var(--lc); border-bottom: 5px solid var(--lc);
       border-radius: 24px 0 0 18px; background: #000;
   }
+  /* the board's elbow rides the CONTENT box: the item box is GridStack's
+     layout cell and the cells butt together edge to edge, so an elbow
+     painted on the item box left the cards touching. The cell stays
+     clear; the content box (inset by the margin vars) is the card. The
+     drag placeholder's preview clone has no content box, so it keeps
+     the elbow above. */
+  #grid > .card { background: transparent; border: 0; }
+  #grid > .card > .grid-stack-item-content {
+      border: 0; border-left: 14px solid var(--lc); border-bottom: 5px solid var(--lc);
+      border-radius: 24px 0 0 18px; background: #000;
+  }
   .card h2 {
       position: relative;
       background: var(--lc); color: #000; border-bottom: 0;
@@ -267,17 +283,14 @@ css: |-
       border-radius: 24px 13px 13px 0; padding-left: 20px;
   }
   /* card-pad side padding (16 on pages, 12 on the board, 8 on metric
-     cards) + the 14px bar.
-     On the board GridStack insets the item content by its item margin on
-     every side (--gs-item-margin-*, 2px today): pull the title up and left
-     by that too, or the card's curve starts above and beside the title. */
+     cards) + the 14px bar. On the board the bar rides the content box,
+     so the pull is just pad + bar (no item-margin term: the h2 lives
+     inside the content box, and the content box has no top border, so
+     the title already sits at the card's top edge). */
   #pages .card h2 { margin-left: -30px; }
-  #grid .card h2 {
-      margin-left: calc(-26px - var(--gs-item-margin-left, 2px));
-      margin-top: calc(-1 * var(--gs-item-margin-top, 2px));
-  }
+  #grid .card h2 { margin-left: -26px; }
   /* metric cards run a tighter 8px pad (uplift.css), so 4px less pull */
-  #grid .metric-card h2 { margin-left: calc(-22px - var(--gs-item-margin-left, 2px)); }
+  #grid .metric-card h2 { margin-left: -22px; }
   .card h2::after {
       content: ""; position: absolute; left: 14px; top: 100%;
       width: 12px; height: 12px; pointer-events: none;
