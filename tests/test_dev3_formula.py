@@ -18,7 +18,10 @@ import sys
 import tempfile
 import unittest
 
-from omlx_uplift import cli, devsrc
+from omlx_uplift import cli, devsrc, devsrc_carry
+
+# the guard tests replace _installed_uplift_rev; keep the real one to test it
+REAL_INSTALLED_UPLIFT_REV = devsrc_carry._installed_uplift_rev
 
 FORMULA_CANDIDATES = [
     # the repo clone's copy FIRST — it is the source of truth that ships
@@ -193,18 +196,34 @@ class BrewBuildCmd(unittest.TestCase):
 
 
 class VersionedFormulaGuard(unittest.TestCase):
-    """KEG-VERSIONED pre-build guard: a tap checkout older than the
-    scheme must abort the build with a clear message, not cryptically."""
+    """Pre-build tap guard (_ensure_tap_formula): a tap checkout older than
+    the versioned-keg scheme, or older than the installed uplift HEAD
+    commit, gets one `brew update`; a tap still behind after it aborts the
+    build with a clear message. A current tap costs no brew call."""
 
     def setUp(self):
         self.prefix = tempfile.mkdtemp(prefix="uplift-dev3-guard-")
         self.addCleanup(shutil.rmtree, self.prefix, ignore_errors=True)
         self._env = os.environ.get("HOMEBREW_PREFIX")
         os.environ["HOMEBREW_PREFIX"] = self.prefix
-        self.formula = os.path.join(
-            self.prefix, "Library", "Taps", "zviratko", "homebrew-uplift",
-            "Formula", "omlx-dev.rb")
+        self.tap = os.path.join(
+            self.prefix, "Library", "Taps", "zviratko", "homebrew-uplift")
+        self.formula = os.path.join(self.tap, "Formula", "omlx-dev.rb")
         os.makedirs(os.path.dirname(self.formula), exist_ok=True)
+        self.updates = []
+        self.on_update = None
+
+        def fake_update():
+            self.updates.append(1)
+            if self.on_update:
+                self.on_update()
+            return 0, "Already up-to-date."
+        for name, fn in (("_brew_update", fake_update),
+                         ("_installed_uplift_rev", lambda: self.rev)):
+            saved = getattr(devsrc_carry, name)
+            setattr(devsrc_carry, name, fn)
+            self.addCleanup(setattr, devsrc_carry, name, saved)
+        self.rev = None
 
     def tearDown(self):
         if self._env is None:
@@ -212,17 +231,99 @@ class VersionedFormulaGuard(unittest.TestCase):
         else:
             os.environ["HOMEBREW_PREFIX"] = self._env
 
-    def test_old_formula_is_reported(self):
+    def git(self, *args):
+        return subprocess.run(["git", "-C", self.tap, *args], check=True,
+                              capture_output=True, text=True).stdout.strip()
+
+    def write(self, text):
         with open(self.formula, "w") as fh:
-            fh.write('class OmlxDev < Omlx\n  head "file://x", '
-                     'branch: "uplift-dev", using: :git\nend\n')
-        msg = devsrc._ensure_versioned_formula()
-        self.assertIsNotNone(msg)
+            fh.write(text)
+
+    def tap_repo(self):
+        """Tap with the versioned formula committed on main and a newer
+        uplift commit on a side branch; returns that newer commit."""
+        self.git("init", "-q", "-b", "main")
+        self.git("config", "user.email", "t@example.com")
+        self.git("config", "user.name", "t")
+        self.write("def self.build_version(cfg)\nend\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "tap")
+        self.git("checkout", "-qb", "future")
+        self.write("def self.build_version(cfg)\nend\n# newer\n")
+        self.git("commit", "-qam", "uplift moved on")
+        newer = self.git("rev-parse", "--short=7", "HEAD")
+        self.git("checkout", "-q", "main")
+        return newer
+
+    def test_old_formula_is_reported(self):
+        self.write('class OmlxDev < Omlx\n  head "file://x", '
+                   'branch: "uplift-dev", using: :git\nend\n')
+        msg = devsrc._ensure_tap_formula()
+        self.assertIn("predates versioned kegs", msg)
+        self.assertEqual(self.updates, [1], "one brew update was tried")
 
     def test_versioned_formula_passes(self):
-        with open(self.formula, "w") as fh:
-            fh.write("def self.build_version(cfg)\nend\n")
-        self.assertIsNone(devsrc._ensure_versioned_formula())
+        self.write("def self.build_version(cfg)\nend\n")
+        self.assertIsNone(devsrc._ensure_tap_formula())
+        self.assertEqual(self.updates, [], "a current tap costs no brew call")
+
+    def test_tap_containing_the_installed_commit_passes(self):
+        self.tap_repo()
+        self.rev = self.git("rev-parse", "--short=7", "HEAD")
+        self.assertIsNone(devsrc._ensure_tap_formula())
+        self.assertEqual(self.updates, [])
+
+    def test_tap_behind_the_installed_commit_is_updated(self):
+        self.rev = self.tap_repo()
+        self.on_update = lambda: self.git("merge", "-q", "--ff-only",
+                                          "future")
+        said = []
+        self.assertIsNone(devsrc._ensure_tap_formula(emit=said.append))
+        self.assertEqual(self.updates, [1])
+        self.assertEqual(said, [
+            "the tap's omlx-dev formula is older than the installed uplift "
+            "(%s) - running brew update" % self.rev])
+
+    def test_tap_still_behind_after_update_refuses_the_build(self):
+        self.rev = self.tap_repo()
+        msg = devsrc._ensure_tap_formula()
+        self.assertIn("is older than the installed uplift (%s), also after "
+                      "brew update (exit 0: Already up-to-date.)" % self.rev,
+                      msg)
+        self.assertIn("refusing a build that would mix two uplift versions",
+                      msg)
+
+    def test_unknown_commit_counts_as_behind(self):
+        self.tap_repo()
+        self.rev = "deadbee"
+        self.assertIsNotNone(devsrc._ensure_tap_formula())
+
+    def test_tap_that_is_no_git_checkout_is_not_judged(self):
+        self.write("def self.build_version(cfg)\nend\n")
+        self.rev = "deadbee"
+        self.assertIsNone(devsrc._ensure_tap_formula())
+        self.assertEqual(self.updates, [])
+
+    def test_missing_tap_fails_without_brew_update(self):
+        shutil.rmtree(self.tap)
+        msg = devsrc._ensure_tap_formula()
+        self.assertIn("brew tap zviratko/uplift", msg)
+        self.assertEqual(self.updates, [])
+
+    def test_installed_rev_reads_only_head_kegs(self):
+        saved = devsrc_carry.__file__
+        self.addCleanup(setattr, devsrc_carry, "__file__", saved)
+        cases = {
+            "/opt/homebrew/Cellar/omlx-uplift/HEAD-907683d/libexec/x.py":
+                "907683d",
+            "/opt/homebrew/Cellar/omlx-uplift/HEAD-907683d_1/libexec/x.py":
+                "907683d",
+            "/opt/homebrew/Cellar/omlx-uplift/4.0/libexec/x.py": None,
+            "/tmp/clone/omlx_uplift/devsrc_carry.py": None,
+        }
+        for path, want in cases.items():
+            devsrc_carry.__file__ = path
+            self.assertEqual(REAL_INSTALLED_UPLIFT_REV(), want, path)
 
 
 class MountIntoDevKeg(unittest.TestCase):

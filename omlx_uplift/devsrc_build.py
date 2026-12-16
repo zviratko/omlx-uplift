@@ -650,7 +650,8 @@ def _run_dev_build_body(res, cfg, build_patches, patchsource, brewutil,
 
     build_version = (_dtv.datetime.now(_dtv.timezone.utc)
                      .strftime("%Y%m%d.%H%M%S") + "." + tip[:7])
-    stale = _ds._ensure_versioned_formula()
+    stale = _ds._ensure_tap_formula(
+        emit=lambda m: _ds._emit(res, "out", m))
     if stale:
         _ds._emit(res, "err", stale)
         _ds._emit(res, "err", f"  investigation: {res.log_path}")

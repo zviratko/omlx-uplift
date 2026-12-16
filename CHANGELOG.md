@@ -15,6 +15,7 @@ users never see.
 
 - **Smaller patch catalog.** Six catalog patches are gone: ctx-probe-above-native, memory-budget-admission, memory-requeue-store-budget, pool-aware-memory-pressure, vlm-load-tokenizer-offloop and warm-before-ready. On a machine that has them, the next catalog sync (for example `omlx-uplift dev upgrade`) switches them off and the next build leaves them out.
 - **Retired patches clean themselves up.** A patch that left the catalog is switched off at once and its card says on which day it will be deleted. If it is still off 14 days after it left the catalog, the next catalog sync deletes it. Switch it back on, or use "Adopt as local", to keep it.
+- **`dev install` / `dev upgrade` no longer build with an outdated formula.** Brew refreshes the uplift tap only once per hour or day, while `brew upgrade --fetch-HEAD omlx-uplift` always gets the newest uplift, so the build could mix two versions. When the tap is older than the installed uplift, the build now runs `brew update` first, and stops with the fix command if the tap is still behind.
 
 ## [4.0] - 2026-12-15
 

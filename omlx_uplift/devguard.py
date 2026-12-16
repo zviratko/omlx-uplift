@@ -202,7 +202,7 @@ def pre_build_findings(pyproject_text: str | None, *,
             dev_text = fh.read()
     except OSError:
         # Nothing we can read means nothing to compare. The missing/stale dev
-        # formula is already a hard error of its own (_ensure_versioned_formula
+        # formula is already a hard error of its own (_ensure_tap_formula
         # names the file and the pull command), so the guard stays out of it.
         return []
     parent_text, parent_where = parent_formula_text(parent_path)

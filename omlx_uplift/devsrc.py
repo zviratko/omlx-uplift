@@ -512,7 +512,7 @@ from .devsrc_carry import (  # noqa: E402, F401
     _base_pyproject,
     _prebuild_dependency_guard,
     _vanilla_keg_site_packages,
-    _ensure_versioned_formula,
+    _ensure_tap_formula,
     _mount_proof,
     _build_patches_from_commits,
 )
@@ -568,7 +568,7 @@ __all__ = [
     "_drift_quiet_ids",
     "_effective_build_flags",
     "_emit",
-    "_ensure_versioned_formula",
+    "_ensure_tap_formula",
     "_expected_tip_key",
     "_expected_tip_run",
     "_explicit_flags",

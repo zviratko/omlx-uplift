@@ -354,8 +354,8 @@ def home_cfg_plain(tmp_path, monkeypatch):
         if break_after_preflight:
             # stop at the stamp step: never let the test touch brew/git
             monkeypatch.setattr(
-                devsrc, "_ensure_versioned_formula",
-                lambda: (_ for _ in ()).throw(
+                devsrc, "_ensure_tap_formula",
+                lambda **kw: (_ for _ in ()).throw(
                     AssertionError("reached the stamp step")))
         return devsrc.run_dev_build()
 

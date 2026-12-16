@@ -341,42 +341,97 @@ def _vanilla_keg_site_packages() -> str | None:
     return cand if out.returncode == 0 and _os.path.isdir(cand) else None
 
 
-def _ensure_versioned_formula() -> str | None:
-    """KEG-VERSIONED guard: the per-build version is read by brew from the
-    TAP CHECKOUT's omlx-dev.rb. A checkout older than the scheme would keep
-    naming kegs HEAD-* and this build's plain `brew install` (no --HEAD)
-    would fail cryptically. One tap pull is attempted (it is the same git
-    repo the uplift formula ships from; --ff-only like `brew update` does);
-    returns a human error when the tap still predates the scheme, None ok."""
-    from . import devsrc as _ds
-    import subprocess
+def _installed_uplift_rev() -> str | None:
+    """Commit of the running uplift when it is a brew HEAD keg
+    (Cellar/omlx-uplift/HEAD-<sha>[_N]), else None. A stable keg is never
+    ahead of its tap: brew needs the newer tap before it installs a newer
+    stable, so only HEAD kegs can outrun the tap formula."""
+    m = re.search(r"/Cellar/omlx-uplift/HEAD-([0-9a-f]{7,40})(?:_\d+)?/",
+                  str(Path(__file__).resolve()))
+    return m.group(1) if m else None
 
+
+def _brew_update() -> tuple[int, str]:
+    """`brew update`: the documented way to refresh taps now. An explicit
+    update ignores brew's auto-update timer (HOMEBREW_AUTO_UPDATE_SECS) by
+    design. Returns (returncode, last output line)."""
+    try:
+        out = subprocess.run(["brew", "update"], capture_output=True,
+                             text=True, timeout=300)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return 1, str(exc)
+    lines = (out.stdout + out.stderr).strip().splitlines()
+    return out.returncode, (lines[-1] if lines else "")
+
+
+def _tap_lags(tap_root: str, rev: str | None) -> bool:
+    """True when the tap checkout does not contain the installed uplift
+    commit `rev` (behind it, or the commit is unknown to the checkout).
+    False when there is nothing to compare (no HEAD keg, or the tap is not
+    a git checkout): never refuse a build on a question we cannot answer."""
+    if not rev:
+        return False
+    git = ["git", "-C", tap_root]
+    try:
+        if subprocess.run(git + ["rev-parse", "--git-dir"],
+                          capture_output=True, timeout=30).returncode:
+            return False
+        return subprocess.run(git + ["merge-base", "--is-ancestor", rev,
+                                     "HEAD"],
+                              capture_output=True, timeout=30).returncode != 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def _ensure_tap_formula(emit=None) -> str | None:
+    """The omlx-dev build reads omlx-dev.rb from the TAP CHECKOUT, a second
+    clone of the uplift repo that brew refreshes on its own timer (once per
+    hour or day), while `brew upgrade --fetch-HEAD omlx-uplift` fetches the
+    uplift source every time. So the installed uplift (the build code) can
+    be newer than the formula it builds with - a mix of two versions.
+
+    Checked before every build, no network when all is current:
+      * KEG-VERSIONED: a formula older than the scheme keeps naming kegs
+        HEAD-* and this build's plain `brew install` fails cryptically;
+      * the tap must contain the installed uplift HEAD commit.
+    When either fails, run `brew update` once (brew's own refresh, no
+    writes into the tap behind brew's back), then check again. Returns a
+    human error when the tap is still behind, None when the build may go."""
     from . import paths as _paths
 
     tap_root = os.path.join(_paths.brew_prefix(), "Library", "Taps",
                             "zviratko", "homebrew-uplift")
     formula = os.path.join(tap_root, "Formula", "omlx-dev.rb")
+    rev = _installed_uplift_rev()
 
-    def versioned() -> bool:
+    def problem() -> str | None:
         try:
             with open(formula, encoding="utf-8") as fh:
-                return "build_version" in fh.read()
+                if "build_version" not in fh.read():
+                    return "predates versioned kegs"
         except OSError:
-            return False
+            return "is missing"
+        if _tap_lags(tap_root, rev):
+            return "is older than the installed uplift (%s)" % rev
+        return None
 
-    if versioned():
+    why = problem()
+    if why is None:
         return None
-    try:
-        subprocess.run(["git", "-C", tap_root, "pull", "--ff-only"],
-                       capture_output=True, timeout=90)
-    except Exception:
-        _ds._log.debug("tap pull failed", exc_info=True)
-    if versioned():
+    if not os.path.isdir(tap_root):
+        return (f"the uplift tap is not installed at {tap_root} - run "
+                "brew tap zviratko/uplift and re-run")
+    if emit:
+        emit("the tap's omlx-dev formula %s - running brew update" % why)
+    rc, last = _brew_update()
+    why = problem()
+    if why is None:
         return None
-    return (f"the tap's omlx-dev formula at {formula} predates versioned "
-            "kegs — update it (brew update, or git -C "
-            f"{tap_root} pull --ff-only) and re-run; refusing a build "
-            "brew would install under 'HEAD' again")
+    return (f"the tap's omlx-dev formula at {formula} {why}, also after "
+            f"brew update (exit {rc}: {last or 'no output'}). Check "
+            f"`git -C {tap_root} status` for local edits, run brew update "
+            "and re-run; refusing a build that would mix two uplift "
+            "versions")
 
 
 def _mount_proof(brewutil, emit) -> bool | None:
