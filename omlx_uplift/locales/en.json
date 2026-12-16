@@ -231,7 +231,7 @@
  "uplift.se.save_current_as": "save current as…",
  "uplift.gs.search_none": "No setting matches this text.",
  "uplift.gs.search_ph": "Find a setting…",
- "uplift.board.window_hint": "Cards follow this window unless you pick another one on the card.",
+ "uplift.board.window_hint": "Click sets every card to this window; a card can then pick its own.",
  "uplift.mm.alias_chip": "ALIAS:{alias}",
  "uplift.mm.delete_settings": "DELETE SETTINGS",
  "uplift.mm.present": "PRESENT",

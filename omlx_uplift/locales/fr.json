@@ -231,7 +231,7 @@
  "uplift.se.save_current_as": "enregistrer l’actuel sous…",
  "uplift.gs.search_none": "Aucun réglage ne correspond à ce texte.",
  "uplift.gs.search_ph": "Trouver un réglage…",
- "uplift.board.window_hint": "Les cartes suivent cette fenêtre, sauf si vous en choisissez une autre sur la carte.",
+ "uplift.board.window_hint": "Un clic applique cette fenêtre à toutes les cartes ; une carte peut ensuite choisir la sienne.",
  "uplift.mm.alias_chip": "ALIAS :{alias}",
  "uplift.mm.delete_settings": "SUPPRIMER LES RÉGLAGES",
  "uplift.mm.present": "PRÉSENT",

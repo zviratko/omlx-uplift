@@ -231,7 +231,7 @@
  "uplift.se.save_current_as": "salvar atual como…",
  "uplift.gs.search_none": "Nenhuma configuração corresponde a este texto.",
  "uplift.gs.search_ph": "Encontrar uma configuração…",
- "uplift.board.window_hint": "Os cartões seguem esta janela, a menos que você escolha outra no cartão.",
+ "uplift.board.window_hint": "Um clique aplica esta janela a todos os cartões; depois cada cartão pode escolher a sua.",
  "uplift.mm.alias_chip": "ALIAS:{alias}",
  "uplift.mm.delete_settings": "EXCLUIR CONFIGURAÇÕES",
  "uplift.mm.present": "PRESENTE",

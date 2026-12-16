@@ -25,19 +25,19 @@ tokens:
   row2: "#11111c"
   field: "#0b0b14"
   panel: "#16162a"
-  edge: "#3d3d66"        # periwinkle, dimmed
+  edge: "#2f3a8c"        # blue, dimmed
   ink: "#ffe3c4"         # console tan-white
-  dim: "#a3a3d9"         # periwinkle labels
+  dim: "#99aaff"         # blue labels
   accent: "#ff9900"      # LCARS orange
   chart-1: "#ff9900"     # series 1: orange
-  chart-2: "#9999ff"     # series 2: periwinkle
+  chart-2: "#6680ff"     # series 2: blue
   grid: "#1c1c30"
-  heat: "#cc6699"        # series 3: magenta
-  frame: "#cc99cc"       # lavender
-  red: "#ff5c5c"         # red alert
-  bad: "#ff5c5c"
-  warn: "#ffcc66"        # gold
-  good: "#99dd88"        # console green
+  heat: "#e040fb"        # series 3: vivid magenta
+  frame: "#b366ff"       # violet
+  red: "#ff3b30"         # red alert
+  bad: "#ff3b30"
+  warn: "#ffcc00"        # gold
+  good: "#33dd55"        # console green, vivid
   hdr-ink: "#ff9900"
   hdr-edge: "#33334d"
   hdr-hover: "#1f1f33"
@@ -51,13 +51,13 @@ icons:
     </svg>
   close.svg: |-
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 14 14">
-    <rect x="0" y="3" width="14" height="8" rx="4" fill="#cc6666"/>
+    <rect x="0" y="3" width="14" height="8" rx="4" fill="#ff3b30"/>
     <path d="M5 5l4 4M9 5l-4 4" stroke="#000" stroke-width="1.6" stroke-linecap="round"/>
     </svg>
   grip.svg: |-
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 10">
-    <rect x="0" y="1" width="7" height="3" rx="1.5" fill="#9999ff"/>
-    <rect x="9" y="1" width="7" height="3" rx="1.5" fill="#cc99cc"/>
+    <rect x="0" y="1" width="7" height="3" rx="1.5" fill="#6680ff"/>
+    <rect x="9" y="1" width="7" height="3" rx="1.5" fill="#b366ff"/>
     <rect x="0" y="6" width="16" height="3" rx="1.5" fill="#ff9900"/>
     </svg>
 
@@ -192,32 +192,32 @@ css: |-
       background:
           linear-gradient(90deg,
               #ff9900 0 34%, #000 34% calc(34% + 5px),
-              #cc99cc calc(34% + 5px) 52%, #000 52% calc(52% + 5px),
-              #9999ff calc(52% + 5px) 64%, #000 64% calc(64% + 5px),
-              #ffcc99 calc(64% + 5px) 82%, #000 82% calc(82% + 5px),
-              #ff9966 calc(82% + 5px) 100%);
+              #b366ff calc(34% + 5px) 52%, #000 52% calc(52% + 5px),
+              #6680ff calc(52% + 5px) 64%, #000 64% calc(64% + 5px),
+              #ffbb00 calc(64% + 5px) 82%, #000 82% calc(82% + 5px),
+              #ff6a00 calc(82% + 5px) 100%);
   }
   /* one block of the bar "processes": it steps through the console colours */
   header.top::before {
       content: ""; position: absolute; bottom: -13px; height: 9px;
       left: calc(64% + 5px); width: calc(18% - 5px); pointer-events: none;
-      background: #ffcc99;
+      background: #ffbb00;
   }
   :root:not([data-motion="off"]) header.top::before {
       animation: lcars-process 6.4s steps(1) infinite;
   }
   @keyframes lcars-process {
-      0%   { background: #ffcc99; }
-      25%  { background: #9999ff; }
-      37%  { background: #ffcc99; }
-      50%  { background: #cc99cc; }
+      0%   { background: #ffbb00; }
+      25%  { background: #6680ff; }
+      37%  { background: #ffbb00; }
+      50%  { background: #b366ff; }
       62%  { background: #ff9900; }
-      75%  { background: #ffcc99; }
-      87%  { background: #cc6666; }
+      75%  { background: #ffbb00; }
+      87%  { background: #ff3b30; }
   }
   /* nav: orange signage; pointed or active = a filled console block */
   header.top .tabs a:hover, header.top .dd-btn:hover {
-      background: #9999ff; color: #000; }
+      background: #6680ff; color: #000; }
   header.top .tabs a.active { background: #ff9900; color: #000; }
   header.top .dd-menu a:hover { background: #ff9900; color: #000; }
   .logo { letter-spacing: .06em; }
@@ -228,7 +228,7 @@ css: |-
       border-radius: 4px; margin: -2px 6px 0 0; }
   .logo::after {
       content: ": OPS 47";
-      color: #9999ff; font: 600 11px/1 var(--sans); letter-spacing: .12em;
+      color: #6680ff; font: 600 11px/1 var(--sans); letter-spacing: .12em;
       margin-left: 6px;
   }
   .logo .logo-below::after {
@@ -243,10 +243,10 @@ css: |-
      and title read as one bent shape; a small concave fillet (h2::after)
      makes the inside bend. No overflow clipping: card menus stay free. */
   .card { --lc: #ff9900; }
-  #grid .card:nth-child(5n+2), #pages .card:nth-of-type(5n+2) { --lc: #cc99cc; }
-  #grid .card:nth-child(5n+3), #pages .card:nth-of-type(5n+3) { --lc: #9999ff; }
-  #grid .card:nth-child(5n+4), #pages .card:nth-of-type(5n+4) { --lc: #ffcc99; }
-  #grid .card:nth-child(5n),   #pages .card:nth-of-type(5n)   { --lc: #ff9966; }
+  #grid .card:nth-child(5n+2), #pages .card:nth-of-type(5n+2) { --lc: #b366ff; }
+  #grid .card:nth-child(5n+3), #pages .card:nth-of-type(5n+3) { --lc: #6680ff; }
+  #grid .card:nth-child(5n+4), #pages .card:nth-of-type(5n+4) { --lc: #ffbb00; }
+  #grid .card:nth-child(5n),   #pages .card:nth-of-type(5n)   { --lc: #ff6a00; }
   .card, #pages .card {
       border: 0; border-left: 14px solid var(--lc); border-bottom: 5px solid var(--lc);
       border-radius: 24px 0 0 18px; background: #000;
@@ -275,20 +275,30 @@ css: |-
       background: radial-gradient(circle at 100% 100%, rgba(0,0,0,0) 11.5px, var(--lc) 12px);
   }
   .card h2 .right, .card h2 .right *:not(select):not(option):not(input) { color: #000; }
+  /* time-window chips ride the coloured title bar too: black text, a black
+     frame, and the active one is a black block with the bar's colour as text
+     (the base grey --dim chips were near-invisible on the light bars) */
+  .card h2 .ts-row { border-color: rgba(0, 0, 0, .55); }
+  .card h2 .ts-chip, .card h2 .ts-more { color: #000; border-color: rgba(0, 0, 0, .35); }
+  .card h2 .ts-chip:hover { color: #000; background: rgba(255, 255, 255, .35); }
+  .card h2 .ts-chip.on { background: #000; color: var(--lc); }
+  /* the live value beside the title: periwinkle --chart-2 vanished on the
+     periwinkle bar */
+  .card h2 .metric-now { color: #000; }
   .card:hover { --lc: #ffb84d; }
-  #grid .card:nth-child(5n+2):hover, #pages .card:nth-of-type(5n+2):hover { --lc: #e0b3e0; }
-  #grid .card:nth-child(5n+3):hover, #pages .card:nth-of-type(5n+3):hover { --lc: #b3b3ff; }
-  #grid .card:nth-child(5n+4):hover, #pages .card:nth-of-type(5n+4):hover { --lc: #ffdcb8; }
-  #grid .card:nth-child(5n):hover,   #pages .card:nth-of-type(5n):hover   { --lc: #ffb38c; }
+  #grid .card:nth-child(5n+2):hover, #pages .card:nth-of-type(5n+2):hover { --lc: #c98cff; }
+  #grid .card:nth-child(5n+3):hover, #pages .card:nth-of-type(5n+3):hover { --lc: #8ca0ff; }
+  #grid .card:nth-child(5n+4):hover, #pages .card:nth-of-type(5n+4):hover { --lc: #ffcc40; }
+  #grid .card:nth-child(5n):hover,   #pages .card:nth-of-type(5n):hover   { --lc: #ff8c33; }
 
   /* ---- controls: console pills, black text on colour ---- */
   .meter { height: 8px; border-radius: 4px; background: #1c1c30; }
-  .meter > div { background: #9999ff; border-radius: 4px; }
+  .meter > div { background: #6680ff; border-radius: 4px; }
   .meter.bad > div { background: var(--bad); }
   .chip { border-radius: 999px; }
   .chart-box { border: 1px solid var(--edge); background: #05050a; }
   ::selection { background: #ff9900; color: #000; }
   ::-webkit-scrollbar { width: 10px; height: 10px; }
   ::-webkit-scrollbar-track { background: #000; }
-  ::-webkit-scrollbar-thumb { background: #cc99cc; border-radius: 5px; border: 2px solid #000; }
+  ::-webkit-scrollbar-thumb { background: #b366ff; border-radius: 5px; border: 2px solid #000; }
   ::-webkit-scrollbar-thumb:hover { background: #ff9900; }

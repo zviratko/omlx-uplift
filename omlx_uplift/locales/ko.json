@@ -231,7 +231,7 @@
  "uplift.se.save_current_as": "현재 설정을 다른 이름으로 저장…",
  "uplift.gs.search_none": "이 텍스트와 일치하는 설정이 없습니다.",
  "uplift.gs.search_ph": "설정 찾기…",
- "uplift.board.window_hint": "카드에서 다른 기간을 고르지 않으면 카드는 이 기간을 따릅니다.",
+ "uplift.board.window_hint": "클릭하면 모든 카드가 이 기간으로 바뀝니다. 그 다음 카드마다 다른 기간을 고를 수 있습니다.",
  "uplift.mm.alias_chip": "별칭:{alias}",
  "uplift.mm.delete_settings": "설정 삭제",
  "uplift.mm.present": "있음",

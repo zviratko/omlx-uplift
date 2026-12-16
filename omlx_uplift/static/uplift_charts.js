@@ -846,19 +846,24 @@ function windowParam(sec) {
 function cardWindow(id) {
     return layout.metricWin[id] ?? layout.chartWindowSec;
 }
+/* WIN-RESET-1 (user 2026-12-16): a click on the board window sets EVERY
+   card to it - per-card windows and zooms are cleared, so the board is one
+   window again; a card can then pick its own on its chips. A click on the
+   window that is already active resets the cards too. */
 function setGlobalWindow(sec) {
     if (!(sec > 0)) return;        // NaN/0 (bad select value) must not poison layout
-    for (const k of Object.keys(cardZoom)) if (layout.metricWin[k] === undefined) delete cardZoom[k];
-    if (sec === layout.chartWindowSec) { renderCardTsRows(true); redrawCharts(); drawAllMetricCharts(); return; }
+    const hadOwn = Object.keys(layout.metricWin).length > 0;
+    for (const k of Object.keys(cardZoom)) delete cardZoom[k];
+    layout.metricWin = {};
+    if (sec === layout.chartWindowSec && !hadOwn) {
+        renderCardTsRows(true); redrawCharts(); drawAllMetricCharts(); return;
+    }
     layout.chartWindowSec = sec;
     C.saveLayout(localStorage, layout);
     renderCardTsRows(true);
     historyDirty = true; loadChartHistory();
-    redrawCharts();          // shared cards without an override follow
-    for (const id of [...metricCharts.keys()]) {
-        if (layout.metricWin[id] === undefined) metricFetch(id, true);
-        else drawMetricChart(id);
-    }
+    redrawCharts();
+    for (const id of [...metricCharts.keys()]) metricFetch(id, true);
 }
 /* SMOOTH-1: the Throughput smoothing control. Client-side display rule
    only — the store keeps its exact 5 s / 2 Hz semantics untouched, so no

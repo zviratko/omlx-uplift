@@ -231,7 +231,7 @@
  "uplift.se.save_current_as": "guardar actual como…",
  "uplift.gs.search_none": "Ningún ajuste coincide con este texto.",
  "uplift.gs.search_ph": "Buscar un ajuste…",
- "uplift.board.window_hint": "Las tarjetas siguen esta ventana salvo que elijas otra en la tarjeta.",
+ "uplift.board.window_hint": "Un clic aplica esta ventana a todas las tarjetas; luego cada tarjeta puede elegir la suya.",
  "uplift.mm.alias_chip": "ALIAS:{alias}",
  "uplift.mm.delete_settings": "BORRAR AJUSTES",
  "uplift.mm.present": "PRESENTE",

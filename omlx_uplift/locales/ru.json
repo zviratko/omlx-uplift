@@ -231,7 +231,7 @@
  "uplift.se.save_current_as": "сохранить текущие как…",
  "uplift.gs.search_none": "Нет настроек с таким текстом.",
  "uplift.gs.search_ph": "Найти настройку…",
- "uplift.board.window_hint": "Карточки используют это окно, если на карточке не выбрано другое.",
+ "uplift.board.window_hint": "Щелчок задаёт это окно всем карточкам; затем каждая карточка может выбрать своё.",
  "uplift.mm.alias_chip": "ПСЕВДОНИМ:{alias}",
  "uplift.mm.delete_settings": "УДАЛИТЬ НАСТРОЙКИ",
  "uplift.mm.present": "НА ДИСКЕ",

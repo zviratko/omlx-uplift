@@ -231,7 +231,7 @@
  "uplift.se.save_current_as": "uložit aktuální jako…",
  "uplift.gs.search_none": "Tomuto textu neodpovídá žádné nastavení.",
  "uplift.gs.search_ph": "Najít nastavení…",
- "uplift.board.window_hint": "Karty používají toto okno, pokud na kartě nevyberete jiné.",
+ "uplift.board.window_hint": "Kliknutí nastaví toto okno všem kartám; karta si pak může vybrat vlastní.",
  "uplift.mm.alias_chip": "ALIAS:{alias}",
  "uplift.mm.delete_settings": "SMAZAT NASTAVENÍ",
  "uplift.mm.present": "NA DISKU",

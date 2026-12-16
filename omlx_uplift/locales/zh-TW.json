@@ -231,7 +231,7 @@
  "uplift.se.save_current_as": "將目前設定另存為…",
  "uplift.gs.search_none": "沒有與此文字相符的設定。",
  "uplift.gs.search_ph": "尋找設定…",
- "uplift.board.window_hint": "除非在卡片上另選，卡片都使用此時間視窗。",
+ "uplift.board.window_hint": "點擊後所有卡片都使用此時間視窗；之後每張卡片可再各自選擇。",
  "uplift.mm.alias_chip": "別名:{alias}",
  "uplift.mm.delete_settings": "刪除設定",
  "uplift.mm.present": "存在",

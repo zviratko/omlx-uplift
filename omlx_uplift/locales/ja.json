@@ -231,7 +231,7 @@
  "uplift.se.save_current_as": "現在の設定を名前を付けて保存…",
  "uplift.gs.search_none": "この文字列に一致する設定はありません。",
  "uplift.gs.search_ph": "設定を検索…",
- "uplift.board.window_hint": "カードで別の期間を選ばない限り、各カードはこの期間に従います。",
+ "uplift.board.window_hint": "クリックすると全カードがこの期間になります。その後、カードごとに別の期間を選べます。",
  "uplift.mm.alias_chip": "エイリアス:{alias}",
  "uplift.mm.delete_settings": "設定を削除",
  "uplift.mm.present": "あり",

@@ -231,7 +231,7 @@
  "uplift.se.save_current_as": "salva corrente come…",
  "uplift.gs.search_none": "Nessuna impostazione corrisponde a questo testo.",
  "uplift.gs.search_ph": "Trova un'impostazione…",
- "uplift.board.window_hint": "Le schede seguono questa finestra, a meno che non ne scegli un'altra sulla scheda.",
+ "uplift.board.window_hint": "Un clic imposta questa finestra su tutte le schede; poi ogni scheda può sceglierne una propria.",
  "uplift.mm.alias_chip": "ALIAS:{alias}",
  "uplift.mm.delete_settings": "ELIMINA IMPOSTAZIONI",
  "uplift.mm.present": "PRESENTE",
