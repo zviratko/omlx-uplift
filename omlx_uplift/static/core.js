@@ -488,8 +488,8 @@ const SKIN_DIR_KEY = 'omlx-uplift-skin-dir';
 const PREFS_DEFAULTS = { theme: 'discovery-one', motion: 'auto', intervalMs: 1000, dense: false };
 /* THEME-CRATES (user 2026-12-16: "why should they work differently?"):
    the only built-ins left are 'auto' (a choice, not a paint) and 'dark'
-   (the engine base under every skin, and the fallback). Day ('light')
-   and Enhanced are crates now, picked by base name like any skin. */
+   (the engine base under every skin, and the fallback). Day and
+   Enhanced are crates now, picked by base name like any skin. */
 const THEMES = ['auto', 'dark'];
 // Skin system: prefs.theme may also store a user-skin selection — base name
 // ('night', follows newest version) or pinned 'night-<10-digit mtime>'.
@@ -507,12 +507,14 @@ const SKIN_NAME_RE = /^(?:\.bundled-)?[a-z0-9][a-z0-9-]*(-\d{10})?$/;
 const NIGHT_SKIN = 'night-watch';
 /* The crates behind the picker's fixed rows (Day, Night, Enhanced): they
    are not listed again in the A-Z skin list, and a missing one paints
-   the built-in dark. */
-const DAY_SKIN = 'light';
+   the built-in dark. SKIN-DAY (user 2026-12-16): Day is Aperture; the old
+   Day crate lives on as the SPACEFLIGHT skin, and a saved 'light' (= a
+   click on the Day row) follows the row to Aperture. */
+const DAY_SKIN = 'aperture';
 const ENHANCED_SKIN = 'enhanced';
 const PICKER_SKINS = [DAY_SKIN, NIGHT_SKIN, ENHANCED_SKIN];
-const RETIRED_THEMES = { dark: NIGHT_SKIN, 'monitor-83': 'magi', artelight: 'aperture',
-                         cockpit: 'discovery-one' };
+const RETIRED_THEMES = { dark: NIGHT_SKIN, light: DAY_SKIN, 'monitor-83': 'magi',
+                         artelight: 'aperture', cockpit: 'discovery-one' };
 /* XMAS-1 (user 2026-12-16): on 23-25 December (local date) the christmas
    skin is forced for everyone "until user changes it again": any pick in
    the window stores prefs.seasonOff = '<year>-xmas' and the override stops

@@ -89,7 +89,7 @@ const SKINS = {
     lain: { dir: 'lain-1700000002', name: 'lain' },
     shodan: { dir: 'shodan-1700000003', name: 'shodan' },
     'night-watch': { dir: 'night-watch-1700000004', name: 'night-watch' },
-    light: { dir: 'light-1700000005', name: 'light' },
+    aperture: { dir: 'aperture-1700000005', name: 'aperture' },
 };
 function makeEl(id) {
     const listeners = {};
@@ -193,14 +193,14 @@ test('hovering the committed entry ends an active preview', async () => {
 });
 
 /* PREVIEW-ALL (user 2026-12-16): every picker row previews. THEME-CRATES
-   (user 2026-12-16): Day is the 'light' crate now, so it previews like any
-   skin - its dir goes into data-theme and its sheet is linked. */
+   (user 2026-12-16): Day is a crate (SKIN-DAY: Aperture), so it previews
+   like any skin - its dir goes into data-theme and its sheet is linked. */
 test('Day previews as its crate, like every other row', async () => {
     const h = harness('nerv');
     h.htmlEl.dataset.theme = 'nerv-1700000001';
-    h.ctx.previewShow('light');
-    assert.equal(h.htmlEl.dataset.theme, 'light-1700000005', 'board took the hovered Day crate');
-    assert.deepEqual(h.calls.skinCss, ['light-1700000005'], 'Day preview links its own sheet');
+    h.ctx.previewShow('aperture');
+    assert.equal(h.htmlEl.dataset.theme, 'aperture-1700000005', 'board took the hovered Day crate');
+    assert.deepEqual(h.calls.skinCss, ['aperture-1700000005'], 'Day preview links its own sheet');
     assert.equal(h.storage.writes, 0);
     assert.equal(h.ctx.prefs.theme, 'nerv');
     h.ctx.previewEnd();

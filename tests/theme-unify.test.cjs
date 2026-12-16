@@ -28,9 +28,9 @@ test('seasonKey: only 23, 24 and 25 December (local date)', () => {
 test('resolveTheme: auto follows the OS, Night is night-watch', () => {
     const now = day(6, 1);
     assert.equal(C.resolveTheme({ theme: 'auto' }, { now, dark: true }), 'night-watch');
-    assert.equal(C.resolveTheme({ theme: 'auto' }, { now, dark: false }), 'light');
-    assert.equal(C.resolveTheme({}, { now, dark: false }), 'light');
-    assert.equal(C.resolveTheme({ theme: 'light' }, { now }), 'light');
+    assert.equal(C.resolveTheme({ theme: 'auto' }, { now, dark: false }), 'aperture');
+    assert.equal(C.resolveTheme({}, { now, dark: false }), 'aperture');
+    assert.equal(C.resolveTheme({ theme: 'light' }, { now }), 'aperture');
     assert.equal(C.resolveTheme({ theme: 'enhanced' }, { now }), 'enhanced');
     assert.equal(C.resolveTheme({ theme: 'nerv' }, { now }), 'nerv');
     // a pinned version stays pinned
@@ -84,7 +84,7 @@ test('picker: Auto, Day, Night (night-watch), Enhanced on top; no static Cockpit
     const menu = html.slice(html.indexOf('id="dd-theme-menu"'));
     const block = menu.slice(0, menu.indexOf('</span>'));
     const picks = [...block.matchAll(/data-pick="([^"]+)"/g)].map(m => m[1]);
-    assert.deepEqual(picks, ['auto', 'light', 'night-watch', 'enhanced']);
+    assert.deepEqual(picks, ['auto', 'aperture', 'night-watch', 'enhanced']);
 });
 
 test('picker: one list - no "Skins" heading, night-watch not listed twice, no Cockpit', () => {
@@ -225,16 +225,18 @@ test('the board writes data-load from the live columns, snapshot as fallback', (
 test('THEME-CRATES: Day and Enhanced ship as crates, the engine keeps only dark', () => {
     const C = require('../omlx_uplift/static/core.js');
     assert.deepEqual(C.THEMES, ['auto', 'dark']);
-    assert.deepEqual(C.PICKER_SKINS, ['light', 'night-watch', 'enhanced']);
+    assert.deepEqual(C.PICKER_SKINS, ['aperture', 'night-watch', 'enhanced']);
     const crates = fs.readdirSync(path.join(__dirname, '..', 'omlx_uplift', 'skins-example'));
-    for (const n of ['light.yml', 'night-watch.yml', 'enhanced.yml']) assert.ok(crates.includes(n), n);
+    for (const n of ['aperture.yml', 'night-watch.yml', 'enhanced.yml', 'spaceflight.yml']) assert.ok(crates.includes(n), n);
+    assert.ok(!crates.includes('light.yml'), 'the old Day crate is SPACEFLIGHT now');
     const css = fs.readFileSync(path.join(STATIC, 'uplift.css'), 'utf8');
     assert.doesNotMatch(css, /data-theme="(light|enhanced)"/, 'no theme block may stay in the engine');
     // a saved pick keeps working: it is the crate's base name
     const now = new Date(2026, 5, 1);
-    assert.equal(C.resolveTheme({ theme: 'light' }, { now }), 'light');
+    assert.equal(C.resolveTheme({ theme: 'light' }, { now }), 'aperture');
     assert.equal(C.resolveTheme({ theme: 'enhanced' }, { now }), 'enhanced');
-    assert.equal(C.resolveTheme({ theme: 'auto' }, { now, dark: false }), 'light');
+    assert.equal(C.resolveTheme({ theme: 'auto' }, { now, dark: false }), 'aperture');
+    assert.equal(C.resolveTheme({ theme: 'spaceflight' }, { now }), 'spaceflight');
 });
 
 test('THEME-CRATES: a missing fixed-row crate paints the built-in dark', () => {

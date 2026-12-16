@@ -1,14 +1,14 @@
-# Uplift skin crate - Day, the house light theme.
-# THEME-CRATES (user 2026-12-16: "why are skins and themes treated
-# differently? ... why should they work differently?"): Day used to be a
-# [data-theme="light"] block inside uplift.css. It is now a crate like every
-# other picker entry; the picker's Day row picks it by its base name
-# 'light', so a saved 'light' keeps working. The rules below are the old
-# engine block verbatim. Each rule keeps the old weight: ':root' replaces
-# the [data-theme="light"] prefix (one pseudo-class = one attribute), so
-# hover and focus rules win or lose exactly as before.
+# Uplift skin crate - SPACEFLIGHT: clean white mission paper, NASA warm
+# gray rules and the red of the mission patch.
+# History: this was the built-in Day theme (a [data-theme="light"] block in
+# uplift.css), then the Day crate. SKIN-DAY (user 2026-12-16: "make aperture
+# the default day skin ... the current day skin should be renamed to
+# SPACEFLIGHT") made Aperture the Day row; this look stayed as its own skin.
+# Each overlay rule keeps the weight of the old engine rule: ':root'
+# replaces the [data-theme="light"] prefix (one pseudo-class = one
+# attribute), so hover and focus rules win or lose exactly as before.
 skin_version: 1
-label: "Day"
+label: "SPACEFLIGHT"
 classic:            # embedded classic pages keep their own light palette
   theme: light
   enhanced: false
