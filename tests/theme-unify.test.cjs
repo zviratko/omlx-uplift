@@ -32,7 +32,6 @@ test('resolveTheme: auto follows the OS, Night is night-watch', () => {
     assert.equal(C.resolveTheme({}, { now, dark: false }), 'light');
     assert.equal(C.resolveTheme({ theme: 'light' }, { now }), 'light');
     assert.equal(C.resolveTheme({ theme: 'enhanced' }, { now }), 'enhanced');
-    assert.equal(C.resolveTheme({ theme: 'cockpit' }, { now }), 'cockpit');
     assert.equal(C.resolveTheme({ theme: 'nerv' }, { now }), 'nerv');
     // a pinned version stays pinned
     assert.equal(C.resolveTheme({ theme: 'nerv-1762070400' }, { now }), 'nerv-1762070400');
@@ -45,6 +44,9 @@ test('resolveTheme: retired names follow their replacement', () => {
     assert.equal(C.resolveTheme({ theme: 'artelight' }, { now }), 'aperture');
     assert.equal(C.resolveTheme({ theme: 'monitor-83-1762070400' }, { now }), 'magi');
     assert.equal(C.resolveTheme({ theme: '.bundled-artelight-3686927215' }, { now }), 'aperture');
+    // the built-in Cockpit left too: it looked like Discovery One
+    assert.equal(C.resolveTheme({ theme: 'cockpit' }, { now }), 'discovery-one');
+    assert.ok(!C.THEMES.includes('cockpit'));
 });
 
 test('resolveTheme: christmas is forced in the window until the user picks', () => {
@@ -85,16 +87,18 @@ test('picker: Auto, Day, Night (night-watch), Enhanced on top; no static Cockpit
     assert.deepEqual(picks, ['auto', 'light', 'night-watch', 'enhanced']);
 });
 
-test('picker: one list - no "Skins" heading, night-watch not listed twice, Cockpit sorted in', () => {
+test('picker: one list - no "Skins" heading, night-watch not listed twice, no Cockpit', () => {
     const src = fs.readFileSync(path.join(STATIC, 'uplift.js'), 'utf8');
     const a = src.indexOf('function renderSkinsMenu()');
     const fn = src.slice(a, src.indexOf('\n}\n', a) + 2);
     assert.doesNotMatch(fn, /skins_heading/);
     assert.match(fn, /C\.skinBase\(e\.name\) !== C\.NIGHT_SKIN/);
-    assert.match(fn, /name: 'cockpit'/);
+    assert.doesNotMatch(fn, /cockpit/);
+    const css = fs.readFileSync(path.join(STATIC, 'uplift.css'), 'utf8');
+    assert.doesNotMatch(css, /data-theme="cockpit"/);
     for (const loc of fs.readdirSync(path.join(__dirname, '..', 'omlx_uplift', 'locales'))) {
         const txt = fs.readFileSync(path.join(__dirname, '..', 'omlx_uplift', 'locales', loc), 'utf8');
-        assert.doesNotMatch(txt, /uplift\.theme\.skins_heading"/, loc);
+        assert.doesNotMatch(txt, /uplift\.theme\.(skins_heading|cockpit)"/, loc);
     }
 });
 
@@ -105,6 +109,13 @@ test('crates: duplicates retired, christmas shipped', () => {
     assert.ok(names.includes('christmas.yml'));
     assert.ok(names.includes('night-watch.yml'), 'Night needs its crate');
     assert.ok(names.includes('magi.yml') && names.includes('aperture.yml'), 'replacements must ship');
+});
+
+test('every picker row previews on hover, built-ins included', () => {
+    const src = fs.readFileSync(path.join(STATIC, 'uplift.js'), 'utf8');
+    const hooks = [...src.matchAll(/addEventListener\('(pointerover|focusin)'[\s\S]{0,160}?closest\('([^']+)'\)/g)]
+        .map(m => m[2]);
+    assert.deepEqual(hooks, ['a[data-pick]', 'a[data-pick]']);
 });
 
 test('preboot uses the shared resolver', () => {

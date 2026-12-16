@@ -102,76 +102,6 @@
     --red: #c9243b;             /* DELETE cover rail (defined in :root; explicit per theme) */
     --bad: #c9243b;
 }
-/* ---- COCKPIT: 1970s instrument-panel ground (dark blue-black metal),
-   paper-white content, amber instruments, green power lamps. Emphasis is
-   WHITE on dark (manual doctrine); red only in the top strip and danger.
-   Flair: bracket corner frames on panels, scan-line texture on the page
-   ground, hatch-filled instrument bars — one [70s] motif family. ---- */
-[data-theme="cockpit"] {
-    --bg: #07090e;              /* panel metal, blue-black */
-    --card: #0c1017;            /* instrument well */
-    --row2: #131a24;            /* alternating readout line */
-    --field: #05070b;           /* deep recessed dial well */
-    --panel: #131a24;           /* header band, lighter readout plate on metal */
-    --edge: #2b3648;            /* steel bezel */
-    --ink: #f2efe6;             /* paper white on metal */
-    --dim: #9fb0c8;             /* steel grey-blue, AA on card */
-    --accent: #ffb830;          /* instrument amber */
-    --chart-1: #f2efe6;
-    --chart-2: #ffb830;
-    --grid: #222c3c;
-    --heat: #ffb830;
-    --frame: #7d92b5;
-    --red: #e8443a;             /* [70s] hot caution red */
-    --bad: #e8443a;
-    --good: #57e38a;            /* power green, cockpit lamps */
-}
-html[data-theme="cockpit"] { color-scheme: dark; }
-/* scan-line texture on the page ground only (never behind text blocks) */
-[data-theme="cockpit"] body {
-    background: repeating-linear-gradient(0deg,
-        var(--bg) 0px, var(--bg) 3px, #090c12 3px, #090c12 4px);
-}
-/* bracket-device corner frames on every panel (the manual's own enclosure) */
-[data-theme="cockpit"] .card { outline: 0; border-top-color: var(--frame); }
-[data-theme="cockpit"] .card::after {
-    content: ""; position: absolute; inset: 3px; pointer-events: none;
-    background:
-        linear-gradient(var(--frame), var(--frame)) top left / 12px 1px,
-        linear-gradient(var(--frame), var(--frame)) top left / 1px 12px,
-        linear-gradient(var(--frame), var(--frame)) top right / 12px 1px,
-        linear-gradient(var(--frame), var(--frame)) top right / 1px 12px,
-        linear-gradient(var(--frame), var(--frame)) bottom left / 12px 1px,
-        linear-gradient(var(--frame), var(--frame)) bottom left / 1px 12px,
-        linear-gradient(var(--frame), var(--frame)) bottom right / 12px 1px,
-        linear-gradient(var(--frame), var(--frame)) bottom right / 1px 12px;
-    background-repeat: no-repeat;
-}
-[data-theme="cockpit"] .card h2 { color: var(--dim); letter-spacing: 0.14em; }
-/* instrument bar: hatched amber needle-scale instead of a flat line */
-[data-theme="cockpit"] .meter { height: 12px; border: 1px solid var(--dim);
-    background: var(--field); padding: 1px; }
-[data-theme="cockpit"] .meter > div {
-    background: repeating-linear-gradient(45deg,
-        var(--accent) 0 4px, #7a5a14 4px 6px);
-    height: 100%;
-}
-[data-theme="cockpit"] .meter.bad > div {
-    background: repeating-linear-gradient(45deg,
-        var(--red) 0 4px, #6e1e19 4px 6px);
-}
-/* physical instrument buttons: pushed steel, white when pressed */
-[data-theme="cockpit"] .se-btn { border-color: var(--frame); }
-[data-theme="cockpit"] .icon-btn:hover, [data-theme="cockpit"] select:hover {
-    background-color: var(--ink); color: var(--bg); }
-/* amber glow on the live telemetry strip */
-[data-theme="cockpit"] .logo .dot { background: var(--good); box-shadow: 0 0 8px rgba(87, 227, 138, .6); }
-[data-theme="cockpit"] .logo .dot.bad { background: var(--red); box-shadow: 0 0 8px rgba(232, 68, 58, .6); }
-/* amber glow for the caution chip */
-[data-theme="cockpit"] .rqchip { box-shadow: 0 0 6px rgba(255, 184, 48, .35); }
-/* charts sit in their steel bezel */
-[data-theme="cockpit"] .chart-box { border: 1px solid var(--edge); background: var(--field); }
-
 [data-theme="enhanced"] {
     --bg: #000000;              /* pure black, maximum contrast */
     --card: #000000;
@@ -370,7 +300,7 @@ header.top .tabs a, header.top .dd-btn { padding: 9px 6px; }
 }
 /* round 7 item 6: the header is the mission-patch lockup — bold red on the
    page ground in EVERY theme (day: red on white; night/enhanced: red on
-   black; cockpit keeps its white-on-metal doctrine). --hdr-ink is the token.
+   black; skins set their own). --hdr-ink is the token.
    Scoped to header.top so body text stays readable. */
 :root, [data-theme="light"] {
     --hdr-ink: #c9243b; --hdr-edge: #e8b6bf; --hdr-hover: #fde8eb;
@@ -381,8 +311,6 @@ header.top .tabs a, header.top .dd-btn { padding: 9px 6px; }
     --hdr-ink: #ff5c5c; --hdr-edge: #6e2a30; --hdr-hover: #3a1418;
     --hdr-weight: 700;
 }
-[data-theme="cockpit"] { --hdr-ink: var(--ink); --hdr-edge: var(--edge);
-    --hdr-hover: var(--edge); --hdr-weight: 400; }
 header.top {
     /* stats row rides the header's FIRST line (order:-1, basis 100%) in
        the band above the menu bar, so the header wraps by design now.
@@ -476,7 +404,7 @@ select { color: var(--ink); }
    (.urow.settings select); it is now the HOUSE rule: every select is a
    flat box + the same drawn chevron. background-color (NOT the
    shorthand) so per-context fills — .acc-task's --field wells, hover
-   inversions, cockpit — keep working; options need explicit colors once
+   inversions, skins — keep working; options need explicit colors once
    the native chrome is gone. */
 select { -webkit-appearance: none; appearance: none; background-color: transparent;
     padding-right: 22px;
@@ -2041,8 +1969,6 @@ section[data-id="about-page"] .card-body { max-width: 1180px; margin-inline: aut
 [data-theme="light"] .admin-table .lamp.on { background: #0a6b2c; border-color: #0a6b2c; color: #ffffff; }
 [data-theme="enhanced"] .admin-table .lamp.on { background: #7dffa0; border-color: #7dffa0;
     color: #02120a; box-shadow: 0 0 8px rgba(125, 255, 160, 0.55); }
-[data-theme="cockpit"] .admin-table .lamp.on { background: #57e38a; border-color: #57e38a;
-    color: #04140b; box-shadow: 0 0 8px rgba(87, 227, 138, 0.55); }
 .admin-table .lampstack { display: flex; flex-direction: column; gap: 3px;
     flex: 0 0 auto; margin-right: auto; }
 .admin-table .lampstack.inline { flex-direction: row; gap: 4px; margin-right: 0; }
@@ -2119,7 +2045,6 @@ section[data-id="about-page"] .card-body { max-width: 1180px; margin-inline: aut
 .admin-table .lsw-seg.lit { color: var(--ink); }
 [data-theme="light"] .admin-table .lsw-seg.on { background: #0a6b2c; color: #ffffff; }
 [data-theme="enhanced"] .admin-table .lsw-seg.on { background: #7dffa0; color: #02120a; }
-[data-theme="cockpit"] .admin-table .lsw-seg.on { background: #57e38a; color: #04140b; }
 .admin-table .lsw-seg.load { color: var(--accent); min-width: 82px; }
 .admin-table .lsw-seg:disabled { cursor: default; }
 /* row action buttons: uniform geometry, danger deletes red like the classic
@@ -3976,7 +3901,7 @@ input.pt-working { cursor: progress; outline: 1px dashed var(--accent, currentCo
 /* UP-41 / UP-26 lane scratch: styles the new global-settings + helper
    surfaces need. Owner applies into uplift.css (this lane must not edit
    it). Selectors reuse the theme vars already in :root/[data-theme] —
-   nothing hardcoded, so cockpit / day / skin themes keep working.
+   nothing hardcoded, so day / night / skin themes keep working.
    Proposed anchor: after the existing .gs-* settings block. */
 
 /* --- UP-41(8): host row — preset select + (custom) raw bind entry ------ */

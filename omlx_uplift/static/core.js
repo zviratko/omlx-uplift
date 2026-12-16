@@ -486,7 +486,7 @@ const SKIN_DIR_KEY = 'omlx-uplift-skin-dir';
    any skin selection takes). 'auto' stays a pickable option in the
    theme menu. */
 const PREFS_DEFAULTS = { theme: 'discovery-one', motion: 'auto', intervalMs: 1000, dense: false };
-const THEMES = ['auto', 'light', 'dark', 'enhanced', 'cockpit'];
+const THEMES = ['auto', 'light', 'dark', 'enhanced'];
 // Skin system: prefs.theme may also store a user-skin selection — base name
 // ('night', follows newest version) or pinned 'night-<10-digit mtime>'.
 // The optional '.bundled-' prefix marks engine-unpacked skins shipped in
@@ -497,9 +497,12 @@ const SKIN_NAME_RE = /^(?:\.bundled-)?[a-z0-9][a-z0-9-]*(-\d{10})?$/;
    skin ("it looks better than NIGHT"); the built-in dark stays only as the
    paint underneath while that skin's sheet is not loaded, or if it is
    missing. Two crates left the package as duplicates (monitor-83 of magi,
-   artelight of aperture); a saved selection follows its replacement. */
+   artelight of aperture); a saved selection follows its replacement.
+   The built-in Cockpit went too (user 2026-12-16: "looks close to
+   discovery one"): a saved 'cockpit' paints Discovery One. */
 const NIGHT_SKIN = 'night-watch';
-const RETIRED_THEMES = { dark: NIGHT_SKIN, 'monitor-83': 'magi', artelight: 'aperture' };
+const RETIRED_THEMES = { dark: NIGHT_SKIN, 'monitor-83': 'magi', artelight: 'aperture',
+                         cockpit: 'discovery-one' };
 /* XMAS-1 (user 2026-12-16): on 23-25 December (local date) the christmas
    skin is forced for everyone "until user changes it again": any pick in
    the window stores prefs.seasonOff = '<year>-xmas' and the override stops

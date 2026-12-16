@@ -14,7 +14,7 @@ Crates that fail the default declare tokens gs-tab / gs-tab-ink (a step of
 their own hue - nerv brightens MAGI red for AA, inkwell-noir's duotone
 accent IS the ink so the slab steps
 to graphite, aperture keeps the orange and swaps the ink). This test is
-the contract over EVERY surface: the four built-in themes parsed straight
+the contract over EVERY surface: the three built-in themes parsed straight
 from uplift.css (a copy in this file could drift and lie) and every
 bundled crate.
 """
@@ -94,7 +94,7 @@ def builtin_theme_tokens():
         if d:
             blocks.append((names, d))
     out = {}
-    for name in ("dark", "light", "enhanced", "cockpit"):
+    for name in ("dark", "light", "enhanced"):
         t = dict(FALLBACK)
         for names, d in blocks:
             if name in names or 'root' in names:

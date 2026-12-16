@@ -683,7 +683,7 @@ function showEmbedPage(tab, sub) {
     // round 6 item 11: the embedded classic dashboard reads its theme from
     // same-origin localStorage keys — mirror the uplift theme into them
     // before the frame loads: day -> light, enhanced -> dark + enhanced
-    // readability, everything else (auto/dark/cockpit) -> dark
+    // readability, everything else (auto/dark/skins) -> dark
     syncEmbedTheme();
     if (frame.dataset.loaded) { frame.hidden = false; return; }
     // Standalone `omlx-uplift view` proxies the API only — it cannot serve
@@ -992,7 +992,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyPrefs
    (benchmarks, chat, cluster iframes). Classic reads omlx-chat-theme and
    omlx-enhanced-readability from same-origin localStorage at boot; frames
    already loaded get the attribute pushed directly (same-origin). Mapping:
-   day -> light; enhanced -> dark + enhanced readability; auto/dark/cockpit
+   day -> light; enhanced -> dark + enhanced readability; auto/dark
    -> dark. */
 function embedThemeState() {
     // a custom skin drives classic pages through its own classic: mapping
@@ -1085,6 +1085,7 @@ function syncThemeMenu() {
    XMAS-1: a pick inside the 23-25 Dec window is "the user changed it" -
    the christmas override stops for this year. */
 function commitTheme(pick) {
+    previewCommit();                         // a pending hover must not fire after the click
     const k = C.seasonKey(new Date());
     if (k) prefs.seasonOff = k;
     prefs.theme = pick;
@@ -1226,10 +1227,9 @@ function renderSkinsMenu() {
     menu.querySelectorAll('.skin-entry,.skin-sep').forEach(n => n.remove());
     // THEME-UNIFY (user 2026-12-16): ONE list. Auto/Day/Night/Enhanced are
     // the static rows on top; the newest night-watch IS the Night row, so it
-    // is not listed twice. The built-in Cockpit sorts in among the skins.
+    // is not listed twice.
     const all = [...SKINS.values()]
         .filter(e => e.stale || C.skinBase(e.name) !== C.NIGHT_SKIN)
-        .concat([{ name: 'cockpit', label: C.t('uplift.theme.cockpit'), builtin: true, ts: 0 }])
         .sort((a, b) => {
             const ba = C.skinBase(a.name), bb = C.skinBase(b.name);
             return ba < bb ? -1 : ba > bb ? 1 : b.ts - a.ts;   // base, then newest first
@@ -1242,7 +1242,6 @@ function renderSkinsMenu() {
         const a = document.createElement('a');
         a.href = '#';
         a.className = 'skin-entry';
-        if (e.builtin) a.dataset.builtin = '1';
         a.dataset.pick = e.name;             // base name or pinned version dir
         // newest shows its label under the base name; older versions show
         // the exact pinned name (what clicking stores) — design section 2.3
@@ -1353,35 +1352,51 @@ function whenSkinLive(dir, fn) {
     };
 }
 
-function committedSkinDir() {
-    const skin = (typeof skinLookup === 'function') ? skinLookup(themeSelection()) : null;
+/* PREVIEW-ALL (user 2026-12-16: "all the themes should get an on-hover
+   preview"): a preview is keyed by the data-theme value it paints - a
+   skin's dir, or a built-in name (light / enhanced / dark). */
+function themeKey(sel) {
+    if (C.THEMES.includes(sel)) return sel;
+    const skin = (typeof skinLookup === 'function') ? skinLookup(sel) : null;
     return skin ? skin.dir : null;
+}
+function committedKey() {
+    return themeKey(themeSelection());
+}
+/* The hovered row resolved the way a click would paint it (Auto follows
+   the OS scheme, Night is night-watch), without the christmas override:
+   the user is looking at THIS row. */
+function previewTarget(sel) {
+    const now = new Date();
+    const r = C.resolveTheme({ theme: sel, seasonOff: C.seasonKey(now) },
+        { now, dark: matchMedia('(prefers-color-scheme: dark)').matches });
+    const key = themeKey(r);
+    if (key === null) return null;
+    return { key, dir: C.THEMES.includes(r) ? null : key };
 }
 function previewClear() {
     if (!previewTimer) return;
     clearTimeout(previewTimer); previewTimer = 0;
 }
-/* The look, minus every side effect the commit path owns. Mirrors the dir
-   decision in applyPrefs() for the skin case only: built-in theme names are
-   not previewed (hovering 'Day' is not "trying a skin"). */
+/* The look, minus every side effect the commit path owns. Mirrors the
+   data-theme + skin-link decision of applyPrefs(); a built-in preview drops
+   the skin link (dir null) exactly like a built-in commit does. */
 function previewShow(sel) {
     previewClear();
-    const dir = (() => {
-        const skin = (typeof skinLookup === 'function') ? skinLookup(sel) : null;
-        return skin ? skin.dir : null;
-    })();
+    const tg = previewTarget(sel);
     // Hovering the COMMITTED entry must end an active preview (the user
-    // pointed their way back); built-in names are not previewable at all.
-    if (dir !== null && dir === committedSkinDir()) { previewEnd(); return; }
-    if (dir === null || dir === previewDir) { previewClear(); return; }
-    previewDir = dir;
-    document.documentElement.dataset.theme = dir;
+    // pointed their way back).
+    if (tg && tg.key === committedKey()) { previewEnd(); return; }
+    if (!tg || tg.key === previewDir) { previewClear(); return; }
+    const dir = tg.dir;
+    previewDir = tg.key;
+    document.documentElement.dataset.theme = tg.key;
     applySkinCss(dir);
     // SHEET-1: repaint ONLY once this dir's sheet is the one in the cascade.
     // The previous `link.sheet` truthiness test passed while the browser was
     // still serving the old sheet, and the rebuild baked the old palette into
     // every canvas (uPlot fixes series strokes at build time).
-    whenSkinLive(dir, () => { if (previewDir === dir) CH.rerenderChartsTheme(); });
+    whenSkinLive(dir, () => { if (previewDir === tg.key) CH.rerenderChartsTheme(); });
 }
 function previewHover(sel) {
     previewClear();
@@ -1397,7 +1412,7 @@ function previewEnd() {
     if (previewDir === null) return;
     const was = previewDir;
     previewDir = null;
-    if (committedSkinDir() === was) return;
+    if (committedKey() === was) return;
     applyPrefs();
 }
 function previewCommit() {
@@ -1411,12 +1426,12 @@ function previewCommit() {
     // click handler — previewing on tap would only add a flash.
     menu.addEventListener('pointerover', e => {
         if (e.pointerType && e.pointerType !== 'mouse') return;
-        const a = e.target.closest('a.skin-entry');
+        const a = e.target.closest('a[data-pick]');
         if (a) previewHover(a.dataset.pick);
     });
     menu.addEventListener('pointerleave', () => previewEnd());
     menu.addEventListener('focusin', e => {
-        const a = e.target.closest('a.skin-entry');
+        const a = e.target.closest('a[data-pick]');
         if (a) previewShow(a.dataset.pick);      // keyboard: show now, no debounce
     });
     // the menu is hidden from several places (commit, mouseleave timer, toggle,

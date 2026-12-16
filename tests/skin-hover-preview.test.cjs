@@ -58,8 +58,8 @@ test('preview reuses the existing apply path, adds no second theme listener', ()
 test('hover is debounced and re-tints only on a real dir change', () => {
     assert.match(src, /const PREVIEW_DEBOUNCE_MS\s*=\s*150\b/,
         'a sweep down the list must not rebuild every uPlot per row');
-    assert.match(code, /dir === previewDir\)[\s\S]{0,80}return/,
-        'same dir twice must be a no-op');
+    assert.match(code, /tg\.key === previewDir\)[\s\S]{0,80}return/,
+        'same theme twice must be a no-op');
 });
 
 test('touch is excluded from preview (tap still commits, unchanged)', () => {
@@ -88,6 +88,7 @@ const SKINS = {
     nerv: { dir: 'nerv-1700000001', name: 'nerv' },
     lain: { dir: 'lain-1700000002', name: 'lain' },
     shodan: { dir: 'shodan-1700000003', name: 'shodan' },
+    'night-watch': { dir: 'night-watch-1700000004', name: 'night-watch' },
 };
 function makeEl(id) {
     const listeners = {};
@@ -126,6 +127,8 @@ function harness(committed) {
         // THEME-UNIFY: the committed selection now comes through the
         // resolver; outside the christmas window it is prefs.theme itself
         themeSelection() { return ctx.prefs.theme; },
+        C: require('../omlx_uplift/static/core.js'),
+        matchMedia: () => ({ matches: true }),
         applySkinCss(dir) { calls.skinCss.push(dir || null);
             link.getAttribute = () => `/uplift/api/skins/${dir}/theme.css`;
             // SHEET-1: a real CSSStyleSheet carries its own href. A stub with
@@ -188,12 +191,30 @@ test('hovering the committed entry ends an active preview', async () => {
     assert.equal(h.htmlEl.dataset.theme, 'nerv-1700000001', 'restored');
 });
 
-test('built-in theme names are never previewed', async () => {
+/* PREVIEW-ALL (user 2026-12-16): built-ins preview too. A built-in paints
+   its name into data-theme and drops the skin link, like a commit does. */
+test('built-in themes preview too, and drop the skin link', async () => {
     const h = harness('nerv');
-    h.ctx.previewShow('light');           // skinLookup returns null for these
-    await sleep(220);
-    assert.equal(h.calls.skinCss.length, 0, 'a built-in must not drive the skin link');
+    h.htmlEl.dataset.theme = 'nerv-1700000001';
+    h.ctx.previewShow('light');
+    assert.equal(h.htmlEl.dataset.theme, 'light', 'board took the hovered built-in');
+    assert.deepEqual(h.calls.skinCss, [null], 'built-in preview removes the skin sheet');
     assert.equal(h.storage.writes, 0);
+    assert.equal(h.ctx.prefs.theme, 'nerv');
+    h.ctx.previewEnd();
+    assert.equal(h.htmlEl.dataset.theme, 'nerv-1700000001', 'committed look returned');
+});
+
+test('Auto previews what it would paint (OS dark -> Night Watch skin)', async () => {
+    const h = harness('nerv');
+    h.ctx.previewShow('auto');            // harness matchMedia says dark
+    assert.equal(h.htmlEl.dataset.theme, 'night-watch-1700000004');
+});
+
+test('a retired name never previews as a dead theme', async () => {
+    const h = harness('nerv');
+    h.ctx.previewShow('cockpit');         // retired: resolves to discovery-one (absent here)
+    assert.equal(h.calls.skinCss.length, 0);
 });
 
 test('a commit suppresses the restore (no double rebuild)', async () => {
