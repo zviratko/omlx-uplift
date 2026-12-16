@@ -263,7 +263,9 @@ css: |-
      the segmented console bar hangs in it (header.top::after, bottom
      -13px). */
   .wrap { padding-top: 12px; }
-  #board-bar { margin-bottom: 4px; }
+  /* the engine scopes the bar's margin under html[data-tab] body:not(...)
+     (1,2,2); the crate needs !important to beat it */
+  #board-bar { margin-bottom: 4px !important; }
   #pages .card { margin-bottom: 8px; }
   .card { --lc: #ff9900; }
   #grid .card:nth-child(5n+2), #pages .card:nth-of-type(5n+2) { --lc: #b366ff; }
