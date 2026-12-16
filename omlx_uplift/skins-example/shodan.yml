@@ -10,33 +10,39 @@
 # outward from its centre (staggered row-major, the noir-frame mechanism), then
 # a hot ember scan-dot runs the top laser rail forever, one period per lane so
 # the rails never march in lockstep. Motion off = the finished ring, no dot.
+#
+# v2 (2026-12-16): darker hull, bone/ember text instead of crimson text,
+# teal for "nominal", station-circuit + scan-line texture on the ground.
 skin_version: 1
 label: "SHODAN"
 classic:
   theme: dark
   enhanced: false
 tokens:
-  bg: "#1a0d0a"          # void black, Citadel hull
-  card: "#22100c"        # laser-lit panel well
-  row2: "#2a1410"
-  field: "#120705"       # deep recessed readout
-  panel: "#2a1410"
-  edge: "#6e2415"        # ember rim (AA on the hull)
-  ink: "#f2e9e1"         # bone
-  dim: "#d8443a"         # laser crimson, tuned for small text
+  # v2 (user 2026-12-16: "more contrasty, darker background, red text
+  # doesn't work"): the hull is near-black, text is bone and ember, and
+  # crimson is kept for what she DRAWS - rails, frames, alarms, series 1.
+  bg: "#070303"          # void black, Citadel hull with the lights cut
+  card: "#0e0605"        # laser-lit panel well
+  row2: "#150908"
+  field: "#040101"       # deep recessed readout
+  panel: "#170a08"
+  edge: "#7a2516"        # ember rim, a clear step off the hull
+  ink: "#fff3ea"         # bone, full strength
+  dim: "#b3a195"         # ash bone for labels (was crimson: hard to read small)
   accent: "#ffb14a"      # ember orange
   chart-1: "#ff4136"     # series 1: hot laser
   chart-2: "#ffb14a"     # series 2: ember
-  grid: "#3a140c"
-  heat: "#ffb14a"
+  grid: "#26100b"
+  heat: "#ff7a2e"
   frame: "#c0392b"
   red: "#ff4136"         # the institution strip is her color now
   bad: "#ff4136"
   warn: "#ffb14a"
-  good: "#ffb14a"        # under SHODAN, nominal means ember-lit
-  hdr-ink: "#ff4136"     # crimson nav signage
-  hdr-edge: "#6e2415"
-  hdr-hover: "#2a0f0a"
+  good: "#5fd8c4"        # cyberspace teal: nominal no longer looks like a warning
+  hdr-ink: "#ffb14a"     # ember nav signage, crimson only on hover rails
+  hdr-edge: "#7a2516"
+  hdr-hover: "#1f0b08"
   hdr-weight: "700"
   mono: "\"SHODAN Mono\", \"IBM Plex Mono\", ui-monospace, Menlo, monospace"
   sans: "\"SHODAN Mono\", \"IBM Plex Mono\", ui-monospace, Menlo, monospace"
@@ -59,6 +65,25 @@ icons:
   grip.svg: |-
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 10">
       <path d="M1 2h14M1 5h14M1 8h14" stroke="#ff4136" stroke-width="1.4"/>
+    </svg>
+  circuit.svg: |-
+    <svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160">
+    <g fill="none" stroke="#3b130c" stroke-width="1">
+    <path d="M0 24H52L68 40H112L128 24H160"/>
+    <path d="M0 118H30L44 104H96L110 118H160"/>
+    <path d="M140 0V60L124 76V100L140 116V160"/>
+    <path d="M20 60H44M60 80V96M8 150H40L50 140M76 64H100L108 72"/>
+    </g>
+    <g fill="#070303" stroke="#5c1c12" stroke-width="1">
+    <circle cx="20" cy="60" r="2.2"/><circle cx="44" cy="60" r="2.2"/>
+    <circle cx="60" cy="80" r="2.2"/><circle cx="60" cy="96" r="2.2"/>
+    <circle cx="8" cy="150" r="2.2"/><circle cx="50" cy="140" r="2.2"/>
+    <circle cx="76" cy="64" r="2.2"/><circle cx="108" cy="72" r="2.2"/>
+    <circle cx="140" cy="118" r="2.6"/><circle cx="90" cy="40" r="2.2"/>
+    </g>
+    <rect x="96" y="101" width="8" height="6" fill="#26100b" stroke="#5c1c12" stroke-width=".8"/>
+    <circle cx="44" cy="60" r="1" fill="#ff4136" opacity=".55"/>
+    <circle cx="140" cy="118" r="1.1" fill="#ffb14a" opacity=".5"/>
     </svg>
 
 fonts:
@@ -177,16 +202,40 @@ css: |-
     src: url('res/fonts/jetbrains-mono-700.woff2') format('woff2'); }
   /* overlay loads ONLY while this skin is active — unscoped is scoped. */
   html { color-scheme: dark; }
-  /* CRT ground: scan-lines + hull vignette */
+  /* Citadel ground: her eye's glow from above, scan-lines, and station
+     circuitry (circuit.svg, an original 160px tile) all pinned to the
+     viewport, so the sticky header below repeats them without a seam */
   body {
       background:
-          radial-gradient(120% 90% at 50% 0%, rgba(255,65,54,.05) 0%,
-              rgba(0,0,0,.55) 100%),
-          repeating-linear-gradient(0deg,
-              #1a0d0a 0px, #1a0d0a 3px, #200f0b 3px, #200f0b 4px);
+          radial-gradient(90% 60% at 50% 0%, rgba(255,65,54,.09) 0%,
+              rgba(0,0,0,0) 60%) fixed,
+          radial-gradient(140% 100% at 50% 40%, rgba(0,0,0,0) 55%,
+              rgba(0,0,0,.6) 100%) fixed,
+          repeating-linear-gradient(0deg, rgba(0,0,0,0) 0 3px,
+              rgba(255,65,54,.035) 3px 4px) fixed,
+          url('res/icons/circuit.svg') 0 0 / 160px 160px fixed repeat,
+          var(--bg);
   }
-  /* TriOptimum panel: laser rail atop every card */
-  .card { border-top-color: var(--red); }
+  header.top {
+      background:
+          radial-gradient(90% 60% at 50% 0%, rgba(255,65,54,.09) 0%,
+              rgba(0,0,0,0) 60%) fixed,
+          radial-gradient(140% 100% at 50% 40%, rgba(0,0,0,0) 55%,
+              rgba(0,0,0,.6) 100%) fixed,
+          repeating-linear-gradient(0deg, rgba(0,0,0,0) 0 3px,
+              rgba(255,65,54,.035) 3px 4px) fixed,
+          url('res/icons/circuit.svg') 0 0 / 160px 160px fixed repeat,
+          var(--bg);
+  }
+  /* nav: ember signage, the crimson laser underlines what you point at */
+  header.top .tabs a:hover, header.top .dd-btn:hover { box-shadow: inset 0 -2px 0 var(--red); }
+  /* TriOptimum panel: laser rail atop every card; the card well carries a
+     faint CRT raster (behind text, alpha .03: contrast stays >9:1) */
+  .card { border-top-color: var(--red);
+      background-image: repeating-linear-gradient(0deg, rgba(0,0,0,0) 0 2px,
+          rgba(255,65,54,.03) 2px 3px); }
+  /* title bars: bone-ash text on a darker plate with a crimson tick */
+  .card h2 { color: var(--dim); box-shadow: inset 3px 0 0 var(--red); }
   .card:hover { border-color: var(--red); }
 
   /* ---- beat 1: her laser frame closes over every board card ----
@@ -279,7 +328,7 @@ css: |-
      and the engine caps even that to 24ch with an ellipsis */
   .logo .logo-below::after {
       content: "// SYSTEM DIAGNOSTICS";
-      color: var(--red); font: 400 9px/1 var(--mono); letter-spacing: .18em;
+      color: var(--accent); font: 400 9px/1 var(--mono); letter-spacing: .18em;
   }
   .logo::after {
       content: ": HELLO, INSECT";
@@ -312,7 +361,7 @@ css: |-
   }
   .chip { border-style: dashed; }
   /* bone-on-laser selection, ember scrollbar rail */
-  ::selection { background: var(--red); color: #1a0d0a; }
+  ::selection { background: var(--red); color: #070303; }
   ::-webkit-scrollbar { width: 10px; height: 10px; }
   ::-webkit-scrollbar-track { background: var(--bg); }
   ::-webkit-scrollbar-thumb { background: var(--edge); border: 2px solid var(--bg); }
