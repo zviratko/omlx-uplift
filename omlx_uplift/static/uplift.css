@@ -2516,12 +2516,14 @@ label.se-row.pending-restart > .se-ctl > select {
 #board-bar { display: none; }
 html[data-tab="status"] body:not(.layout-editing) #board-bar {
     display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-    /* TOPBAND-1 (user 2026-12-16): the bottom margin equals the grid item
-       margin (2px), so the black band above the first row matches the band
-       between rows - the board reads as one even grid, no dead space under
-       the chips. A skin that widens --gs-item-margin-* must re-tune this
-       margin to its own value (lcars.yml: 6px). */
-    margin: -6px 0 2px; }
+    /* TOPBAND-1 (user 2026-12-16): the band above the first row must equal
+       the band between rows. Base skins butt rows together (user
+       2026-09-29, cursor packing), so the bar carries NO bottom margin:
+       its chip border and the first card border meet as one divider line,
+       exactly like two card borders meet. A skin that gives rows a real
+       gap must set this to its own row-gap minus the grid top inset
+       (lcars.yml: 6px + 6px inset = 12px = its row gap). */
+    margin: -6px 0 0; }
 #board-bar .bb-chips { margin: 0; }
 #board-bar .bb-label { font: 500 11px/1 var(--sans); text-transform: uppercase;
     letter-spacing: 0.08em; color: var(--dim); }

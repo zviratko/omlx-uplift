@@ -252,8 +252,9 @@ css: |-
      GridStack writes the margin vars INLINE on #grid at init, so the
      override needs !important. Symmetry (user 2026-12-16): the band above
      the first row must equal the band between rows, so the chart-window
-     bar's bottom margin tracks the same 6px (engine default 2px, see
-     TOPBAND-1 in uplift.css). */
+     bar's bottom margin tracks the same 6px (engine default is 0,
+     because base skins butt rows together there - see TOPBAND-1 in
+     uplift.css). */
   #grid {
       --gs-item-margin-top: 6px !important; --gs-item-margin-bottom: 6px !important;
       --gs-item-margin-left: 6px !important; --gs-item-margin-right: 6px !important;
