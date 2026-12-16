@@ -7,8 +7,10 @@ upgrade log used to print that as a gate failure while the card stayed green
 
   * a catalog patch a SUCCESSFUL listing no longer names is RETIRED -
     disabled, stamped, and reported honestly;
-  * nothing is ever deleted automatically: the row, its stored diff bytes and
-    its backups stay, Remove is the operator's decision;
+  * nothing is deleted at once: the row, its stored diff bytes and its
+    backups stay; a retired row still OFF 14 days after retirement is
+    deleted by the next trustworthy sync (owner decision D6, 2026-12-16);
+    switching it back on or adopting it keeps it;
   * a listing that failed (or a tier that did not answer) never retires
     anything - absence of evidence is not evidence of retirement;
   * re-publishing clears the stamp so the patch can be enabled again;
@@ -23,6 +25,7 @@ import os
 import shutil
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 
 from omlx_uplift import curated, patches, patchsource
 
@@ -232,7 +235,7 @@ class RetirementTests(unittest.TestCase):
         self.addCleanup(setattr, patchsource, "fetch_url", saved)
         rep = patchsource.check_all(self.store, self.root)
         self.assertEqual(rep["reports"]["nice"]["check"], "delisted")
-        self.assertIn("stored version", rep["reports"]["nice"]["reason"]
+        self.assertIn("14 days after retirement", rep["reports"]["nice"]["reason"]
                       + curated.DELISTED_DETAIL)
         self.assertFalse([c for c in calls if "nice.diff" in c],
                          "a retired source must not be re-fetched and 404")
@@ -326,6 +329,78 @@ class RetirementTests(unittest.TestCase):
         self.assertTrue(res.get("ok"), res)
         self.assertTrue(res.get("disabled_instead"))
         self.assertIsNotNone(self.find("live-apply"))
+
+    # -- the 14-day prune (D6) ----------------------------------------------
+    def _backdate(self, pid, days):
+        m = self.store.load()
+        p = self.store.find(m, pid)
+        t = datetime.now(timezone.utc) - timedelta(days=days)
+        p["delisted"] = t.isoformat(timespec="seconds")
+        self.store.save(m)
+        return p["delisted"]
+
+    def _retire_nice(self):
+        self.install_both()
+        self.drop_from_catalog("nice", "optional")
+        r = curated.sync(self.store, self.root, fetch=self.fetch)
+        self.assertEqual(r["report"]["nice"]["sync"], "delisted")
+
+    def test_retired_row_still_off_after_14_days_is_deleted(self):
+        self._retire_nice()
+        stamp = self._backdate("nice", curated.PRUNE_AFTER_DAYS + 1)
+        r = curated.sync(self.store, self.root, fetch=self.fetch)
+        self.assertEqual(r["report"]["nice"],
+                         {"sync": "pruned", "retired": stamp})
+        self.assertIsNone(self.find("nice"))
+        self.assertTrue(any(n.startswith("nice: retired on " + stamp[:10])
+                            and n.endswith("- deleted") for n in r["notes"]),
+                        r["notes"])
+        # a later sync has nothing to say about it
+        r = curated.sync(self.store, self.root, fetch=self.fetch)
+        self.assertNotIn("nice", r["report"])
+
+    def test_young_switched_on_or_adopted_rows_are_kept(self):
+        self._retire_nice()
+        self._backdate("nice", curated.PRUNE_AFTER_DAYS - 1)
+        curated.sync(self.store, self.root, fetch=self.fetch)
+        self.assertIsNotNone(self.find("nice"), "not 14 days yet")
+        self._backdate("nice", curated.PRUNE_AFTER_DAYS + 1)
+        patchsource.set_enabled(self.store, "nice", True)
+        curated.sync(self.store, self.root, fetch=self.fetch)
+        self.assertIsNotNone(self.find("nice"), "switched back on = opt-in")
+        patchsource.set_enabled(self.store, "nice", False)
+        curated.adopt(self.store, "nice")
+        curated.sync(self.store, self.root, fetch=self.fetch)
+        self.assertIsNotNone(self.find("nice"), "adopted = the user's patch")
+
+    def test_unreadable_stamp_is_never_a_reason_to_delete(self):
+        self._retire_nice()
+        m = self.store.load()
+        self.store.find(m, "nice")["delisted"] = "yesterday-ish"
+        self.store.save(m)
+        curated.sync(self.store, self.root, fetch=self.fetch)
+        self.assertIsNotNone(self.find("nice"))
+
+    def test_untrustworthy_listing_prunes_nothing(self):
+        self._retire_nice()
+        self._backdate("nice", curated.PRUNE_AFTER_DAYS + 1)
+        self.files.pop("raw-default-index.json")
+        curated.sync(self.store, self.root, fetch=self.fetch)
+        self.assertIsNotNone(self.find("nice"))
+
+    def test_view_names_the_prune_day_only_while_it_is_pending(self):
+        self._retire_nice()
+        stamp = self._backdate("nice", 3)
+        day = (datetime.fromisoformat(stamp)
+               + timedelta(days=curated.PRUNE_AFTER_DAYS)).date().isoformat()
+
+        def row():
+            out = patchsource.view(self.store, self.root,
+                                   patches.keg_id(self.root))
+            return [p for p in out["patches"] if p["id"] == "nice"][0]
+        self.assertEqual(row()["delisted_prune_at"], day)
+        patchsource.set_enabled(self.store, "nice", True)
+        self.assertIsNone(row()["delisted_prune_at"])
 
 
 if __name__ == "__main__":

@@ -102,7 +102,8 @@ async function ptAutoSyncCurated(force) {
         // lamps), exactly like an add does
         const changed = Object.values(rep)
             .filter(x => String(x.sync).startsWith('added') || x.rescope_failed
-                         || x.sync === 'delisted' || x.sync === 'repointed')
+                         || x.sync === 'delisted' || x.sync === 'repointed'
+                         || x.sync === 'pruned')
             .length;
         const notesEl = $('pt-curated-notes');
         if (notesEl) {
@@ -558,8 +559,12 @@ function patchRow(p, view) {
                 || ptMsg('uplift.patches.retired_default',
                          'removed from the curated catalog'))
             + ' - '
-            + ptMsg('uplift.patches.retired_hint',
-                    'Switched off automatically; your saved copy stays until you remove it')));
+            + (p.delisted_prune_at
+                ? ptMsg('uplift.patches.retired_hint',
+                        'Switched off automatically; deleted after {date} unless you switch it back on')
+                      .replace('{date}', p.delisted_prune_at)
+                : ptMsg('uplift.patches.retired_kept',
+                        'Kept because you switched it back on or adopted it; remove it when you no longer need it'))));
     }
     if (p.reversal) {
         scell.append(ptChip(ptMsg('uplift.patches.reversal_chip', 'REVERSAL'),
@@ -1524,7 +1529,7 @@ async function ptCheckNow(quiet) {
             if (rep.check === 'obsolete') return id + ': ' + ptMsg('uplift.patches.obsolete', 'ALREADY PRESENT upstream - this patch looks obsolete');
             if (rep.check === 'delisted')
                 return id + ': ' + ptMsg('uplift.patches.retired_toast',
-                    'Removed from the catalog and switched off; your saved copy stays until you remove it')
+                    'Removed from the catalog and switched off; deleted after 14 days unless you switch it back on')
                     + (rep.reason ? ' (' + rep.reason + ')' : '');
             if (rep.check === 'error') return id + ': ' + ptMsg('uplift.patches.check_error', 'check failed') + ' — ' + rep.reason;
             return null;

@@ -38,6 +38,7 @@ import json
 import logging
 import os
 import re
+from datetime import datetime, timedelta, timezone
 
 from . import patches, patchsource
 
@@ -576,8 +577,13 @@ def sync(store, tree_root: str, fetch=None, build_root: str | None = None) -> di
     if _listing_trustworthy(listing):
         for pid in sweep_delisted(store, listing):
             report[pid] = {"sync": "delisted", "disabled": True}
-            notes.append(f"{pid}: retired from the catalog - disabled; the "
-                         "stored version stays until you remove it")
+            notes.append(f"{pid}: retired from the catalog - disabled; "
+                         f"deleted after {PRUNE_AFTER_DAYS} days unless you "
+                         "enable it")
+        for pid, stamp in prune_retired(store, tree_root):
+            report[pid] = {"sync": "pruned", "retired": stamp}
+            notes.append(f"{pid}: retired on {stamp[:10]} and still off "
+                         f"after {PRUNE_AFTER_DAYS} days - deleted")
     for tier, reason in (listing.get("degraded") or {}).items():
         # served, just not from the repository: the operator must be able to
         # tell "older than upstream" from "catalog unavailable" (user-machine
@@ -625,10 +631,59 @@ def adopt(store, patch_id: str) -> dict:
 # landed in the formula, not in pyproject) can never gate 'already'.
 # Retiring now also DISABLES the entry, which is the only honest automatic
 # consequence of a source the catalog no longer publishes. Deleting it is
-# never automatic: the row, its stored diff bytes and its backups stay, the
-# operator removes it in the dashboard when they agree.
-DELISTED_DETAIL = ("retired from the patch catalog - disabled; the stored "
-                   "version stays until you remove it")
+# never immediate: the row, its stored diff bytes and its backups stay, the
+# operator can remove it in the dashboard at any time.
+#
+# PRUNE (owner decision D6, 2026-12-16, replaces "never automatic"): a retired
+# row that is still OFF PRUNE_AFTER_DAYS after its retirement is deleted by
+# the first trustworthy catalog sync after that date (dev upgrade/install,
+# `patch curated --sync`, the dashboard sync). Switching it back on is the
+# opt-in that keeps it; Adopt keeps it too (it is the user's patch then).
+PRUNE_AFTER_DAYS = 14
+DELISTED_DETAIL = ("retired from the patch catalog - disabled; deleted by the "
+                   "first catalog sync %d days after retirement unless you "
+                   "enable it" % PRUNE_AFTER_DAYS)
+
+
+def prune_at(p: dict):
+    """Earliest prune time of a retired row (aware datetime), or None when
+    the row is not retired or its stamp is unreadable - an unreadable stamp
+    is never a reason to delete."""
+    stamp = p.get("delisted")
+    if not isinstance(stamp, str):
+        return None
+    try:
+        t = datetime.fromisoformat(stamp)
+    except ValueError:
+        return None
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=timezone.utc)
+    return t + timedelta(days=PRUNE_AFTER_DAYS)
+
+
+def prune_retired(store, tree_root: str, now=None) -> list:
+    """Delete retired rows that are still off past their prune time (D6).
+    Uses the normal remove (restores pristine files, leaves the build
+    tombstone). Returns [(id, retired_iso)] of the deleted rows."""
+    now = now or datetime.now(timezone.utc)
+    due = []
+    for p in store.load().get("patches", []):
+        at = prune_at(p)
+        if (at is None or p.get("enabled") or p.get("curated_adopted")
+                or now < at):
+            continue
+        due.append((p["id"], p["delisted"]))
+    out = []
+    for pid, stamp in due:
+        res = patchsource.remove_patch(store, pid, tree_root)
+        if res.get("ok"):
+            _log.info("patch %s pruned: retired %s and still off after %d "
+                      "days", pid, stamp, PRUNE_AFTER_DAYS)
+            out.append((pid, stamp))
+        else:
+            _log.warning("patch %s: prune failed: %s", pid,
+                         res.get("reason"))
+    return out
 
 
 def _listed_keys(listing: dict) -> tuple:

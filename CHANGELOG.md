@@ -13,7 +13,8 @@ users never see.
 
 ## Unreleased
 
-- **Smaller patch catalog.** Six catalog patches are gone: ctx-probe-above-native, memory-budget-admission, memory-requeue-store-budget, pool-aware-memory-pressure, vlm-load-tokenizer-offloop and warm-before-ready. A machine that has them installed keeps them until you remove them on its Patches page ("Adopt as local", then "Remove") or with `omlx-uplift patch adopt <id>` and `omlx-uplift patch remove <id>`.
+- **Smaller patch catalog.** Six catalog patches are gone: ctx-probe-above-native, memory-budget-admission, memory-requeue-store-budget, pool-aware-memory-pressure, vlm-load-tokenizer-offloop and warm-before-ready. On a machine that has them, the next catalog sync (for example `omlx-uplift dev upgrade`) switches them off and the next build leaves them out.
+- **Retired patches clean themselves up.** A patch that left the catalog is switched off at once and its card says on which day it will be deleted. If it is still off 14 days after it left the catalog, the next catalog sync deletes it. Switch it back on, or use "Adopt as local", to keep it.
 
 ## [4.0] - 2026-12-15
 

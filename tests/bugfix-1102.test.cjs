@@ -251,14 +251,21 @@ test('BUG1: the retired card renders the shipped chip text', () => {
     const run = new Function('p', 'scell', 'ptChip', 'ptMsg', block);
 
     run({ delisted: '2026-11-02T20:00:00+00:00',
+          delisted_prune_at: '2026-11-16',
           delisted_reason: 'the catalog no longer serves this patch (HTTP 404)' },
         scell, ptChip, ptMsg);
     assert.equal(appended.length, 1, 'one chip');
     assert.equal(appended[0].label, 'RETIRED');
     assert.equal(appended[0].cls, 'pt-st-warn', 'a warning, not a fault red');
     assert.match(appended[0].title, /catalog no longer serves/, 'says why: ' + appended[0].title);
-    assert.match(appended[0].title, /until you remove it/,
-        'names the one action left, which stays the operator\'s: ' + appended[0].title);
+    assert.match(appended[0].title, /deleted after 2026-11-16 unless you switch it back on/,
+        'names the prune day and the opt-in (D6): ' + appended[0].title);
+
+    appended.length = 0;
+    run({ delisted: '2026-11-02T20:00:00+00:00', delisted_prune_at: null,
+          enabled: true }, scell, ptChip, ptMsg);
+    assert.match(appended[0].title, /Kept because you switched it back on/,
+        'no prune pending = no deletion threat: ' + appended[0].title);
 
     appended.length = 0;
     run({ delisted: true }, scell, ptChip, ptMsg);   // no reason stamped
@@ -269,7 +276,7 @@ test('BUG1: the retired card renders the shipped chip text', () => {
 test('BUG1: the retirement strings exist in every locale', () => {
     const keys = ['uplift.patches.retired_chip', 'uplift.patches.retired_default',
                   'uplift.patches.retired_hint', 'uplift.patches.retired_toast',
-                  'uplift.se.ctx.reload_title'];
+                  'uplift.patches.retired_kept', 'uplift.se.ctx.reload_title'];
     const dir = path.join(__dirname, '..', 'omlx_uplift', 'locales');
     const en = JSON.parse(fs.readFileSync(path.join(dir, 'en.json'), 'utf8'));
     for (const k of keys) assert.ok(en[k], 'en.json missing ' + k);

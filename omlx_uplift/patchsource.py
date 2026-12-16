@@ -436,6 +436,17 @@ def applies_phrase(patch: dict) -> str:
     return "the next server restart"
 
 
+def _prune_day(patch: dict) -> str | None:
+    """YYYY-MM-DD from which a catalog sync deletes this retired row (D6),
+    or None when no prune is pending (not retired, switched back on,
+    adopted, or an unreadable stamp)."""
+    from . import curated as _curated
+    at = _curated.prune_at(patch)
+    if at is None or patch.get("enabled") or patch.get("curated_adopted"):
+        return None
+    return at.date().isoformat()
+
+
 def view(store, tree_root: str, keg: str | None) -> dict:
     """Manifest view + live verification snapshot for GET /patches."""
     manifest = store.load()
@@ -566,6 +577,8 @@ def view(store, tree_root: str, keg: str | None) -> dict:
             # Remove instead of an Enable that has no source behind it
             "delisted": p.get("delisted"),
             "delisted_reason": p.get("delisted_reason") or "",
+            # D6: the date the next catalog sync may delete it (while off)
+            "delisted_prune_at": _prune_day(p),
             # PAT-TABLE: checkbox + Manage state, computed server-side so
             # every surface (both boards, CLI view) reads one truth.
             # surfaces.*.checked = what the VANILLA / DEV boxes show;

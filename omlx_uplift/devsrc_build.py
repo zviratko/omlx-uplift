@@ -227,6 +227,11 @@ def _refresh_patch_sources(cfg: dict, res) -> dict:
                   + (" — store updated" if cs.get("ok") else " (sync had errors)"))
         for note in cs.get("notes", []):
             _ds._log.info("curated sync note: %s", note)
+        for pid, rep in sorted(cs["report"].items()):
+            if rep.get("sync") == "pruned":
+                _ds._emit(res, "out", "%s: retired on %s and still off after "
+                          "%d days - deleted" % (pid, rep["retired"][:10],
+                                                 _curated.PRUNE_AFTER_DAYS))
     except Exception as exc:                    # noqa: BLE001 — best-effort
         _ds._emit(res, "err", f"curated sync skipped: {exc}")
     if base_wt:

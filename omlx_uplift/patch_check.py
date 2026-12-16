@@ -262,11 +262,13 @@ def check_all(store, tree_root: str, dev_root=_DEV_ROOT_DEFAULT) -> dict:
                 # un-stamped), i.e. the fix silently undid itself.
                 to_retire.append(
                     (pid, "the catalog no longer serves this patch (HTTP 404)"))
+                from . import curated as _curated
                 reports[pid] = {"check": "delisted",
                                 "reason": "the catalog no longer serves this "
-                                          "patch (HTTP 404) - disabled; the "
-                                          "stored version stays until you "
-                                          "remove it"}
+                                          "patch (HTTP 404) - disabled; "
+                                          "deleted after %d days unless you "
+                                          "enable it"
+                                          % _curated.PRUNE_AFTER_DAYS}
                 continue
             reports[pid] = {"check": "error", "reason": result.get("reason"),
                             "files": _ps._ui_files(result)}
