@@ -84,9 +84,12 @@ def test_scheduler_finish_hook_credits_exact_tail(monkeypatch):
     import sys, types
     from omlx_uplift import decode_sampler, instrument
 
+    import time as _t
+    t_start = _t.monotonic() - 0.4      # the hook ends the interval at monotonic() now
+
     class Req:
         num_output_tokens = 100
-        generation_started_at = 50.0
+        generation_started_at = t_start
 
     class Scheduler:
         def __init__(self):
@@ -109,8 +112,9 @@ def test_scheduler_finish_hook_credits_exact_tail(monkeypatch):
     instrument.install_decode_finish_hook()
     sch = Scheduler()
     fresh.drain(now=100.0)
-    fresh.drain(now=100.0, channel="fast", mono=49.9)
+    fresh.drain(now=100.0, channel="fast", mono=t_start - 0.1)
     sch._cleanup_finished({"r1"})
     assert sch.cleaned == {"r1"}, "the real method still runs"
     assert abs(fresh.drain(now=105.0)[KEY_GENERATION_TOKENS] - 100 / 5.0) < 1e-9
-    assert ("m\x00r1" in fresh._rows) and fresh._closed and fresh._closed[0][0] == 50.0
+    assert "m\x00r1" in fresh._rows
+    assert fresh._closed and fresh._closed[0][0] == t_start
