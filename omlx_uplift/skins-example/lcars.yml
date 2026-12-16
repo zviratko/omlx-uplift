@@ -241,7 +241,16 @@ css: |-
      card's console colour. The title bar is pulled left over the side bar
      and rounds its top-left corner with the SAME radius as the card, so bar
      and title read as one bent shape; a small concave fillet (h2::after)
-     makes the inside bend. No overflow clipping: card menus stay free. */
+     makes the inside bend. No overflow clipping: card menus stay free.
+     Spacing: the engine's 2px grid margin is invisible on black glass, so
+     the crate widens it to 6px per side (12px between cards). GridStack
+     reads --gs-item-margin-* off #grid, and the card title pulls up and
+     left by the same vars, so the elbow stays glued to its title bar. */
+  #grid {
+      --gs-item-margin-top: 6px; --gs-item-margin-bottom: 6px;
+      --gs-item-margin-left: 6px; --gs-item-margin-right: 6px;
+  }
+  #pages .card { margin-bottom: 8px; }
   .card { --lc: #ff9900; }
   #grid .card:nth-child(5n+2), #pages .card:nth-of-type(5n+2) { --lc: #b366ff; }
   #grid .card:nth-child(5n+3), #pages .card:nth-of-type(5n+3) { --lc: #6680ff; }
