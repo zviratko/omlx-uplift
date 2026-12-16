@@ -180,3 +180,38 @@ test('no crate hangs its glow on the logo-dot icon pseudo (the icon would blink 
         assert.doesNotMatch(y, /\.logo \.dot(\.bad)?::after/, f);
     }
 });
+
+/* LOAD-1: html[data-load] levels for skins */
+test('loadLevel: idle is 0, levels follow the share of the peak', () => {
+    const now = 1e12;
+    assert.equal(C.loadLevel(0, 0, null, now).level, 0);
+    const peak = { gen: 100, prefill: 1000, t: now };
+    assert.equal(C.loadLevel(10, 0, peak, now).level, 1);
+    assert.equal(C.loadLevel(30, 0, peak, now).level, 2);
+    assert.equal(C.loadLevel(60, 0, peak, now).level, 3);
+    assert.equal(C.loadLevel(90, 0, peak, now).level, 4);
+    // prefill counts too: the stronger of the two wins
+    assert.equal(C.loadLevel(10, 900, peak, now).level, 4);
+});
+
+test('loadLevel: the peak rises with what is seen, floors guard a first tiny request', () => {
+    const now = 1e12;
+    const r = C.loadLevel(4, 0, null, now);
+    assert.equal(r.peak.gen, C.LOAD_PEAK_FLOOR.gen);
+    assert.equal(r.level, 1, '4 tok/s against the 20 tok/s floor is not flat out');
+    const r2 = C.loadLevel(150, 0, { gen: 100, prefill: 300, t: now }, now);
+    assert.equal(r2.peak.gen, 150);
+    assert.equal(r2.level, 4);
+});
+
+test('loadLevel: the peak halves in 24 h', () => {
+    const t0 = 1e12, day = 24 * 3600 * 1000;
+    const r = C.loadLevel(1, 0, { gen: 200, prefill: 300, t: t0 }, t0 + day);
+    assert.ok(Math.abs(r.peak.gen - 100) < 1e-9);
+});
+
+test('the board writes data-load from the stats render', () => {
+    const src = fs.readFileSync(path.join(STATIC, 'uplift.js'), 'utf8');
+    assert.match(src, /recordThroughputSample\(s\);\n\s*updateLoadLevel\(s\);/);
+    assert.match(src, /de\.dataset\.load !== String\(r\.level\)/);
+});

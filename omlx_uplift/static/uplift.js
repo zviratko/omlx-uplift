@@ -2336,6 +2336,39 @@ const counters = {};
    uplift's mirror of the classic Active/Waiting footer. */
 const AVG5_WINDOW_MS = 5 * 60 * 1000;
 const avg5Samples = [];
+function liveRates(s) {
+    let gen = 0, prefill = 0;
+    for (const m of (s.models || [])) {
+        for (const g of (m.generating || [])) gen += g.tps || 0;
+        for (const p of (m.prefilling || [])) prefill += p.speed || 0;
+    }
+    return { gen, prefill };
+}
+/* LOAD-1: html[data-load] 0..4 for skins (C.loadLevel). Rates are averaged
+   over the last 3 samples so one gap between requests does not flicker the
+   level; the peak is kept in localStorage (written at most every 30 s) so
+   it survives a reload. The attribute is written only when it changes. */
+const LOAD_PEAK_KEY = 'omlx-uplift-load-peak';
+const loadWin = [];
+let loadPeak = null, loadPeakSaved = 0;
+function updateLoadLevel(s) {
+    loadWin.push(liveRates(s));
+    if (loadWin.length > 3) loadWin.shift();
+    const gen = loadWin.reduce((a, x) => a + x.gen, 0) / loadWin.length;
+    const prefill = loadWin.reduce((a, x) => a + x.prefill, 0) / loadWin.length;
+    if (loadPeak === null) {
+        try { loadPeak = JSON.parse(localStorage.getItem(LOAD_PEAK_KEY)); } catch (_) { loadPeak = null; }
+    }
+    const now = Date.now();
+    const r = C.loadLevel(gen, prefill, loadPeak, now);
+    loadPeak = r.peak;
+    if (now - loadPeakSaved > 30000) {
+        loadPeakSaved = now;
+        try { localStorage.setItem(LOAD_PEAK_KEY, JSON.stringify(loadPeak)); } catch (_) { /* storage may be denied */ }
+    }
+    const de = document.documentElement;
+    if (de.dataset.load !== String(r.level)) de.dataset.load = String(r.level);
+}
 function recordThroughputSample(s) {
     let gen = 0, prefill = 0;
     for (const m of (s.models || [])) {
@@ -2460,6 +2493,7 @@ function render(s) {
     $('v-active2').textContent = s.active !== null ? String(s.active) : '—';
     $('v-waiting2').textContent = s.waiting !== null ? String(s.waiting) : '—';
     $('v-avg5m').textContent = recordThroughputSample(s);
+    updateLoadLevel(s);
 
     const dot = $('status-dot');
     dot.classList.toggle('bad', s.pressure === 'hard');

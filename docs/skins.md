@@ -163,6 +163,14 @@ You can leave `@keyframes` blocks ungated, as long as the *selectors that
 apply the animation* are gated. Uplift shows an advisory warning in the skin
 listing if you miss one (it will not block the skin from loading).
 
+**Load.** The board sets `html[data-load]` to `0` (idle) up to `4` (flat
+out) from the live generation and prefill rates, each measured against the
+best this board has seen lately. Use it to make a skin react to work,
+for example `html[data-load="4"] .card { ... }`. The level changes at most
+once per second and only when it really moves, so selectors on it are
+cheap. It is state, not motion: it stays set with motion off, so gate any
+animation you hang on it as usual. MAGI is the worked example.
+
 **Size caps.** Crate ≤ 1 MB, single resource ≤ 512 KB, extracted working
 copy ≤ 8 MB.
 

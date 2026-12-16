@@ -537,6 +537,27 @@ function resolveTheme(prefs, opts) {
     if (Object.prototype.hasOwnProperty.call(RETIRED_THEMES, base)) t = RETIRED_THEMES[base];
     return t;
 }
+/* LOAD-1 (user 2026-12-16, MAGI "like the angel x magi invasion battle"):
+   a skin hook for how hard the server works right now. The board sets
+   html[data-load] to 0 (idle) .. 4 (flat out) from the live generation and
+   prefill rates, each relative to the best this board has seen (a peak
+   that halves every 24 h, with floors so a first tiny request does not
+   read as flat out). Discrete levels, so a skin's CSS only recalculates
+   when the level actually changes. Pure: the caller keeps the peak. */
+const LOAD_PEAK_FLOOR = { gen: 20, prefill: 300 };
+const LOAD_PEAK_HALF_LIFE_MS = 24 * 3600 * 1000;
+function loadLevel(gen, prefill, peak, now) {
+    const g0 = Number.isFinite(gen) && gen > 0 ? gen : 0;
+    const p0 = Number.isFinite(prefill) && prefill > 0 ? prefill : 0;
+    const pk = peak && typeof peak === 'object' ? peak : {};
+    const age = Number.isFinite(pk.t) ? Math.max(0, now - pk.t) : 0;
+    const k = Math.pow(0.5, age / LOAD_PEAK_HALF_LIFE_MS);
+    const pg = Math.max(LOAD_PEAK_FLOOR.gen, (Number.isFinite(pk.gen) ? pk.gen : 0) * k, g0);
+    const pp = Math.max(LOAD_PEAK_FLOOR.prefill, (Number.isFinite(pk.prefill) ? pk.prefill : 0) * k, p0);
+    const r = Math.max(g0 / pg, p0 / pp);
+    const level = (g0 === 0 && p0 === 0) ? 0 : r < 0.25 ? 1 : r < 0.5 ? 2 : r < 0.8 ? 3 : 4;
+    return { level, peak: { gen: pg, prefill: pp, t: now } };
+}
 function loadPrefs(storage) {
     let p = {};
     try { p = JSON.parse(storage.getItem(PREFS_KEY)) || {}; } catch (_) { /* storage may be denied */ }
@@ -729,6 +750,7 @@ return { num, r, normalize, modelState, appendSample, pruneOlderThan, eventsBetw
          setLocale, getLocale, t, tf,
          PREFS_KEY, SKIN_DIR_KEY, PREFS_DEFAULTS, THEMES, SKIN_NAME_RE, loadPrefs, savePrefs,
          NIGHT_SKIN, RETIRED_THEMES, SEASON_SKIN, seasonKey, seasonForced, skinBase, resolveTheme,
+         LOAD_PEAK_FLOOR, loadLevel,
          LAYOUT_KEY, LAYOUT_DEFAULTS, LAYOUT_WINDOWS, LAYOUT_INTERVALS, LAYOUT_PERCENTILES, LAYOUT_SMOOTHES,
          EXPLORE_METRICS, EXPLORE_KEYS, metricBlockId, blockMetricKey, loadLayout, saveLayout, clampSpan,
          fmtCompact, fmtBytes, fmtDuration, fmtNumber, errorText };
