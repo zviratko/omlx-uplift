@@ -5,8 +5,7 @@ fonts, icons, optional webfonts, and custom CSS. You do not need Python,
 JavaScript, a rebuild, or a server restart. Drop the file into your skins
 directory and refresh the dashboard to pick it up.
 
-Skins are *additive*: they never replace the built-in themes, and a broken
-skin never breaks the page (see [Failure posture](#failure-posture)).
+Every entry in the theme picker is a skin crate: Day (`light.yml`), Night (`night-watch.yml`) and Enhanced (`enhanced.yml`) ship in the package like all the others, so you can copy any of them as a starting point. Under every skin sits one plain dark base, which also paints when a skin is missing. A broken skin never breaks the page (see [Failure posture](#failure-posture)).
 
 ## Where skins live
 

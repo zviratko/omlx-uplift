@@ -1,0 +1,51 @@
+# Uplift skin crate - Enhanced, the house high-contrast theme.
+# THEME-CRATES (user 2026-12-16: "why are skins and themes treated
+# differently? ... why should they work differently?"): Enhanced used to be
+# a [data-theme="enhanced"] block inside uplift.css. It is now a crate like
+# every other picker entry; the picker's Enhanced row picks it by its base
+# name 'enhanced', so a saved 'enhanced' keeps working. The rules below are
+# the old engine block verbatim. Each rule keeps the old weight: ':root'
+# replaces the [data-theme="enhanced"] prefix (one pseudo-class = one
+# attribute), so hover and focus rules win or lose exactly as before.
+skin_version: 1
+label: "Enhanced"
+classic:            # embedded classic pages: dark + enhanced readability,
+  theme: dark       # in their own colours
+  enhanced: true
+  colors: false
+tokens:
+  bg: "#000000"         # pure black, maximum contrast
+  card: "#000000"
+  row2: "#161616"       # alternating row shade on black
+  field: "#161616"      # input well on black, outlined by --edge
+  panel: "#161616"      # header band shade on black
+  edge: "#6a6a6a"
+  ink: "#ffffff"
+  dim: "#c9c4ba"
+  accent: "#ffb830"
+  chart-1: "#ffffff"
+  chart-2: "#ffb830"
+  grid: "#4a4a4a"
+  heat: "#ffb830"
+  frame: "#ffffff"
+  bad: "#ff5f5f"
+  # dark grounds need a brighter header red (AA) + a dim, darker edge ring
+  hdr-ink: "#ff5c5c"
+  hdr-edge: "#6e2a30"
+  hdr-hover: "#3a1418"
+  hdr-weight: "700"
+css: |-
+  html { color-scheme: dark; }
+  /* the institution strip is the grey edge on dark grounds, not red */
+  :root body::before { background: var(--edge); }
+  :root .state-ok { color: #7dffa0; }
+  :root .admin-table .settings-box { background: #0a0a0a; border-color: #8a8a8a; }
+  :root .modal.nasa .row.buttons button.danger { color: #ff5f5f; border-color: #ff5f5f; }
+  /* no :root here: the old rule lost to the later '.admin-table .act.danger'
+     (Models tab, grey until hover), and at this weight it still does. Its
+     hover now takes the engine's readable ink-on-red instead of the old
+     red-on-red. */
+  .se-btn.danger { color: #ff5f5f; border-color: #ff5f5f; }
+  :root .admin-table .lamp.on { background: #7dffa0; border-color: #7dffa0;
+      color: #02120a; box-shadow: 0 0 8px rgba(125, 255, 160, 0.55); }
+  :root .admin-table .lsw-seg.on { background: #7dffa0; color: #02120a; }

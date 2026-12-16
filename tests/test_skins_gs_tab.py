@@ -94,7 +94,9 @@ def builtin_theme_tokens():
         if d:
             blocks.append((names, d))
     out = {}
-    for name in ("dark", "light", "enhanced"):
+    # THEME-CRATES (user 2026-12-16): Day and Enhanced are crates now; the
+    # engine keeps only the dark base, which is what every crate sits on.
+    for name in ("dark",):
         t = dict(FALLBACK)
         for names, d in blocks:
             if name in names or 'root' in names:
@@ -109,11 +111,9 @@ def crate_surfaces():
     for p in sorted(glob.glob(os.path.join(CRATE_DIR, "*.yml"))):
         meta, reason = skins.parse_crate(open(p, "rb").read())
         assert not reason, (p, reason)
-        classic = meta.get("classic") or {}
-        base = b["light"] if classic.get("theme") == "light" else b["dark"]
-        if classic.get("enhanced"):
-            base = b["enhanced"]
-        t = dict(base)
+        # a crate's data-theme is its own dir, so no theme block matches:
+        # undeclared tokens come from the dark base, whatever classic says
+        t = dict(b["dark"])
         t.update({k: v for k, v in (meta.get("tokens") or {}).items()
                   if k in ("bg", "ink", "dim", "accent", "red",
                            "gs-tab", "gs-tab-ink")})

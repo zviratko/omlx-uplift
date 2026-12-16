@@ -920,14 +920,15 @@ document.addEventListener('keydown', e => {
 /* THEME-UNIFY: what the board paints NOW (C.resolveTheme: auto, Night ->
    night-watch, retired crates, the christmas window). Once the skins
    listing has resolved, a forced skin that is not there falls back: the
-   season to the user's own choice, night-watch to the built-in dark. */
+   season to the user's own choice, a fixed-row crate (Day, Night,
+   Enhanced) to the built-in dark. */
 function themeSelection() {
     const opts = { now: new Date(), dark: matchMedia('(prefers-color-scheme: dark)').matches };
     let sel = C.resolveTheme(prefs, opts);
     if (!skinsLoaded || C.THEMES.includes(sel) || skinLookup(sel)) return sel;
     if (sel === C.SEASON_SKIN && C.seasonForced(prefs, opts.now))
         sel = C.resolveTheme(Object.assign({}, prefs, { seasonOff: C.seasonKey(opts.now) }), opts);
-    if (C.skinBase(sel) === C.NIGHT_SKIN && !skinLookup(sel)) sel = 'dark';
+    if (C.PICKER_SKINS.includes(C.skinBase(sel)) && !skinLookup(sel)) sel = 'dark';
     return sel;
 }
 /* The entry the picker marks: the forced season skin, else the saved pick
@@ -1226,10 +1227,10 @@ function renderSkinsMenu() {
     const menu = $('dd-theme-menu');
     menu.querySelectorAll('.skin-entry,.skin-sep').forEach(n => n.remove());
     // THEME-UNIFY (user 2026-12-16): ONE list. Auto/Day/Night/Enhanced are
-    // the static rows on top; the newest night-watch IS the Night row, so it
-    // is not listed twice.
+    // the static rows on top; the newest light / night-watch / enhanced
+    // crates ARE those rows (C.PICKER_SKINS), so they are not listed twice.
     const all = [...SKINS.values()]
-        .filter(e => e.stale || C.skinBase(e.name) !== C.NIGHT_SKIN)
+        .filter(e => e.stale || !C.PICKER_SKINS.includes(C.skinBase(e.name)))
         .sort((a, b) => {
             const ba = C.skinBase(a.name), bb = C.skinBase(b.name);
             return ba < bb ? -1 : ba > bb ? 1 : b.ts - a.ts;   // base, then newest first

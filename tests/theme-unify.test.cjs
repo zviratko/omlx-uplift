@@ -92,7 +92,7 @@ test('picker: one list - no "Skins" heading, night-watch not listed twice, no Co
     const a = src.indexOf('function renderSkinsMenu()');
     const fn = src.slice(a, src.indexOf('\n}\n', a) + 2);
     assert.doesNotMatch(fn, /skins_heading/);
-    assert.match(fn, /C\.skinBase\(e\.name\) !== C\.NIGHT_SKIN/);
+    assert.match(fn, /!C\.PICKER_SKINS\.includes\(C\.skinBase\(e\.name\)\)/);
     assert.doesNotMatch(fn, /cockpit/);
     const css = fs.readFileSync(path.join(STATIC, 'uplift.css'), 'utf8');
     assert.doesNotMatch(css, /data-theme="cockpit"/);
@@ -216,4 +216,28 @@ test('the board writes data-load from the live columns, snapshot as fallback', (
     assert.match(src, /if \(paintLiveRates\(\)\) return;\n\s*\$\('v-avg5m'\)\.textContent = snapTxt;\n\s*updateLoadLevel\(s\);/);
     assert.match(src, /livefeed\.onFrame\(paintLiveRates\)/);
     assert.match(src, /de\.dataset\.load !== String\(r\.level\)/);
+});
+
+/* THEME-CRATES (user 2026-12-16: "why are skins and themes treated
+   differently? ... why should they work differently?"): Day and Enhanced
+   are crates like Night. The engine keeps only 'auto' (a choice) and
+   'dark' (the base paint and fallback). */
+test('THEME-CRATES: Day and Enhanced ship as crates, the engine keeps only dark', () => {
+    const C = require('../omlx_uplift/static/core.js');
+    assert.deepEqual(C.THEMES, ['auto', 'dark']);
+    assert.deepEqual(C.PICKER_SKINS, ['light', 'night-watch', 'enhanced']);
+    const crates = fs.readdirSync(path.join(__dirname, '..', 'omlx_uplift', 'skins-example'));
+    for (const n of ['light.yml', 'night-watch.yml', 'enhanced.yml']) assert.ok(crates.includes(n), n);
+    const css = fs.readFileSync(path.join(STATIC, 'uplift.css'), 'utf8');
+    assert.doesNotMatch(css, /data-theme="(light|enhanced)"/, 'no theme block may stay in the engine');
+    // a saved pick keeps working: it is the crate's base name
+    const now = new Date(2026, 5, 1);
+    assert.equal(C.resolveTheme({ theme: 'light' }, { now }), 'light');
+    assert.equal(C.resolveTheme({ theme: 'enhanced' }, { now }), 'enhanced');
+    assert.equal(C.resolveTheme({ theme: 'auto' }, { now, dark: false }), 'light');
+});
+
+test('THEME-CRATES: a missing fixed-row crate paints the built-in dark', () => {
+    const src = fs.readFileSync(path.join(STATIC, 'uplift.js'), 'utf8');
+    assert.match(src, /C\.PICKER_SKINS\.includes\(C\.skinBase\(sel\)\) && !skinLookup\(sel\)\) sel = 'dark'/);
 });

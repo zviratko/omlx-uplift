@@ -1,0 +1,48 @@
+# Uplift skin crate - Day, the house light theme.
+# THEME-CRATES (user 2026-12-16: "why are skins and themes treated
+# differently? ... why should they work differently?"): Day used to be a
+# [data-theme="light"] block inside uplift.css. It is now a crate like every
+# other picker entry; the picker's Day row picks it by its base name
+# 'light', so a saved 'light' keeps working. The rules below are the old
+# engine block verbatim. Each rule keeps the old weight: ':root' replaces
+# the [data-theme="light"] prefix (one pseudo-class = one attribute), so
+# hover and focus rules win or lose exactly as before.
+skin_version: 1
+label: "Day"
+classic:            # embedded classic pages keep their own light palette
+  theme: light
+  enhanced: false
+  colors: false
+tokens:
+  bg: "#ffffff"         # round 7 item 6: clean white, beige felt dull
+  card: "#ffffff"
+  row2: "#f2f2f2"       # alternating row shade on white
+  field: "#ffffff"      # raised white input well
+  panel: "#f2f2f2"      # header band shade
+  edge: "#767268"       # NASA warm gray
+  ink: "#0b0b0b"
+  dim: "#767268"        # AA on white
+  accent: "#c9243b"     # red lives on light grounds
+  chart-1: "#0b0b0b"
+  chart-2: "#c9243b"
+  grid: "#d5d5d5"
+  heat: "#c9243b"
+  frame: "#767268"
+  red: "#c9243b"
+  bad: "#c9243b"
+css: |-
+  html { color-scheme: light; }
+  :root .se-ee-note { color: #92400e; }
+  /* type badges: the dark-tuned pastels fail AA on white */
+  :root .admin-table .typebadge.t-vlm { border-color: #1f56b0; color: #1f56b0; }
+  :root .admin-table .typebadge.t-embed { border-color: #6d3a96; color: #6d3a96; }
+  :root .admin-table .typebadge.t-tpl { border-color: #1d7a56; color: #1d7a56; }
+  :root .admin-table .schip.on { border-color: var(--red); color: var(--red); }
+  :root .warn-text { color: var(--red) !important; }
+  :root .urow.settings .uname small { color: #4a463e; }  /* AA on light rows */
+  /* lit lamps: the bright --lamp-on green is unreadable on white */
+  :root .admin-table .lamp.on { background: #0a6b2c; border-color: #0a6b2c; color: #ffffff; }
+  :root .admin-table .lsw-seg.on { background: #0a6b2c; color: #ffffff; }
+  :root .se-btn.act.edit:hover { color: #fff; }
+  :root .urow.settings input,
+  :root .urow.settings select { border-color: var(--ink); }

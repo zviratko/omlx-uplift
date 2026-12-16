@@ -84,45 +84,13 @@
        (deep-chat) reads this same knob with zero JS. */
     --radius: 0px;
 }
-[data-theme="light"] {
-    --bg: #ffffff;              /* round 7 item 6: clean white, beige felt dull */
-    --card: #ffffff;
-    --row2: #f2f2f2;            /* alternating row shade on white */
-    --field: #ffffff;           /* raised white input well */
-    --panel: #f2f2f2;           /* header band shade */
-    --edge: #767268;            /* NASA warm gray */
-    --ink: #0b0b0b;
-    --dim: #767268;             /* AA on white */
-    --accent: #c9243b;          /* red lives on light grounds */
-    --chart-1: #0b0b0b;
-    --chart-2: #c9243b;
-    --grid: #d5d5d5;
-    --heat: #c9243b;
-    --frame: #767268;
-    --red: #c9243b;             /* DELETE cover rail (defined in :root; explicit per theme) */
-    --bad: #c9243b;
-}
-[data-theme="enhanced"] {
-    --bg: #000000;              /* pure black, maximum contrast */
-    --card: #000000;
-    --row2: #161616;            /* alternating row shade on black */
-    --field: #161616;           /* input well on black, outlined by --edge */
-    --panel: #161616;           /* header band shade on black */
-    --edge: #6a6a6a;
-    --ink: #ffffff;
-    --dim: #c9c4ba;
-    --accent: #ffb830;
-    --chart-1: #ffffff;
-    --chart-2: #ffb830;
-    --grid: #4a4a4a;
-    --heat: #ffb830;
-    --frame: #ffffff;
-    --bad: #ff5f5f;
-}
+/* THEME-CRATES (user 2026-12-16): Day and Enhanced are skin crates like
+   every other picker entry (skins-example/light.yml, enhanced.yml). The
+   engine keeps only the dark base above: the paint under any skin while
+   its sheet loads, and the fallback when a crate is missing. */
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html { color-scheme: dark; }
-html[data-theme="light"] { color-scheme: light; }
 
 body {
     background: var(--bg);
@@ -136,7 +104,7 @@ body::before {
     content: ""; display: block; height: 4px; background: var(--red);
     position: fixed; top: 0; left: 0; right: 0; z-index: 60;
 }
-[data-theme="dark"] body::before, [data-theme="enhanced"] body::before,
+[data-theme="dark"] body::before,
 :root:not([data-theme]) body::before { background: var(--edge); }
 .logo {
     font: 500 16px/1 var(--sans); letter-spacing: 0.02em; text-transform: uppercase;
@@ -308,12 +276,12 @@ header.top .tabs a, header.top .dd-btn { padding: 9px 6px; }
    page ground in EVERY theme (day: red on white; night/enhanced: red on
    black; skins set their own). --hdr-ink is the token.
    Scoped to header.top so body text stays readable. */
-:root, [data-theme="light"] {
+:root {
     --hdr-ink: #c9243b; --hdr-edge: #e8b6bf; --hdr-hover: #fde8eb;
     --hdr-weight: 700;
 }
 /* dark grounds need a brighter red (AA) + a dim, darker edge ring */
-[data-theme="dark"], [data-theme="enhanced"] {
+[data-theme="dark"] {
     --hdr-ink: #ff5c5c; --hdr-edge: #6e2a30; --hdr-hover: #3a1418;
     --hdr-weight: 700;
 }
@@ -938,7 +906,6 @@ main.grid-stack > .grid-stack-item > .grid-stack-item-content > .card-frame.fill
     border-bottom: 1px solid var(--edge); }
 /* UP-18 (3): classic's amber 'managed by the external engine' section note */
 .se-ee-note { margin: 0 0 10px; font-size: 12px; color: #b45309; }
-[data-theme="light"] .se-ee-note { color: #92400e; }
 .se-subhead:first-child { margin-top: 0; }
 /* section boxes are paged by the rail: hidden must beat any display rule */
 .modal.editor .se-box[hidden] { display: none; }
@@ -1299,8 +1266,6 @@ header.top nav.tabs > .dd:last-child > .dd-btn { border-right: 0; }
 .admin-table .typebadge.t-vlm   { border-color: var(--type-vlm); color: var(--type-vlm); }
 .admin-table .typebadge.t-embed { border-color: var(--type-embed); color: var(--type-embed); }
 .admin-table .typebadge.t-none  { border-color: var(--edge); color: var(--dim); }
-[data-theme="light"] .admin-table .typebadge.t-vlm { border-color: #1f56b0; color: #1f56b0; }
-[data-theme="light"] .admin-table .typebadge.t-embed { border-color: #6d3a96; color: #6d3a96; }
 .admin-table .urow.head.admin .head-left {
     display: flex;
     gap: 14px;
@@ -1436,7 +1401,6 @@ header.top nav.tabs > .dd:last-child > .dd-btn { border-right: 0; }
 .t2 { color: var(--accent) !important; -webkit-text-fill-color: currentColor; }
 .dim { color: var(--dim); }
 .state-ok { color: var(--ink); }
-[data-theme="enhanced"] .state-ok { color: #7dffa0; }
 
 /* ---- Navbar dropdowns (signage style: same strip, caret marks the menu) -- */
 .dd { position: relative; display: inline-flex; }
@@ -1582,14 +1546,12 @@ header.top nav.tabs > .dd:last-child > .dd-btn { border-right: 0; }
     display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end;
     background: var(--field); border: 1px solid var(--dim); padding: 4px 6px; min-width: 0;
 }
-[data-theme="enhanced"] .admin-table .settings-box { background: #0a0a0a; border-color: #8a8a8a; }
 .admin-table .schip {
     font: 400 9px/1 var(--mono); letter-spacing: 0.06em;
     border: 1px solid var(--dim); color: var(--dim); padding: 3px 5px;
     white-space: nowrap;
 }
 .admin-table .schip.on { border-color: var(--accent); color: var(--accent); }
-[data-theme="light"] .admin-table .schip.on { border-color: var(--red); color: var(--red); }
 /* R10-13: TRUST REMOTE CODE lit red when enabled — the scary flag */
 .admin-table .schip.danger { border-color: var(--red); color: var(--red); }
 .admin-table .rowacts {
@@ -1759,14 +1721,12 @@ section.card[data-id^="met-"] h2 > span[data-i18n] { cursor: zoom-in; }
 }
 .modal.nasa .row.buttons button:hover { background: var(--ink); color: var(--bg); }
 .modal.nasa .row.buttons button.danger { border-color: var(--red); color: var(--red); }
-[data-theme="enhanced"] .modal.nasa .row.buttons button.danger { color: #ff5f5f; border-color: #ff5f5f; }
 .modal.nasa .row.buttons button.danger:hover { background: var(--red); color: #fff; }
 .se-btn.danger {
     border-color: var(--red);
     color: var(--red);
 }
 
-[data-theme="enhanced"] .se-btn.danger { color: #ff5f5f; border-color: #ff5f5f; }
 
 /* ---- Quantizer / uploader forms (WIDE-QA 2026-11-01) -------------------
    A capped named-area well: label/control/hint stacks land on one row
@@ -1856,7 +1816,6 @@ section.card[data-id^="met-"] h2 > span[data-i18n] { cursor: zoom-in; }
 .qz-toggle button + button { border-left: 0; }
 .qz-toggle button.on { background: var(--ink); color: var(--bg); }
 .warn-text { color: var(--accent) !important; }
-[data-theme="light"] .warn-text { color: var(--red) !important; }
 .qz-inline { display: flex; gap: 8px; align-items: center; width: 100%; }
 .qz-inline input { flex: 1; min-width: 0; }
 /* uploader model list: capped so the row band does not span the page */
@@ -1977,7 +1936,6 @@ section[data-id="about-page"] .card-body { max-width: 1180px; margin-inline: aut
    description flow) — 13px tall, 7.5px caps. */
 .urow.settings .rqchip { height: 13px; padding: 0 4px; margin-top: 2px;
     font-size: 7.5px; }
-[data-theme="light"] .urow.settings .uname small { color: #4a463e; }  /* AA on beige rows */
 /* ---- Cockpit lamps: every row shows PINNED / DEFAULT / FAV; lit = active
    (green), unlit = grey inactive. Clicking a lamp toggles the property. ---- */
 .admin-table .lamp {
@@ -1998,9 +1956,6 @@ section[data-id="about-page"] .card-body { max-width: 1180px; margin-inline: aut
    unreadable). Glow marks powered instruments on dark themes. */
 .admin-table .lamp:hover { border-color: var(--ink); color: var(--ink); }
 .admin-table .lamp.on { background: var(--lamp-on); border-color: var(--lamp-on); color: var(--lamp-on-ink); }
-[data-theme="light"] .admin-table .lamp.on { background: #0a6b2c; border-color: #0a6b2c; color: #ffffff; }
-[data-theme="enhanced"] .admin-table .lamp.on { background: #7dffa0; border-color: #7dffa0;
-    color: #02120a; box-shadow: 0 0 8px rgba(125, 255, 160, 0.55); }
 .admin-table .lampstack { display: flex; flex-direction: column; gap: 3px;
     flex: 0 0 auto; margin-right: auto; }
 .admin-table .lampstack.inline { flex-direction: row; gap: 4px; margin-right: 0; }
@@ -2033,14 +1988,12 @@ section[data-id="about-page"] .card-body { max-width: 1180px; margin-inline: aut
 /* HIDE/SHOW/EDIT = amber instrument accent (per-theme token, not a literal) */
 .se-btn.act.edit { border-color: var(--accent); color: var(--accent); }
 .se-btn.act.edit:hover { background: var(--accent); color: var(--bg); }
-[data-theme="light"] .se-btn.act.edit:hover { color: #fff; }
 /* alias line: fixed left label block (name + copy, EDIT under it); chips go
    into a right-aligned box beside it — never below the alias name */
 /* round 5 item 5: template rows are slim model rows */
 .admin-table .urow.tpl { padding: 4px 2px; }
 .admin-table .urow.tpl .se-btn.act { height: 18px; padding: 0 6px; font-size: 9px; }
 .admin-table .typebadge.t-tpl { border-color: var(--type-tpl); color: var(--type-tpl); }
-[data-theme="light"] .admin-table .typebadge.t-tpl { border-color: #1d7a56; color: #1d7a56; }
 /* round 5: alias/profile label lives in a left column (name, copy, EDIT
    stacked — EDIT below the name), diff chips stay right-aligned beside it;
    the whole line keeps a fixed 2-row height until "and X more" opens */
@@ -2075,8 +2028,6 @@ section[data-id="about-page"] .card-body { max-width: 1180px; margin-inline: aut
 .admin-table .lsw-seg + .lsw-seg { border-left: 1px solid var(--edge); }
 .admin-table .lsw-seg.on { background: var(--lamp-on); color: var(--lamp-on-ink); }
 .admin-table .lsw-seg.lit { color: var(--ink); }
-[data-theme="light"] .admin-table .lsw-seg.on { background: #0a6b2c; color: #ffffff; }
-[data-theme="enhanced"] .admin-table .lsw-seg.on { background: #7dffa0; color: #02120a; }
 .admin-table .lsw-seg.load { color: var(--accent); min-width: 82px; }
 .admin-table .lsw-seg:disabled { cursor: default; }
 /* row action buttons: uniform geometry, danger deletes red like the classic
@@ -2129,8 +2080,6 @@ section[data-id="about-page"] .card-body { max-width: 1180px; margin-inline: aut
     font: 400 11px/1.4 var(--mono); color: var(--ink);
     background-color: var(--field); border: 1px solid var(--edge);
     padding: 6px 8px; min-width: 96px; border-radius: var(--radius); }
-[data-theme="light"] .urow.settings input,
-[data-theme="light"] .urow.settings select { border-color: var(--ink); }
 .urow.settings select option { background: var(--field); color: var(--ink); }
 .urow.settings input:hover, .urow.settings select:hover { border-color: var(--dim); }
 .urow.settings input:focus, .urow.settings select:focus { border-color: var(--ink); outline: none; }

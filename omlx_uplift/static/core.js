@@ -486,7 +486,11 @@ const SKIN_DIR_KEY = 'omlx-uplift-skin-dir';
    any skin selection takes). 'auto' stays a pickable option in the
    theme menu. */
 const PREFS_DEFAULTS = { theme: 'discovery-one', motion: 'auto', intervalMs: 1000, dense: false };
-const THEMES = ['auto', 'light', 'dark', 'enhanced'];
+/* THEME-CRATES (user 2026-12-16: "why should they work differently?"):
+   the only built-ins left are 'auto' (a choice, not a paint) and 'dark'
+   (the engine base under every skin, and the fallback). Day ('light')
+   and Enhanced are crates now, picked by base name like any skin. */
+const THEMES = ['auto', 'dark'];
 // Skin system: prefs.theme may also store a user-skin selection — base name
 // ('night', follows newest version) or pinned 'night-<10-digit mtime>'.
 // The optional '.bundled-' prefix marks engine-unpacked skins shipped in
@@ -501,6 +505,12 @@ const SKIN_NAME_RE = /^(?:\.bundled-)?[a-z0-9][a-z0-9-]*(-\d{10})?$/;
    The built-in Cockpit went too (user 2026-12-16: "looks close to
    discovery one"): a saved 'cockpit' paints Discovery One. */
 const NIGHT_SKIN = 'night-watch';
+/* The crates behind the picker's fixed rows (Day, Night, Enhanced): they
+   are not listed again in the A-Z skin list, and a missing one paints
+   the built-in dark. */
+const DAY_SKIN = 'light';
+const ENHANCED_SKIN = 'enhanced';
+const PICKER_SKINS = [DAY_SKIN, NIGHT_SKIN, ENHANCED_SKIN];
 const RETIRED_THEMES = { dark: NIGHT_SKIN, 'monitor-83': 'magi', artelight: 'aperture',
                          cockpit: 'discovery-one' };
 /* XMAS-1 (user 2026-12-16): on 23-25 December (local date) the christmas
@@ -532,7 +542,7 @@ function resolveTheme(prefs, opts) {
     const o = opts || {};
     let t = (prefs && prefs.theme) || 'auto';
     if (seasonForced(prefs, o.now)) t = SEASON_SKIN;
-    if (t === 'auto') t = o.dark ? NIGHT_SKIN : 'light';
+    if (t === 'auto') t = o.dark ? NIGHT_SKIN : DAY_SKIN;
     const base = skinBase(t);
     if (Object.prototype.hasOwnProperty.call(RETIRED_THEMES, base)) t = RETIRED_THEMES[base];
     return t;
@@ -808,7 +818,7 @@ return { num, r, normalize, modelState, appendSample, pruneOlderThan, eventsBetw
          createRequestTracker, percentile, mean, mergeHistory, movingAverage, smoothKey,
          setLocale, getLocale, t, tf,
          PREFS_KEY, SKIN_DIR_KEY, PREFS_DEFAULTS, THEMES, SKIN_NAME_RE, loadPrefs, savePrefs,
-         NIGHT_SKIN, RETIRED_THEMES, SEASON_SKIN, seasonKey, seasonForced, skinBase, resolveTheme,
+         NIGHT_SKIN, DAY_SKIN, ENHANCED_SKIN, PICKER_SKINS, RETIRED_THEMES, SEASON_SKIN, seasonKey, seasonForced, skinBase, resolveTheme,
          LOAD_PEAK_FLOOR, loadLevel, liveMeanNonZero, liveRateNow, liveIntegral,
          liveRateWhileBusy,
          LAYOUT_KEY, LAYOUT_DEFAULTS, LAYOUT_WINDOWS, LAYOUT_INTERVALS, LAYOUT_PERCENTILES, LAYOUT_SMOOTHES,

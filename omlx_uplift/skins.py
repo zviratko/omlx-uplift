@@ -1264,7 +1264,7 @@ def compile_dir(dir_path: Path) -> str:
     if meta.get("label"):
         out.append(f"label: {_yaml_scalar(meta['label'])}")
     classic = {k: v for k, v in (meta.get("classic") or {}).items()
-               if k in ("theme", "enhanced")}
+               if k in ("theme", "enhanced", "colors")}
     if classic:
         out.append("classic:")
         for k in sorted(classic):
