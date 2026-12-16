@@ -7,7 +7,7 @@
 # resolveTheme). Selectable by hand all year.
 #
 # Layers, back to front. Nothing decorative ever paints over card text:
-# - the night sky: a pale moon and a star tile on the body ground, repeated
+# - the night sky: a star tile on the body ground, repeated
 #   (fixed) on the sticky header so the header is not a flat band;
 # - two snow layers (html::before far, html::after near) at z-index -1,
 #   moved by transform only (compositor, no repaint). Card grounds are 86 %
@@ -15,7 +15,7 @@
 # - a shooting star behind the cards (body::after) and one in the header sky;
 # - Santa's sleigh and four reindeer (Rudolph's nose lit) cross the header
 #   behind its menus every 48 s;
-# - a string of lights along the top of the header chases one bulb per step.
+# - a string of lights on the header's bottom line chases one bulb per step.
 # All motion is gated on data-motion; with motion off the sky, snow and
 # lights stay as a still picture. All art is original SVG drawn for this
 # crate (no third-party images).
@@ -204,37 +204,42 @@ icons:
     </svg>
 css: |-
   html { color-scheme: dark; }
-  /* night sky: pale moon top right + a static star tile over the midnight */
+  /* night sky: a static star tile over the midnight. (The pale moon at the
+     top right was dropped, user 2026-12-16: it read as a grey globe behind
+     the header icons.) */
   body {
       background:
-          radial-gradient(circle at calc(100% - 64px) 26px,
-              rgba(255, 246, 220, .22) 0 15px, rgba(255, 246, 220, .07) 17px,
-              rgba(255, 246, 220, 0) 90px) fixed no-repeat,
           url('res/icons/stars.svg') 0 0 / 220px 220px fixed repeat,
           linear-gradient(180deg, #0a1628 0%, #0d1f38 70%, #13294a 100%) fixed,
           var(--bg);
   }
   /* the sticky header repeats the same pinned sky, or it would cut a flat
-     band across the page. The light string hangs from its top edge, just
-     under the 4px institution strip (at the foot it crossed the tagline). */
+     band across the page */
   header.top {
       background:
-          url('res/icons/lights.svg') 0 4px / 96px 14px repeat-x,
-          radial-gradient(circle at calc(100% - 64px) 26px,
-              rgba(255, 246, 220, .22) 0 15px, rgba(255, 246, 220, .07) 17px,
-              rgba(255, 246, 220, 0) 90px) fixed no-repeat,
           url('res/icons/stars.svg') 0 0 / 220px 220px fixed repeat,
           linear-gradient(180deg, #0a1628 0%, #0d1f38 70%, #13294a 100%) fixed,
           var(--bg);
-      background-position: 0 4px, 0 0, 0 0, 0 0, 0 0;
   }
-  :root:not([data-motion="off"]) header.top {
+  /* The light string hangs on the header's bottom line (user 2026-12-16:
+     "hang the christmas light string below the strip or on the
+     delimiter"): the wire sits on the line, the bulbs hang into the
+     header's bottom margin, clear of the tagline band inside the header.
+     .hdr-stats is not positioned, so the sticky header is the containing
+     block and the string travels with it. 11px tall: the bulbs end above
+     the chart-window bar (12px below the line). */
+  header.top .hdr-stats::after {
+      content: ""; position: absolute; left: 0; right: 0;
+      top: calc(100% - 2px); height: 11px; pointer-events: none;
+      background: url('res/icons/lights.svg') 0 0 / 75px 11px repeat-x;
+  }
+  :root:not([data-motion="off"]) header.top .hdr-stats::after {
       animation: xmas-chase 3.2s steps(4) infinite;
   }
   /* the bulbs move one place per step: travel = one tile (4 bulbs) */
   @keyframes xmas-chase {
-      from { background-position: 0 4px, 0 0, 0 0, 0 0, 0 0; }
-      to   { background-position: 96px 4px, 0 0, 0 0, 0 0, 0 0; }
+      from { background-position: 0 0; }
+      to   { background-position: 75px 0; }
   }
 
   /* snow: two tiles at two speeds, fixed BEHIND everything (z-index -1 in
