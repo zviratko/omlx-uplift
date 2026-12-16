@@ -156,8 +156,9 @@ body::before {
    rendered it. 304px = measured space from the logo's left edge to the
    tabs (x34 → x348, 10px gap): a longer tagline loses its tail to the
    ellipsis rather than growing the header or creeping behind the menu.
-   The slot's vertical room is the content area's own 36px top padding —
-   nothing below the header moves. */
+   The slot hangs into the header's own bottom margin (18px), so nothing
+   below the header moves. (Was: the content area's 36px top padding -
+   TOPBAND-1 2026-12-16 trimmed it to 12px.) */
 .logo .logo-below {
     position: absolute; top: calc(100% + 3px); left: 0;
     font: 400 11px/1.25 var(--sans); letter-spacing: 0.08em; color: var(--dim);
@@ -584,7 +585,7 @@ body.layout-editing { user-select: none; }
    U40 (user 2026-09-30): the default rung moved to 1440px — the 1280 board
    crammed the four-across metric-card row; the ladder shifted up one step
    (wide=1600, wider=1920) instead of renumbering presets. */
-.wrap { max-width: 1440px; margin: 0 auto; padding: 36px clamp(12px, 3vw, 32px) 60px; }
+.wrap { max-width: 1440px; margin: 0 auto; padding: 12px clamp(12px, 3vw, 32px) 60px; }
 [data-layout-width="wide"] .wrap { max-width: 1600px; }
 [data-layout-width="wider"] .wrap { max-width: 1920px; }
 [data-layout-width="full"] .wrap { max-width: none; }
@@ -2515,7 +2516,12 @@ label.se-row.pending-restart > .se-ctl > select {
 #board-bar { display: none; }
 html[data-tab="status"] body:not(.layout-editing) #board-bar {
     display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-    margin: -6px 0 10px; }
+    /* TOPBAND-1 (user 2026-12-16): the bottom margin equals the grid item
+       margin (2px), so the black band above the first row matches the band
+       between rows - the board reads as one even grid, no dead space under
+       the chips. A skin that widens --gs-item-margin-* must re-tune this
+       margin to its own value (lcars.yml: 6px). */
+    margin: -6px 0 2px; }
 #board-bar .bb-chips { margin: 0; }
 #board-bar .bb-label { font: 500 11px/1 var(--sans); text-transform: uppercase;
     letter-spacing: 0.08em; color: var(--dim); }
