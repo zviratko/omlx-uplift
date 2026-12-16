@@ -315,21 +315,27 @@ css: |-
      An original sprite (see the crate head), BRIGHT white, two frames. He
      walks BEHIND the chips (z-index -1 inside the header's own stacking
      context), so he shows in the gaps, and he walks faster the harder the
-     server works. Motion off: he stands still in the gap before the icons. */
+     server works. Motion off: he stands still in the gap before the icons.
+     He moves by `left` in small steps (Spectrum-style), NOT by transform:
+     a transform animation gives him a compositor layer, and Chrome then
+     assumes he overlaps every chip painted over him and splits the chips
+     into extra layers; at the header's half-pixel position a layer edge
+     cut off random chips' bottom borders after a reload (user 2026-12-16,
+     only on this skin). A stepped `left` repaints a small spot instead. */
   header.top::after {
     content: ""; position: absolute; z-index: -1; pointer-events: none;
-    left: 0; top: 8px; width: 24px; height: 24px;
+    left: 62vw; top: 8px; width: 24px; height: 24px;
     background: url('res/icons/miner.png') 0 0 / 48px 24px no-repeat;
     image-rendering: pixelated;
-    transform: translateX(62vw);
   }
   @keyframes zx-miner-walk {
-    from { transform: translateX(-30px); }
-    to   { transform: translateX(calc(100vw + 30px)); }
+    from { left: -30px; }
+    to   { left: calc(100vw + 30px); }
   }
   @keyframes zx-miner-step { to { background-position: -48px 0; } }
   :root:not([data-motion="off"]) header.top::after {
-    animation: zx-miner-walk 40s linear infinite, zx-miner-step .5s steps(2) infinite;
+    /* 500 steps: about 3px a step at 1500px, 12.5 steps a second at idle */
+    animation: zx-miner-walk 40s steps(500) infinite, zx-miner-step .5s steps(2) infinite;
   }
   :root:not([data-motion="off"])[data-load="2"] header.top::after { animation-duration: 26s, .36s; }
   :root:not([data-motion="off"])[data-load="3"] header.top::after { animation-duration: 16s, .26s; }
