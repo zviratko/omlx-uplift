@@ -117,4 +117,16 @@ def test_scheduler_finish_hook_credits_exact_tail(monkeypatch):
     assert sch.cleaned == {"r1"}, "the real method still runs"
     assert abs(fresh.drain(now=105.0)[KEY_GENERATION_TOKENS] - 100 / 5.0) < 1e-9
     assert "m\x00r1" in fresh._rows
-    assert fresh._closed and fresh._closed[0][0] == t_start
+    assert fresh._busy.total(_t.monotonic()) >= 0.4 - 1e-6, "the exact decode start was used"
+
+
+def test_late_start_lands_in_the_next_window():
+    """A decode start learned only after the window it began in was drained
+    is credited to the next window, never dropped (busy_clock.py)."""
+    s = DecodeSampler()
+    _seed(s)
+    s.drain(now=100.5, channel="fast", mono=1000.5)                  # idle window
+    s.note_end("m\x00r1", 120, gen_start=1000.3, mono=1000.7)       # seen late
+    out = s.drain(now=101.0, channel="fast", mono=1001.0)
+    assert abs(out[KEY_GENERATION_BUSY] * 0.5 - 0.4) < 1e-9          # all 0.4 s land
+    assert abs(out[KEY_GENERATION_TOKENS] * 0.5 / (out[KEY_GENERATION_BUSY] * 0.5) - 300.0) < 1e-6

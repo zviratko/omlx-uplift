@@ -64,6 +64,8 @@ import threading
 import time
 from typing import Optional
 
+from .busy_clock import BusyClock
+
 log = logging.getLogger("omlx_uplift.prefill_sampler")
 
 # Tail-flush floor when no chunk delta was ever observed for the row: an
@@ -79,6 +81,15 @@ ROW_STALE_S = 300.0
 
 KEY_PREFILL_TOKENS = "prefill.tokens_s"
 PREFILL_KEY_PREFIX = "prefill."
+# BUSY-1 (user 2026-12-16): seconds in which at least one request was in
+# plain prefill, per second of the window (late knowledge can push one
+# window above 1, see busy_clock.py) - display only (fast channel, never
+# stored), the twin of decode_sampler.KEY_GENERATION_BUSY. tokens/s over a
+# 500 ms window under-reads a prefill shorter than the window (measured: 340-
+# token prompts prefilled at ~2700 tok/s read ~690 on 'Avg 5m'). Interval:
+# Request.prefill_started_at (monotonic, from the tracker update's `extra`)
+# or the first chunk event, to the completion chunk or the tracker remove.
+KEY_PREFILL_BUSY = "prefill.busy_s"
 
 
 class PrefillSampler:
@@ -96,12 +107,18 @@ class PrefillSampler:
         # channel keeps its own (drain_ts, total) baseline (decode_sampler).
         self._credited = 0.0
         self._bases: dict[str, tuple[float, float]] = {}
+        # BUSY-1: plain-prefill busy time on the MONOTONIC clock
+        self._busy = BusyClock()
 
     # ---- engine-thread events -----------------------------------------
 
     def note_chunk(self, rid, processed, total, model="", phase="prefill",
-                   *, now: Optional[float] = None) -> None:
-        """One prefill chunk completed for ``rid`` (cumulative counters)."""
+                   *, now: Optional[float] = None,
+                   started: Optional[float] = None,
+                   mono: Optional[float] = None) -> None:
+        """One prefill chunk completed for ``rid`` (cumulative counters).
+        ``started``: the request's prefill_started_at (monotonic) when the
+        caller has it; ``mono``: this event's monotonic time (tests)."""
         if not rid:
             return
         try:
@@ -114,8 +131,24 @@ class PrefillSampler:
         model = str(model or "")
         phase = str(phase or "prefill")
         now = time.time() if now is None else now
+        mono = time.monotonic() if mono is None else mono
         try:
             with self._lock:
+                # BUSY-1: plain prefill opens (or keeps) the interval; the
+                # completion chunk closes it. Draft phases are not busy.
+                # Upstream never reports processed >= total for the main
+                # path (the last event is total-1, measured); the tracker
+                # remove (note_end) closes those.
+                if phase == "prefill":
+                    st = mono
+                    if started is not None:
+                        try:
+                            st = min(float(started), mono)
+                        except (TypeError, ValueError):
+                            pass
+                    self._busy.open(rid, st)
+                    if processed >= total:
+                        self._busy.close(rid, mono)
                 prev = self._rows.get(rid)
                 if phase != "prefill":
                     # specprefill draft work (scoring/selected/lookahead/
@@ -190,6 +223,7 @@ class PrefillSampler:
         now = time.time() if now is None else now
         try:
             with self._lock:
+                self._busy.close(rid, time.monotonic())   # BUSY-1
                 row = self._rows.pop(rid, None)
                 if row is None or row[1] <= 0:
                     # never observed any computed chunk -> the remainder
@@ -207,23 +241,36 @@ class PrefillSampler:
 
     # ---- collector thread ----------------------------------------------
 
-    def drain(self, *, now: float, channel: str = "tick") -> dict[str, float]:
+    def drain(self, *, now: float, channel: str = "tick",
+              mono: Optional[float] = None) -> dict[str, float]:
         """One drain of ``channel``: tokens credited since THIS channel's
         last drain / dt. Zero always written; dt <= 0 keeps the baseline
         (never a fake spike). FAST-1 multi-channel rule and housekeeping
-        on the persisting channel only — see decode_sampler.drain."""
+        on the persisting channel only — see decode_sampler.drain.
+        BUSY-1: the 'fast' channel also reports KEY_PREFILL_BUSY."""
+        mono = time.monotonic() if mono is None else mono
         with self._lock:
+            out_busy = channel == "fast"
+            zero = ({KEY_PREFILL_TOKENS: 0.0, KEY_PREFILL_BUSY: 0.0}
+                    if out_busy else {KEY_PREFILL_TOKENS: 0.0})
             base = self._bases.get(channel)
             total = self._credited
             if base is None:
                 self._bases[channel] = (now, total)
-                return {KEY_PREFILL_TOKENS: 0.0}
+                if out_busy:
+                    self._busy.drain(channel, mono)          # baseline
+                return zero
             b_ts, b_total = base
             dt = now - b_ts
             if dt <= 0:
-                return {KEY_PREFILL_TOKENS: 0.0}
+                return zero
             toks = total - b_total
             self._bases[channel] = (now, total)
+            busy = None
+            if out_busy:
+                # late knowledge (the start of a chunked prefill arrives with
+                # its first DONE chunk) lands in this window - busy_clock.py
+                busy = (self._busy.drain(channel, mono) or 0.0) / dt
             if channel == "tick":
                 # housekeeping: abandoned rows expire unflushed
                 cutoff = now - ROW_STALE_S
@@ -234,7 +281,16 @@ class PrefillSampler:
                                     key=lambda r: self._rows[r][5]
                                     )[:len(self._rows) - MAX_TRACKED]:
                         self._rows.pop(k, None)
-        return {KEY_PREFILL_TOKENS: toks / dt}
+                # BUSY-1: an interval open longer than any real prefill
+                # without an end event (layout drift) must not read busy
+                # for ever; closed ones only matter for recent windows
+                for k in self._busy.stale_keys(mono, ROW_STALE_S):
+                    self._busy.drop(k)
+                self._busy.prune(mono)
+        out = {KEY_PREFILL_TOKENS: toks / dt}
+        if busy is not None:
+            out[KEY_PREFILL_BUSY] = max(0.0, busy)
+        return out
 
 
 _sampler: Optional[PrefillSampler] = None

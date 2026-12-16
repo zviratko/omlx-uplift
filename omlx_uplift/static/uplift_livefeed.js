@@ -38,6 +38,7 @@ const LIVE_KEYS = {
     // chart line: Avg 5m divides tokens by busy seconds (uplift.js).
     'generation.busy_s': 'generation.busy_s',
     'prefill.tokens_s': 'prefill.tokens_s',
+    'prefill.busy_s': 'prefill.busy_s',          // BUSY-1, prefill twin
     // EMBED-1: embedding work rides the same fast channel (per-channel
     // drain in embed_sampler) so its line moves at 2 Hz beside prefill.
     'embedding.tokens_s': 'embedding.tokens_s',

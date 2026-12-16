@@ -351,8 +351,14 @@ def install_prefill_tracker() -> None:
                 # it positionally too.
                 phase = kwargs.get("phase") or \
                     (args[0] if args else "prefill")
+                # BUSY-1: the scheduler hands prefill_started_at in `extra`
+                # on its main path (monotonic, same clock as the sampler)
+                extra = kwargs.get("extra") or \
+                    (args[2] if len(args) > 2 and isinstance(args[2], dict) else None)
+                started = extra.get("prefill_started_at") if isinstance(extra, dict) else None
                 get_prefill_sampler().note_chunk(
-                    request_id, processed, total, model_id, phase)
+                    request_id, processed, total, model_id, phase,
+                    started=started)
             except Exception:  # noqa: BLE001
                 log.debug("prefill note_chunk failed", exc_info=True)
         update._uplift_hook = True
