@@ -18,8 +18,8 @@
 #     header in inverse video (white on black, the selected tab a white
 #     block), and the flashing L cursor after LOAD "oMLX".
 #   - a little miner walks the header, faster the harder the server works:
-#     a 16x16 sprite redrawn as the original Manic Miner figure (user
-#     2026-12-17), not a copy of the game's art.
+#     a 16x16 sprite redrawn as the Manic Miner figure (user 2026-12-17:
+#     no hard hat, no pickaxe, one ink), not a copy of the game's art.
 # Font: Press Start 2P by CodeMan38, an 8x8 pixel font in the spirit of
 # the Spectrum ROM letters (SIL OFL 1.1, licence in fonts/OFL.txt). It is
 # used only for titles and the boot line; body text keeps the house fonts,
@@ -66,7 +66,7 @@ tokens:              # light (user 2026-12-16: "make it light"). Round 3
   gs-tab-ink: "#000000"  # black on the magenta slab (4.9:1)
   radius: "0px"
 icons:
-  miner.png: "iVBORw0KGgoAAAANSUhEUgAAACAAAAAQCAYAAAB3AH1ZAAAAdUlEQVR42s2SUQ6AMAhDuf+lp/4YZkqgFI1k+2DwmhJm9tdY6zzufso/YS9SEZP4CK5OpPJQqDr5JG8t14M8nOI1HjUyu1P5q7IFevO1af4WqYoqvGxA4ZN/oAnIBhAc5QxPG4gARqhtIGtm1kEbqOyr05MxBwiUYbsywR8tAAAAAElFTkSuQmCC"
+  miner.png: "iVBORw0KGgoAAAANSUhEUgAAACAAAAAQCAYAAAB3AH1ZAAAAXklEQVR42s2UMQ4AIAgD+f+ncXFCIAKmtXOPIBRFfpduwXl1BOM1EIo/RjeZQHsN1BXQA+i9AMrTQ0htQBNN+asanrlSxDu/JzmghHByTu2PKDJ3g9huwAKVcVpvxi67zD3fM1jTcgAAAABJRU5ErkJggg=="
   title-dev.png: "iVBORw0KGgoAAAANSUhEUgAAABkAAAAQCAYAAADj5tSrAAAAeElEQVR42t2TgQqAIAxE/f+fXhhMTW+3Q8IgadhC9rxdK+XoMrMW2dH72QGAvBKfxf07htQrxjmB9MLje6zEC8/AVMm683atAOIJa9ccuZLQYAxRFcig/63BsRb7xRJDkXE0V6bZ81DF25DjSqAafTawJ8pQffpnXkgz1SswPK8rAAAAAElFTkSuQmCC"
   title-uplift.png: "iVBORw0KGgoAAAANSUhEUgAAACUAAAAQCAYAAACRKbYdAAAAlUlEQVR42u2UgQqAIAxE/f+fXhiYOr3tTDOCVqM0Yc/rXAifDBG50lt63juAOuNIWMOk+T5U3JI1XgaVQcp3XCyBzAERSrVPu+A8kOEp6/fpXK8UNHQfilXoMbA/oJ/IPoU8hXzQXNVHvXigT3lNVG1NBNUzJ0so4vQxUK5iQ1DE6RtVaisU8tQ9pbTpiD6lc08nfzEOlkob89zxL9oAAAAASUVORK5CYII="
 fonts:
@@ -312,8 +312,8 @@ css: |-
   :root:not([data-motion="off"]) .logo .logo-below::before { animation: zx-flash 1.28s step-end infinite; }
 
   /* ---- the miner walks the top row of the band ----
-     A 16x16 sprite redrawn as the original Manic Miner figure (see the
-     crate head): hard hat with a lamp, pick in hand, two frames. He
+     A 16x16 sprite redrawn as the Manic Miner figure (see the
+     crate head): bare head, no tools, one ink, two frames. He
      walks BEHIND the chips (z-index -1 inside the header's own stacking
      context), so he shows in the gaps, and he walks faster the harder the
      server works. Motion off: he stands still in the gap before the icons.
