@@ -6,7 +6,7 @@ class OmlxUplift < Formula
   # (zviratko/uplift), so tag + formula + package version move in one
   # commit; tests/test_release_formula.py pins that they agree.
   url "https://github.com/zviratko/omlx-uplift.git",
-      tag:      "v4.0",
+      tag:      "v4.1",
       revision: "9ced4fb7d19fc96c1787c0b7eb656a8f3fa776f5"
   head "https://github.com/zviratko/omlx-uplift.git", branch: "main", using: :git
 
