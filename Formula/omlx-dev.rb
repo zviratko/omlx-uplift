@@ -258,7 +258,13 @@ class OmlxDev < Omlx
     # with the parent's own RUSTFLAGS/LDFLAGS headerpad. watchfiles is only uvicorn's
     # dev-reload watcher; nothing here imports it, so building it from source costs
     # Rust time and nothing else.
-    ENV["PIP_NO_BINARY"] = "watchfiles"
+    # BUG-11 (2026-12-16): llguidance 1.10.1 is the same class — a maturin wheel
+    # whose _lib.abi3.so has 48 bytes of header slack (1.9.1 had 12708) and brew's
+    # rewritten LC_ID_DYLIB grows by 72, so the same HeaderPadError killed the build
+    # (a user machine first, then the devbox). It rides in through mlx-vlm and has no pin; the
+    # sdist builds with the same Rust toolchain watchfiles already needs. The list
+    # holds maturin/Rust wheels without header padding — add the next one here.
+    ENV["PIP_NO_BINARY"] = "watchfiles,llguidance"
     # --with-python312 (EXPERIMENT; option OFF = byte-identical upstream
     # build): jundot's parent creates the venv with a literal
     # `system "python3.11", "-m", "venv", libexec`; a PATH shim named
@@ -286,6 +292,29 @@ class OmlxDev < Omlx
     # venv untouched.
     if (bin/"omlx").symlink? || (bin/"omlx").exist?
       File.rename(bin/"omlx", bin/"omlx-dev")
+    end
+    # BUG-11 guard: name every venv .so whose Mach-O header has less slack
+    # than brew's rewritten LC_ID_DYLIB needs (128 bytes covers the 56->128
+    # growth plus margin), BEFORE brew's fix_dynamic_linkage fails on it.
+    # The next wheel of this class names itself in the log here instead of
+    # killing the build minutes later (llguidance 1.10.1: 80 bytes free).
+    begin
+      require "macho"
+      Dir[libexec/"lib/python*/site-packages/**/*.so"].each do |so|
+        begin
+          macho = MachO::MachOFile.new(so)
+          first_sec = macho.segments.first&.sections&.first
+          next unless first_sec
+          free = first_sec.offset - macho.header.sizeofcmds
+          opoo "BUG-11 guard: #{File.basename(so)} has #{free} bytes of " \
+               "Mach-O header slack (< 128); brew's dylib-ID rewrite may " \
+               "fail on it - add the package to PIP_NO_BINARY" if free < 128
+        rescue StandardError
+          next
+        end
+      end
+    rescue LoadError
+      # ruby-macho unavailable in this context - best-effort guard only
     end
   end
 

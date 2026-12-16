@@ -315,6 +315,88 @@ def _refresh_patch_sources(cfg: dict, res) -> dict:
     return summary
 
 
+def _linkage_failure_file(log_path):
+    """Name the file brew's fix_dynamic_linkage failed on, from the build
+    log (the 'Failed changing dylib ID of <path>' line). None when the log
+    is unreadable or the phrase is absent."""
+    try:
+        with open(log_path, encoding="utf-8", errors="replace") as fh:
+            last = None
+            for line in fh:
+                if "Failed changing dylib ID of" in line:
+                    last = line.split("Failed changing dylib ID of", 1)[1]
+            if last:
+                return os.path.basename(last.split()[0])
+    except (OSError, IndexError):
+        pass
+    return None
+
+
+def _failed_build_state(res, build_version, live_before, *,
+                        cellar_root=None, opt_link=None, probes_runner=None):
+    """BUG-11 failure-path state check.
+
+    brew's fix_dynamic_linkage RESCUES the HeaderPadError (ofail, no raise),
+    so finish() completes and optlink runs even when brew exits non-zero:
+    opt/ can MOVE to the new keg although the build 'failed'. The fixed
+    'never touched' message lied in that case (a user machine, 2026-12-16): the .pth
+    remount never ran and the board came up without Uplift.
+
+    Check the real state and recover:
+      - opt/ not on the new keg -> the old message is true;
+      - opt/ moved AND the new keg imports cleanly -> finish the activation
+        (kegstash.activate remounts the .pth and fixes the linked record)
+        with a WARN naming the file brew could not relink;
+      - opt/ moved AND the probes fail -> point opt/ back at the old keg
+        when it still exists, else a loud ERROR.
+
+    Returns (ok, note). Never reports 'untouched' without checking.
+    """
+    from . import devguard, kegstash
+    import subprocess as _sp
+
+    cellar_root = cellar_root or kegstash.cellar_dir()
+    opt_link = opt_link or kegstash.opt_link()
+    new_keg = os.path.join(cellar_root, build_version)
+    try:
+        target = os.path.realpath(opt_link)
+    except OSError:
+        target = None
+    now = os.path.basename(target) if target else None
+
+    if now != build_version:
+        return True, "the live keg was never touched (pin restored)"
+
+    probes = devguard.post_build_probes(
+        devguard.keg_python(new_keg),
+        runner=probes_runner or _sp.run)
+    if not probes:
+        # The keg is sound; only brew's dylib-ID rewrite failed. Name the
+        # file from the build log, finish the activation, and WARN.
+        bad = _linkage_failure_file(res.log_path)
+        try:
+            sw = kegstash.activate(build_version, force=True)
+            note = ("brew's linkage fixup failed%s but the new keg imports "
+                    "cleanly — activation finished (%s); the relinked dylib "
+                    "ID is the only difference"
+                    % (" (%s)" % bad if bad else "",
+                       sw.get("cellar_name") or build_version))
+            return True, note
+        except Exception as exc:
+            return False, ("brew's linkage fixup failed and the activation "
+                           "switch failed too: %s — retry with: omlx-uplift "
+                           "dev use %s" % (exc, build_version))
+    old_keg = os.path.join(cellar_root, live_before) if live_before else None
+    if old_keg and os.path.isdir(old_keg):
+        kegstash.activate(live_before, force=True)
+        return False, ("the new keg cannot serve omlx AND opt/ had moved to "
+                       "it — opt/ restored to %s; the board keeps the old "
+                       "code until the next good build" % live_before)
+    return False, ("the new keg cannot serve omlx AND opt/ had moved to it "
+                   "with no old keg to restore — the board has no working "
+                   "keg and no Uplift mount")
+
+
 def _run_dev_build_body(res, cfg, build_patches, patchsource, brewutil,
                         with_custom_kernel, with_grammar, dry_run, warn,
                         on_patch_failure=None, conditional=False,
@@ -633,14 +715,28 @@ def _run_dev_build_body(res, cfg, build_patches, patchsource, brewutil,
     import os as _os
     import time as _t
     _env = dict(_os.environ, HOMEBREW_NO_INSTALL_CLEANUP="1")
+    # BUG-11: remember the live keg BEFORE brew runs — the failure path needs
+    # it to tell 'untouched' from 'opt/ moved to the new keg' (brew's
+    # fix_dynamic_linkage RESCUES the HeaderPadError, so finish() completes
+    # and optlink runs even when brew exits non-zero).
+    try:
+        from . import kegstash as _ks_live
+        _live_before = _ks_live.active_keg()
+    except Exception:
+        _live_before = None
     _t0 = _t.monotonic()
     rc = _ds._stream_build(res, [*cmd, "--quiet"], env=_env)
     _ds._emit(res, "detail", "brew exited rc=%d after %ds (cwd %s)"
           % (rc, int(_t.monotonic() - _t0), os.getcwd()))
     if rc != 0:
         subprocess.run(["brew", "pin", "omlx-dev"], capture_output=True)
-        _ds._emit(res, "err", "brew build FAILED — the live keg was never "
-                          "touched (pin restored)")
+        _ds._emit(res, "err", "brew build FAILED — checking what the failed "
+                          "build left behind (pin restored)")
+        # BUG-11: the old fixed 'never touched' message lied whenever opt/
+        # had moved. Check the real state and recover; res.ok stays False
+        # because brew DID exit non-zero — the recovery lives in the note.
+        ok, note = _failed_build_state(res, build_version, _live_before)
+        _ds._emit(res, "warn" if ok else "err", note)
         _ds._emit(res, "err", f"  investigation: {res.log_path}")
         res.ok, res.returncode = False, rc
         return res
