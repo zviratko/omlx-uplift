@@ -54,10 +54,6 @@ icons:
     <rect x="0" y="3" width="14" height="8" rx="4" fill="#cc6666"/>
     <path d="M5 5l4 4M9 5l-4 4" stroke="#000" stroke-width="1.6" stroke-linecap="round"/>
     </svg>
-  logo-dot.svg: |-
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12">
-    <rect x="0" y="2" width="12" height="8" rx="4" fill="#ff9900"/>
-    </svg>
   grip.svg: |-
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 10">
     <rect x="0" y="1" width="7" height="3" rx="1.5" fill="#9999ff"/>
@@ -225,6 +221,11 @@ css: |-
   header.top .tabs a.active { background: #ff9900; color: #000; }
   header.top .dd-menu a:hover { background: #ff9900; color: #000; }
   .logo { letter-spacing: .06em; }
+  /* the status dot is a small console pill. CSS only: the engine renders the
+     dot as an empty inline span (zero width), and an icon on it painted a
+     2px sliver left of the logo */
+  .logo .dot { display: inline-block; vertical-align: middle; width: 16px; height: 8px;
+      border-radius: 4px; margin: -2px 6px 0 0; }
   .logo::after {
       content: ": OPS 47";
       color: #9999ff; font: 600 11px/1 var(--sans); letter-spacing: .12em;
@@ -256,10 +257,18 @@ css: |-
       font-weight: 600; font-size: 13px; letter-spacing: .08em;
       border-radius: 24px 13px 13px 0; padding-left: 20px;
   }
-  /* card-pad side padding (16 on pages, 12 on the board) + the 14px bar;
-     on the board GridStack insets the item content 2px more (measured) */
+  /* card-pad side padding (16 on pages, 12 on the board, 8 on metric
+     cards) + the 14px bar.
+     On the board GridStack insets the item content by its item margin on
+     every side (--gs-item-margin-*, 2px today): pull the title up and left
+     by that too, or the card's curve starts above and beside the title. */
   #pages .card h2 { margin-left: -30px; }
-  #grid .card h2 { margin-left: -28px; }
+  #grid .card h2 {
+      margin-left: calc(-26px - var(--gs-item-margin-left, 2px));
+      margin-top: calc(-1 * var(--gs-item-margin-top, 2px));
+  }
+  /* metric cards run a tighter 8px pad (uplift.css), so 4px less pull */
+  #grid .metric-card h2 { margin-left: calc(-22px - var(--gs-item-margin-left, 2px)); }
   .card h2::after {
       content: ""; position: absolute; left: 14px; top: 100%;
       width: 12px; height: 12px; pointer-events: none;
