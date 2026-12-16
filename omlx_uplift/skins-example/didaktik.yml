@@ -10,8 +10,13 @@
 #   - the top-left corner carries the boot line "(c) 1989 DIDAKTIK SKALICA"
 #     (user 2026-12-16); the tagline under the logo is the command that
 #     started it all: LOAD "oMLX".
-#   - the Spectrum palette on its power-on white paper with black ink; card
-#     titles as BRIGHT white on black blocks (inverse video).
+#   - the Spectrum palette: PAPER 7 page (the Spectrum's white IS this
+#     grey), BRIGHT white cards, black frames, card titles and the whole
+#     header in inverse video (white on black, the selected tab a white
+#     block), and the flashing L cursor after LOAD "oMLX".
+#   - a little miner walks the header, faster the harder the server works:
+#     an ORIGINAL sprite in the spirit of Jet Set Willy (user 2026-12-16:
+#     "a jet set willy icon would be nice"), not a copy of the game's art.
 # Font: Press Start 2P by CodeMan38, an 8x8 pixel font in the spirit of
 # the Spectrum ROM letters (SIL OFL 1.1, licence in fonts/OFL.txt). It is
 # used only for titles and the boot line; body text keeps the house fonts,
@@ -24,35 +29,42 @@ label: "DIDAKTIK"
 classic:
   theme: light
   enhanced: false
-tokens:              # light (user 2026-12-16: "swap the black/white colour
-                     # scheme ... make it light"): the Spectrum's own white
-                     # paper and black ink, as after power-on
-  bg: "#ffffff"          # PAPER 7, BRIGHT 1
-  card: "#ffffff"
-  row2: "#e0e0ff"        # a light blue wash for alternating rows
+tokens:              # light (user 2026-12-16: "make it light"). Round 3
+                     # ("try another combination ... surprise me"): the
+                     # page is the Spectrum's own PAPER 7 (its normal white
+                     # IS this grey), cards are BRIGHT white, lines are INK 0,
+                     # and the header is one black inverse-video band
+  bg: "#d7d7d7"          # PAPER 7, BRIGHT 0
+  card: "#ffffff"        # PAPER 7, BRIGHT 1
+  row2: "#ebebeb"
   field: "#ffffff"
-  panel: "#e0e0ff"
-  edge: "#0000d7"         # BLUE: lines and frames
-  ink: "#000000"         # INK 0
-  dim: "#0000d7"          # INK 1 (10.6:1 on white)
+  panel: "#d7d7d7"
+  edge: "#000000"        # INK 0: every frame and rule
+  ink: "#000000"
+  dim: "#0000d7"          # INK 1
   accent: "#d700d7"
   chart-1: "#000000"
   chart-2: "#d700d7"
-  grid: "#c8c8f0"
+  grid: "#c4c4c4"
   heat: "#d700d7"
-  frame: "#0000d7"
+  frame: "#000000"
   red: "#d70000"
   # Spectrum green and yellow are unreadable on white paper (1.5-2:1):
   # the same hues, darkened until they read
   good: "#007a00"
   warn: "#8a6d00"
   bad: "#d70000"
-  hdr-ink: "#0000d7"
-  hdr-edge: "#0000d7"
-  hdr-hover: "#e0e0ff"
+  # the header is black (see the overlay): white ink, a white block marks
+  # the selected tab, BLUE paper under the pointer
+  hdr-ink: "#ffffff"
+  hdr-edge: "#d7d7d7"
+  hdr-hover: "#0000d7"
   hdr-weight: "400"
   gs-tab-ink: "#000000"  # black on the magenta slab (4.9:1)
   radius: "0px"
+icons:
+  miner.svg: |-
+    <svg xmlns="http://www.w3.org/2000/svg" width="32" height="16" viewBox="0 0 32 16" shape-rendering="crispEdges"><path fill="#ffffff" d="M6 0h4v1h-4zM6 1h4v1h-4zM4 2h8v1h-8zM7 3h4v1h-4zM7 4h2v1h-2zM10 4h1v1h-1zM7 5h4v1h-4zM6 6h5v1h-5zM5 7h8v1h-8zM4 8h2v1h-2zM7 8h4v1h-4zM12 8h2v1h-2zM6 9h4v1h-4zM6 10h4v1h-4zM5 11h2v1h-2zM9 11h2v1h-2zM4 12h2v1h-2zM10 12h2v1h-2zM3 13h2v1h-2zM11 13h2v1h-2zM2 14h3v1h-3zM11 14h3v1h-3zM22 0h4v1h-4zM22 1h4v1h-4zM20 2h8v1h-8zM23 3h4v1h-4zM23 4h2v1h-2zM26 4h1v1h-1zM23 5h4v1h-4zM22 6h5v1h-5zM21 7h8v1h-8zM20 8h2v1h-2zM23 8h4v1h-4zM28 8h2v1h-2zM22 9h4v1h-4zM22 10h4v1h-4zM22 11h4v1h-4zM22 12h2v1h-2zM25 12h2v1h-2zM22 13h2v1h-2zM25 13h2v1h-2zM21 14h3v1h-3zM25 14h3v1h-3z"/></svg>
 fonts:
   # SIL OFL 1.1 notice for the Press Start 2P blob below; it travels with
   # the font as the licence requires (served at res/fonts/OFL.txt).
@@ -225,23 +237,70 @@ css: |-
     :root:not([data-motion="off"])[data-load="4"]::after,
     :root:not([data-motion="off"])[data-load="4"] body::after { animation: zx-data .2s step-end infinite; }
 
-  /* ---- boot line, top left, and the LOAD command under the logo ---- */
+  /* ---- the header: one black inverse-video band ----
+     Re-tokened INSIDE the header only, so every engine rule there (chips,
+     tabs, icons, menus) paints white on black by itself: the selected tab is
+     a white block with black ink, the pointer gets BLUE paper. */
+  header.top {
+    --bg: #000; --card: #000; --panel: #000; --field: #000;
+    --ink: #ffffff; --dim: #00d7d7; --edge: #d7d7d7;
+    --good: #00ff00; --warn: #ffff00; --bad: #ff0000; --red: #ff0000;
+    padding-left: 8px; padding-right: 8px;
+  }
+  header.top .logo { color: #ffff00; }
+  header.top .logo .dot { background: #ffff00; border-radius: 0; }
+  header.top .logo .dot.bad { background: #ff0000; }
+  header.top .tabs a:hover, header.top .dd-btn:hover { color: #ffffff; }
+  /* boot line, top left of the band */
   header.top .hdr-stats::before {
     /* two spaces: the \a9 escape eats one */
     content: "\a9  1989 DIDAKTIK SKALICA"; flex: none; order: -1;
     font: 400 8px/1 'DIDAKTIK ROM', var(--mono); letter-spacing: 0;
-    color: #000; padding-right: 6px; white-space: nowrap;
+    color: #ffffff; padding-right: 6px; white-space: nowrap;
   }
   @media (max-width: 1000px) { header.top .hdr-stats::before { display: none; } }
   .logo { font: 400 14px/1 'DIDAKTIK ROM', var(--sans); letter-spacing: 0; }
+  /* the command that started it all, with the Spectrum's flashing L cursor
+     (FLASH swaps ink and paper about three times a second) */
+  .logo .logo-below { display: flex; align-items: center; gap: 1px; }
   .logo .logo-below::after {
     /* user 2026-12-16: the command, not a tape header */
     content: "LOAD \"oMLX\""; font: 400 8px/1 'DIDAKTIK ROM', var(--mono);
-    letter-spacing: 0; color: #0000d7; text-transform: none;
+    letter-spacing: 0; color: #00ffff; text-transform: none;
   }
+  .logo .logo-below::before {
+    content: "L"; order: 2; font: 400 8px/1 'DIDAKTIK ROM', var(--mono);
+    padding: 1px 0 0 1px; background: #ffffff; color: #000;
+  }
+  @keyframes zx-flash { 50% { background: #000; color: #ffffff; } }
+  :root:not([data-motion="off"]) .logo .logo-below::before { animation: zx-flash .64s step-end infinite; }
 
-  /* ---- cards: white paper, blue frame, titles in inverse video ---- */
-  .card, #pages .card { background: #fff; border-color: #0000d7; }
+  /* ---- the miner walks the top row of the band ----
+     An original sprite (see the crate head), BRIGHT white, two frames. He
+     walks BEHIND the chips (z-index -1 inside the header's own stacking
+     context), so he shows in the gaps, and he walks faster the harder the
+     server works. Motion off: he stands still in the gap before the icons. */
+  header.top::after {
+    content: ""; position: absolute; z-index: -1; pointer-events: none;
+    left: 0; top: 8px; width: 24px; height: 24px;
+    background: url('res/icons/miner.svg') 0 0 / 48px 24px no-repeat;
+    transform: translateX(62vw);
+  }
+  @keyframes zx-miner-walk {
+    from { transform: translateX(-30px); }
+    to   { transform: translateX(calc(100vw + 30px)); }
+  }
+  @keyframes zx-miner-step { to { background-position: -48px 0; } }
+  :root:not([data-motion="off"]) header.top::after {
+    animation: zx-miner-walk 40s linear infinite, zx-miner-step .5s steps(2) infinite;
+  }
+  :root:not([data-motion="off"])[data-load="2"] header.top::after { animation-duration: 26s, .36s; }
+  :root:not([data-motion="off"])[data-load="3"] header.top::after { animation-duration: 16s, .26s; }
+  :root:not([data-motion="off"])[data-load="4"] header.top::after { animation-duration: 10s, .18s; }
+  header.top { overflow-x: clip; }   /* he walks out past the right edge */
+
+  /* ---- cards: BRIGHT white on PAPER 7, black frames, inverse titles ---- */
+  .card, #pages .card { background: #fff; border-color: #000; }
   .card h2 {
     font: 400 8px/1.6 'DIDAKTIK ROM', var(--mono); letter-spacing: 0;
     background: #000; color: #ffffff; border-bottom: 0;   /* user 2026-12-16: black, not blue */
@@ -254,6 +313,5 @@ css: |-
   .card h2 .se-btn { background: transparent; color: #00ffff; border-color: #00ffff; }
   .card h2 .se-btn:hover { background: #00ffff; color: #000; }
   /* the DEV tag takes Spectrum red, not the darkened warn ochre */
-  .logo .logo-flavor.dev-tag { color: #d70000; }
-  .logo .dot { border-radius: 0; }
+  .logo .logo-flavor.dev-tag { color: #ff0000; }
   ::selection { background: #00ffff; color: #000; }
