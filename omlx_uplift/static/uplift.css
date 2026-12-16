@@ -328,7 +328,10 @@ header.top {
     gap: 10px;
     flex-wrap: wrap;
     row-gap: 6px;
-    padding: 8px 2px 14px;
+    /* TOPBAND-1 (user 2026-12-16): top padding = row-gap, so the band
+       between the top strip and the stats chips (cpu, temp ...) equals
+       the band between the chips and the logo/menu row. */
+    padding: 6px 2px 14px;
     margin-bottom: 18px;
     border-bottom: 1px solid var(--edge);
     /* rule under header lockup */
@@ -477,6 +480,23 @@ input[type="checkbox"] { width: 18px; height: 18px; padding: 0; margin: 0;
    (absolutely positioned by GridStack) with padding in .card-pad. ---- */
 main.grid-stack { margin: 0; }
 main.grid-stack .grid-stack-item.card-parked { display: none; }
+/* BOARD-GAP (user 2026-12-16: "make the skins and themes consistent"):
+   ONE engine rule gives every skin and theme the same black gap between
+   board cards. GridStack tiles its item boxes edge to edge and writes
+   their size inline from --gs-w/--gs-h; view mode shrinks each item box
+   by the gap and centres it with a half-gap margin, so a crate's own
+   .card paint (border, background, ornaments) needs no change. The grid
+   pulls out by a half gap on each side, so the outer card edges still
+   line up with the header. Edit mode keeps the plain tiling: GridStack
+   drives width/height live while dragging and resizing. _neededUnits
+   (uplift.js) adds the gap to each card's height demand. */
+:root { --board-gap: 12px; }
+body:not(.layout-editing) main.grid-stack { margin: 0 calc(var(--board-gap) / -2); }
+body:not(.layout-editing) main.grid-stack > .grid-stack-item:not(.grid-stack-placeholder) {
+    margin: calc(var(--board-gap) / 2);
+    width: calc(var(--gs-w, 1) * var(--gs-column-width, 4.1666667%) - var(--board-gap)) !important;
+    height: calc(var(--gs-h, 1) * var(--gs-cell-height, 8px) - var(--board-gap)) !important;
+}
 /* gridstack.css forces overflow-y on .size-to-content items with a
    5-class selector; view mode must stay open for tooltips/popovers. */
 main.grid-stack > .grid-stack-item > .grid-stack-item-content {
@@ -585,7 +605,11 @@ body.layout-editing { user-select: none; }
    U40 (user 2026-09-30): the default rung moved to 1440px — the 1280 board
    crammed the four-across metric-card row; the ladder shifted up one step
    (wide=1600, wider=1920) instead of renumbering presets. */
-.wrap { max-width: 1440px; margin: 0 auto; padding: 12px clamp(12px, 3vw, 32px) 60px; }
+/* TOPBAND-1 (user 2026-12-16): the top padding is exactly the 4px strip
+   that body::before paints at the screen top (every skin and theme has
+   it), so the header starts right under the strip, at rest and when it
+   sticks (header.top top: 4px). */
+.wrap { max-width: 1440px; margin: 0 auto; padding: 4px clamp(12px, 3vw, 32px) 60px; }
 [data-layout-width="wide"] .wrap { max-width: 1600px; }
 [data-layout-width="wider"] .wrap { max-width: 1920px; }
 [data-layout-width="full"] .wrap { max-width: none; }
@@ -2516,14 +2540,10 @@ label.se-row.pending-restart > .se-ctl > select {
 #board-bar { display: none; }
 html[data-tab="status"] body:not(.layout-editing) #board-bar {
     display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-    /* TOPBAND-1 (user 2026-12-16): the band above the first row must equal
-       the band between rows. Base skins butt rows together (user
-       2026-09-29, cursor packing), so the bar carries NO bottom margin:
-       its chip border and the first card border meet as one divider line,
-       exactly like two card borders meet. A skin that gives rows a real
-       gap must set this to its own row-gap minus the grid top inset
-       (lcars.yml: 6px + 6px inset = 12px = its row gap). */
-    margin: -6px 0 0; }
+    /* TOPBAND-1 (user 2026-12-16): the band above the first row equals the
+       band between rows: half a gap here + the first card's half-gap
+       margin (BOARD-GAP) = one --board-gap, the same in every skin. */
+    margin: -6px 0 calc(var(--board-gap) / 2); }
 #board-bar .bb-chips { margin: 0; }
 #board-bar .bb-label { font: 500 11px/1 var(--sans); text-transform: uppercase;
     letter-spacing: 0.08em; color: var(--dim); }

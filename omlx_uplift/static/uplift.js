@@ -1702,11 +1702,14 @@ function _neededUnits(el) {
         if (r.height > 0) bottom = Math.max(bottom, r.bottom - pr.top + pad.scrollTop + mb);
     }
     const padBottom = parseFloat(getComputedStyle(pad).paddingBottom) || 0;
+    // BOARD-GAP: view mode shrinks every item box by --board-gap
+    // (uplift.css), so the cell must hold content + gap.
+    const gap = parseFloat(getComputedStyle(el).getPropertyValue('--board-gap')) || 0;
     // +2: minimum slack so a row sized exactly to content still paints
     // its bottom border inside the box (GridStack margins live outside
     // the content box). (S1 2026-09-19: was +8 — one full cell of dead
     // band under every row; the user wants rows to butt together.)
-    const px = Math.max(bottom + padBottom + 2, 32);
+    const px = Math.max(bottom + padBottom + 2 + gap, 32);
     // cellHeight is 8px; clamp guards runaway canvas growth
     return Math.min(60, Math.max(4, Math.ceil(px / 8)));
 }
