@@ -293,22 +293,49 @@ class OmlxDev < Omlx
     if (bin/"omlx").symlink? || (bin/"omlx").exist?
       File.rename(bin/"omlx", bin/"omlx-dev")
     end
-    # BUG-11 guard: name every venv .so whose Mach-O header has less slack
-    # than brew's rewritten LC_ID_DYLIB needs (128 bytes covers the 56->128
-    # growth plus margin), BEFORE brew's fix_dynamic_linkage fails on it.
-    # The next wheel of this class names itself in the log here instead of
-    # killing the build minutes later (llguidance 1.10.1: 80 bytes free).
+    # BUG-11 guard: name every venv .so whose Mach-O header cannot hold
+    # brew's rewritten LC_ID_DYLIB, BEFORE fix_dynamic_linkage fails on it.
+    # Same arithmetic ruby-macho's replace_command uses: the new command
+    # must fit in (low_fileoff - header - sizeofcmds), so the slack is
+    # free = low_fileoff - header - sizeofcmds and the requirement is the
+    # command GROWTH (new id size - old id size; brew rewrites the id to
+    # the opt/ path). A wheel whose id is already long (pip wrote an
+    # absolute path) needs no growth and passes at any slack; llguidance
+    # 1.10.1 (id "@rpath/...", 48 bytes free, 72 needed) is the failure
+    # this guard exists for.
     begin
       require "macho"
+      opt_libexec = "#{HOMEBREW_PREFIX}/opt/#{name}/libexec"
+      cmd_size = ->(s) { ((24 + s.bytesize + 7) / 8) * 8 }
       Dir[libexec/"lib/python*/site-packages/**/*.so"].each do |so|
         begin
           macho = MachO::MachOFile.new(so)
-          first_sec = macho.segments.first&.sections&.first
-          next unless first_sec
-          free = first_sec.offset - macho.header.sizeofcmds
+          next unless macho.dylib?
+          old_id = macho.dylib_id.to_s
+          rel = so.to_s.sub("#{libexec}/", "")
+          required = cmd_size.call("#{opt_libexec}/#{rel}") -
+                     cmd_size.call(old_id)
+          # low_fileoff is private in ruby-macho; inline its arithmetic
+          # (the minimum non-empty, non-zerofill section file offset).
+          low = File.size(so)
+          macho.segments.each do |seg|
+            if seg.nsects.zero? && seg.fileoff.positive? &&
+               seg.filesize.positive? && seg.fileoff < low
+              low = seg.fileoff
+            end
+            seg.sections.each do |sect|
+              next if sect.empty?
+              next if sect.type?(:S_ZEROFILL)
+              next if sect.type?(:S_THREAD_LOCAL_ZEROFILL)
+              low = sect.offset if sect.offset < low
+            end
+          end
+          free = low - macho.header.class.bytesize -
+                 macho.header.sizeofcmds
+          next unless required.positive? && free < required
           opoo "BUG-11 guard: #{File.basename(so)} has #{free} bytes of " \
-               "Mach-O header slack (< 128); brew's dylib-ID rewrite may " \
-               "fail on it - add the package to PIP_NO_BINARY" if free < 128
+               "Mach-O header slack but brew's dylib-ID rewrite needs " \
+               "#{required} more - add the package to PIP_NO_BINARY"
         rescue StandardError
           next
         end
