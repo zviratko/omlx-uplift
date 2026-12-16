@@ -1,0 +1,150 @@
+'use strict';
+/* THEME-UNIFY + XMAS-1 (user 2026-12-16): one picker list with Auto, Day,
+   Night, Enhanced on top; Night is the night-watch skin; monitor-83 and
+   artelight left the package (magi / aperture replace them); the christmas
+   skin is forced on 23-25 December until the user picks a theme. */
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const C = require('../omlx_uplift/static/core.js');
+
+const STATIC = path.join(__dirname, '..', 'omlx_uplift', 'static');
+const CRATES = path.join(__dirname, '..', 'omlx_uplift', 'skins-example');
+const day = (m, d, y = 2026) => new Date(y, m - 1, d, 12, 0, 0);
+
+test('seasonKey: only 23, 24 and 25 December (local date)', () => {
+    assert.equal(C.seasonKey(day(12, 22)), null);
+    assert.equal(C.seasonKey(day(12, 23)), '2026-xmas');
+    assert.equal(C.seasonKey(day(12, 24)), '2026-xmas');
+    assert.equal(C.seasonKey(day(12, 25)), '2026-xmas');
+    assert.equal(C.seasonKey(day(12, 26)), null);
+    assert.equal(C.seasonKey(day(1, 24, 2027)), null);
+    assert.equal(C.seasonKey(new Date(2026, 11, 23, 0, 0, 1)), '2026-xmas');
+    assert.equal(C.seasonKey(new Date(2026, 11, 25, 23, 59, 59)), '2026-xmas');
+});
+
+test('resolveTheme: auto follows the OS, Night is night-watch', () => {
+    const now = day(6, 1);
+    assert.equal(C.resolveTheme({ theme: 'auto' }, { now, dark: true }), 'night-watch');
+    assert.equal(C.resolveTheme({ theme: 'auto' }, { now, dark: false }), 'light');
+    assert.equal(C.resolveTheme({}, { now, dark: false }), 'light');
+    assert.equal(C.resolveTheme({ theme: 'light' }, { now }), 'light');
+    assert.equal(C.resolveTheme({ theme: 'enhanced' }, { now }), 'enhanced');
+    assert.equal(C.resolveTheme({ theme: 'cockpit' }, { now }), 'cockpit');
+    assert.equal(C.resolveTheme({ theme: 'nerv' }, { now }), 'nerv');
+    // a pinned version stays pinned
+    assert.equal(C.resolveTheme({ theme: 'nerv-1762070400' }, { now }), 'nerv-1762070400');
+});
+
+test('resolveTheme: retired names follow their replacement', () => {
+    const now = day(6, 1);
+    assert.equal(C.resolveTheme({ theme: 'dark' }, { now }), 'night-watch');
+    assert.equal(C.resolveTheme({ theme: 'monitor-83' }, { now }), 'magi');
+    assert.equal(C.resolveTheme({ theme: 'artelight' }, { now }), 'aperture');
+    assert.equal(C.resolveTheme({ theme: 'monitor-83-1762070400' }, { now }), 'magi');
+    assert.equal(C.resolveTheme({ theme: '.bundled-artelight-3686927215' }, { now }), 'aperture');
+});
+
+test('resolveTheme: christmas is forced in the window until the user picks', () => {
+    const xmas = day(12, 24);
+    assert.equal(C.resolveTheme({ theme: 'nerv' }, { now: xmas }), 'christmas');
+    assert.equal(C.resolveTheme({ theme: 'auto' }, { now: xmas, dark: false }), 'christmas');
+    // the user picked something in the window: his pick wins
+    assert.equal(C.resolveTheme({ theme: 'nerv', seasonOff: '2026-xmas' }, { now: xmas }), 'nerv');
+    // last year's opt-out does not cover this year
+    assert.equal(C.resolveTheme({ theme: 'nerv', seasonOff: '2025-xmas' }, { now: xmas }), 'christmas');
+    // the 26th: the saved theme is back without a click
+    assert.equal(C.resolveTheme({ theme: 'nerv' }, { now: day(12, 26) }), 'nerv');
+    assert.equal(C.seasonForced({ theme: 'nerv' }, xmas), true);
+    assert.equal(C.seasonForced({ theme: 'nerv', seasonOff: '2026-xmas' }, xmas), false);
+    assert.equal(C.seasonForced({ theme: 'nerv' }, day(12, 26)), false);
+});
+
+test('loadPrefs keeps a well-formed seasonOff and drops junk', () => {
+    const items = {};
+    const store = { getItem: k => items[k], setItem: (k, v) => { items[k] = v; } };
+    C.savePrefs(store, { theme: 'nerv', seasonOff: '2026-xmas' });
+    assert.equal(C.loadPrefs(store).seasonOff, '2026-xmas');
+    C.savePrefs(store, { theme: 'nerv', seasonOff: 'forever' });
+    assert.strictEqual(C.loadPrefs(store).seasonOff, undefined);
+});
+
+test('skinBase strips the bundled prefix and the version suffix', () => {
+    assert.equal(C.skinBase('.bundled-night-watch-5181442345'), 'night-watch');
+    assert.equal(C.skinBase('night-watch-1762070400'), 'night-watch');
+    assert.equal(C.skinBase('night-watch'), 'night-watch');
+});
+
+test('picker: Auto, Day, Night (night-watch), Enhanced on top; no static Cockpit', () => {
+    const html = fs.readFileSync(path.join(STATIC, 'index.html'), 'utf8');
+    const menu = html.slice(html.indexOf('id="dd-theme-menu"'));
+    const block = menu.slice(0, menu.indexOf('</span>'));
+    const picks = [...block.matchAll(/data-pick="([^"]+)"/g)].map(m => m[1]);
+    assert.deepEqual(picks, ['auto', 'light', 'night-watch', 'enhanced']);
+});
+
+test('picker: one list - no "Skins" heading, night-watch not listed twice, Cockpit sorted in', () => {
+    const src = fs.readFileSync(path.join(STATIC, 'uplift.js'), 'utf8');
+    const a = src.indexOf('function renderSkinsMenu()');
+    const fn = src.slice(a, src.indexOf('\n}\n', a) + 2);
+    assert.doesNotMatch(fn, /skins_heading/);
+    assert.match(fn, /C\.skinBase\(e\.name\) !== C\.NIGHT_SKIN/);
+    assert.match(fn, /name: 'cockpit'/);
+    for (const loc of fs.readdirSync(path.join(__dirname, '..', 'omlx_uplift', 'locales'))) {
+        const txt = fs.readFileSync(path.join(__dirname, '..', 'omlx_uplift', 'locales', loc), 'utf8');
+        assert.doesNotMatch(txt, /uplift\.theme\.skins_heading"/, loc);
+    }
+});
+
+test('crates: duplicates retired, christmas shipped', () => {
+    const names = fs.readdirSync(CRATES);
+    assert.ok(!names.includes('monitor-83.yml'));
+    assert.ok(!names.includes('artelight.yml'));
+    assert.ok(names.includes('christmas.yml'));
+    assert.ok(names.includes('night-watch.yml'), 'Night needs its crate');
+    assert.ok(names.includes('magi.yml') && names.includes('aperture.yml'), 'replacements must ship');
+});
+
+test('preboot uses the shared resolver', () => {
+    const src = fs.readFileSync(path.join(STATIC, 'uplift_preboot.js'), 'utf8');
+    assert.match(src, /C\.resolveTheme\(p,/);
+    assert.doesNotMatch(src, /\['light', 'dark', 'enhanced', 'cockpit'\]/);
+});
+
+/* Run the real pre-paint script against a fake document: in the window a
+   cached christmas dir paints before first frame; a stale cache of another
+   skin is never applied to the wrong selection. */
+function preboot(prefs, cachedDir, now) {
+    const items = { [C.PREFS_KEY]: JSON.stringify(prefs), [C.SKIN_DIR_KEY]: cachedDir };
+    const head = [];
+    const root = { dataset: {} };
+    const RealDate = Date;
+    class FakeDate extends RealDate { constructor(...a) { super(...(a.length ? a : [now.getTime()])); } }
+    const ctx = {
+        window: { UpliftCore: C }, Date: FakeDate, JSON,
+        localStorage: { getItem: k => (k in items ? items[k] : null) },
+        matchMedia: () => ({ matches: true }),
+        document: { documentElement: root, createElement: () => ({}), head: { appendChild: n => head.push(n) } },
+    };
+    vm.runInNewContext(fs.readFileSync(path.join(STATIC, 'uplift_preboot.js'), 'utf8'), vm.createContext(ctx));
+    return { theme: root.dataset.theme, links: head.map(n => n.href) };
+}
+
+test('preboot: christmas window paints the cached christmas dir', () => {
+    const r = preboot({ theme: 'nerv' }, '.bundled-christmas-1234567890', day(12, 24));
+    assert.equal(r.theme, '.bundled-christmas-1234567890');
+    assert.equal(r.links.length, 1);
+});
+
+test('preboot: a cached dir of another skin is not applied', () => {
+    const r = preboot({ theme: 'nerv' }, '.bundled-christmas-1234567890', day(12, 27));
+    assert.equal(r.theme, undefined);
+    assert.equal(r.links.length, 0);
+});
+
+test('preboot: legacy dark paints night-watch from the cache', () => {
+    const r = preboot({ theme: 'dark' }, '.bundled-night-watch-5181442345', day(6, 1));
+    assert.equal(r.theme, '.bundled-night-watch-5181442345');
+});

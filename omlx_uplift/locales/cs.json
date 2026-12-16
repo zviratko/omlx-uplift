@@ -892,7 +892,6 @@
  "uplift.theme.day": "Denní",
  "uplift.theme.enhanced": "Rozšířený",
  "uplift.theme.night": "Noční",
- "uplift.theme.skins_heading": "Skiny",
  "uplift.theme.stale_hint": "Starší verze ({date}) - smažte adresář nebo překompilujte",
  "uplift.theme.yml_newer": "Soubor skinu je novější než rozbalená kopie - pro aktualizaci znovu rozbalte",
  "uplift.toast.action_failed": "{action} selhalo: {msg}",

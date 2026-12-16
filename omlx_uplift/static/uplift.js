@@ -917,11 +917,31 @@ document.addEventListener('keydown', e => {
 });
 
 /* ---------------- theme & motion ---------------- */
+/* THEME-UNIFY: what the board paints NOW (C.resolveTheme: auto, Night ->
+   night-watch, retired crates, the christmas window). Once the skins
+   listing has resolved, a forced skin that is not there falls back: the
+   season to the user's own choice, night-watch to the built-in dark. */
+function themeSelection() {
+    const opts = { now: new Date(), dark: matchMedia('(prefers-color-scheme: dark)').matches };
+    let sel = C.resolveTheme(prefs, opts);
+    if (!skinsLoaded || C.THEMES.includes(sel) || skinLookup(sel)) return sel;
+    if (sel === C.SEASON_SKIN && C.seasonForced(prefs, opts.now))
+        sel = C.resolveTheme(Object.assign({}, prefs, { seasonOff: C.seasonKey(opts.now) }), opts);
+    if (C.skinBase(sel) === C.NIGHT_SKIN && !skinLookup(sel)) sel = 'dark';
+    return sel;
+}
+/* The entry the picker marks: the forced season skin, else the saved pick
+   ('auto' stays 'auto'; a retired name marks its replacement). */
+function pickedTheme() {
+    const now = new Date();
+    if (C.seasonForced(prefs, now)) return C.SEASON_SKIN;
+    const t = prefs.theme || 'auto';
+    return t === 'auto' ? t : C.resolveTheme({ theme: t, seasonOff: C.seasonKey(now) }, { now });
+}
 function applyPrefs() {
-    const t = prefs.theme;
+    const t = themeSelection();
     const skin = (typeof skinLookup === 'function') ? skinLookup(t) : null;
     let eff = t;
-    if (t === 'auto') eff = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     // a resolved skin scopes its own compiled CSS with html[data-theme="<dir>"]
     if (skin) eff = skin.dir;
     else if (typeof t === 'string' && C.SKIN_NAME_RE.test(t) && !C.THEMES.includes(t)) {
@@ -934,7 +954,8 @@ function applyPrefs() {
         // flashing the built-in theme until loadSkins() resolves (~0.8s)
         try {
             const cached = localStorage.getItem('omlx-uplift-skin-dir');
-            if (cached && C.SKIN_NAME_RE.test(cached)) eff = cached;
+            if (cached && C.SKIN_NAME_RE.test(cached)
+                && C.skinBase(cached) === C.skinBase(t)) eff = cached;
         } catch (_) { /* storage may be denied */ }
     }
     // dir cache for the pre-paint boot script (index.html): newest-dir for
@@ -942,7 +963,7 @@ function applyPrefs() {
     // every time it resolves and clear it for built-in selections
     try {
         if (skin) localStorage.setItem('omlx-uplift-skin-dir', skin.dir);
-        else if (!C.SKIN_NAME_RE.test(t || '')) localStorage.removeItem('omlx-uplift-skin-dir');
+        else if (C.THEMES.includes(t)) localStorage.removeItem('omlx-uplift-skin-dir');
     } catch (_) { /* storage may be denied */ }
     document.documentElement.dataset.theme = eff;
     // same dir decision for the <link>: passing null here would DELETE the
@@ -977,7 +998,8 @@ function embedThemeState() {
     // a custom skin drives classic pages through its own classic: mapping
     // (server-computed, incl. the bg-luminance default); unknown or broken
     // selection -> dark is the safe default, not an invalid 'light' push
-    const skin = (typeof skinLookup === 'function') ? skinLookup(prefs.theme) : null;
+    const sel = themeSelection();
+    const skin = (typeof skinLookup === 'function') ? skinLookup(sel) : null;
     if (skin) {
         const cm = skin.classic || {};
         return { theme: cm.theme === 'light' ? 'light' : 'dark',
@@ -987,9 +1009,8 @@ function embedThemeState() {
                  // the palette can never disagree with the mode we push.
                  colors: cm.colors !== false, palette: cm.palette || {} };
     }
-    const t = prefs.theme === 'auto'
-        ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
-        : (prefs.theme || 'dark');
+    // resolved already: auto is light or a skin here, never 'auto'
+    const t = sel || 'dark';
     const light = t === 'light';
     // built-in themes: no palette, so classic keeps its own colours (they
     // already are the built-in ones)
@@ -1056,17 +1077,25 @@ const motionOff = () => document.documentElement.dataset.motion === 'off';
 function syncThemeMenu() {
     // NB data-pick, NOT data-theme: [data-theme="light"] token blocks would
     // match the anchor itself and poison its own --ink (invisible Day text)
-    const want = prefs.theme || 'auto';
+    const want = pickedTheme();
     for (const a of $('dd-theme-menu').querySelectorAll('a'))
         a.classList.toggle('active', a.dataset.pick === want);
+}
+/* One commit path for every picker entry (built-in rows and skin rows).
+   XMAS-1: a pick inside the 23-25 Dec window is "the user changed it" -
+   the christmas override stops for this year. */
+function commitTheme(pick) {
+    const k = C.seasonKey(new Date());
+    if (k) prefs.seasonOff = k;
+    prefs.theme = pick;
+    C.savePrefs(localStorage, prefs); applyPrefs();
+    $('dd-theme-menu').hidden = true;
+    toast(C.t('uplift.toast.theme_set', {theme: prefs.theme}));
 }
 for (const a of $('dd-theme-menu').querySelectorAll('a'))
     a.addEventListener('click', e => {
         e.preventDefault();
-        prefs.theme = a.dataset.pick;
-        C.savePrefs(localStorage, prefs); applyPrefs();
-        $('dd-theme-menu').hidden = true;
-        toast(C.t('uplift.toast.theme_set', {theme: prefs.theme}));
+        commitTheme(a.dataset.pick);
     });
 {
     const wrap = $('dd-theme'), menu = $('dd-theme-menu');
@@ -1167,6 +1196,9 @@ async function pollPerf() {
    ONE <link id="uplift-skin-css"> revalidated by ETag — a refresh costs a
    304, same cache story as uplift.css. */
 const SKINS = new Map();          // dir name -> entry
+// var (hoisted, starts undefined): themeSelection() may run before this
+// section; true once a listing has resolved, so a missing crate is known
+var skinsLoaded = false;
 const SKIN_BASES = new Map();     // base name -> newest entry
 function skinLookup(sel) {
     if (!sel || C.THEMES.includes(sel)) return null;
@@ -1184,6 +1216,7 @@ async function loadSkins() {
             const cur = SKIN_BASES.get(base);
             if (!cur || e.ts > cur.ts) SKIN_BASES.set(base, e);
         }
+        skinsLoaded = true;
         renderSkinsMenu();
         applyPrefs();                        // selection may now resolve
     } catch (_) { /* no skins endpoint (viewer mode?) — built-ins only */ }
@@ -1191,20 +1224,25 @@ async function loadSkins() {
 function renderSkinsMenu() {
     const menu = $('dd-theme-menu');
     menu.querySelectorAll('.skin-entry,.skin-sep').forEach(n => n.remove());
-    const all = [...SKINS.values()].sort((a, b) => {
-        const ba = a.name.replace(/-\d{10}$/, ''), bb = b.name.replace(/-\d{10}$/, '');
-        return ba < bb ? -1 : ba > bb ? 1 : b.ts - a.ts;   // base, then newest first
-    });
-    if (!all.length) return;
+    // THEME-UNIFY (user 2026-12-16): ONE list. Auto/Day/Night/Enhanced are
+    // the static rows on top; the newest night-watch IS the Night row, so it
+    // is not listed twice. The built-in Cockpit sorts in among the skins.
+    const all = [...SKINS.values()]
+        .filter(e => e.stale || C.skinBase(e.name) !== C.NIGHT_SKIN)
+        .concat([{ name: 'cockpit', label: C.t('uplift.theme.cockpit'), builtin: true, ts: 0 }])
+        .sort((a, b) => {
+            const ba = C.skinBase(a.name), bb = C.skinBase(b.name);
+            return ba < bb ? -1 : ba > bb ? 1 : b.ts - a.ts;   // base, then newest first
+        });
     const sep = document.createElement('span');
-    sep.className = 'skin-sep';
-    sep.textContent = C.t('uplift.theme.skins_heading');
+    sep.className = 'skin-sep';              // a plain rule under the four basics
     menu.appendChild(sep);
-    const want = prefs.theme || 'auto';
+    const want = pickedTheme();
     for (const e of all) {
         const a = document.createElement('a');
         a.href = '#';
         a.className = 'skin-entry';
+        if (e.builtin) a.dataset.builtin = '1';
         a.dataset.pick = e.name;             // base name or pinned version dir
         // newest shows its label under the base name; older versions show
         // the exact pinned name (what clicking stores) — design section 2.3
@@ -1230,10 +1268,7 @@ $('dd-theme-menu').addEventListener('click', e => {
     if (!a) return;
     e.preventDefault();
     previewCommit(a.dataset.pick);
-    prefs.theme = a.dataset.pick;
-    C.savePrefs(localStorage, prefs); applyPrefs();
-    $('dd-theme-menu').hidden = true;
-    toast(C.t('uplift.toast.theme_set', {theme: prefs.theme}));
+    commitTheme(a.dataset.pick);
 });
 
 /* SPARK-3 — try-before-you-buy. Hover (or keyboard focus) a skin in the
@@ -1319,7 +1354,7 @@ function whenSkinLive(dir, fn) {
 }
 
 function committedSkinDir() {
-    const skin = (typeof skinLookup === 'function') ? skinLookup(prefs.theme) : null;
+    const skin = (typeof skinLookup === 'function') ? skinLookup(themeSelection()) : null;
     return skin ? skin.dir : null;
 }
 function previewClear() {

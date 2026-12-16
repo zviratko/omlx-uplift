@@ -1,7 +1,8 @@
 # Uplift skin crate — "UAC TERMINAL" (DOOM 1993 // Phobos telemetry).
 # Copy into ~/.omlx/uplift/skins/ — active on the next refresh, no restart.
 # Gunmetal hull, toxic-green readouts, hell-red alarms. Simple. Direct.
-# Effective.
+# Effective. The ground is a riveted base wall (icons/wall.svg, an original
+# tile in the spirit of a tech-base corridor, not a copy of any game asset).
 skin_version: 1
 label: "UAC Terminal"
 classic:
@@ -50,15 +51,76 @@ icons:
       <path d="M1 2h4M6 2h4M11 2h4M1 5h4M6 5h4M11 5h4M1 8h4M6 8h4M11 8h4"
             fill="none" stroke="#3a4245" stroke-width="1.6"/>
     </svg>
+  wall.svg: |-
+    <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+    <rect width="128" height="128" fill="#121516"/>
+    <rect x="2.5" y="2.5" width="59" height="59" fill="#1b2022"/>
+    <path d="M2.5 61.5V2.5H61.5" fill="none" stroke="#2c3437" stroke-width="1"/>
+    <path d="M61.5 2.5V61.5H2.5" fill="none" stroke="#080a0b" stroke-width="1"/>
+    <circle cx="7.5" cy="7.5" r="1.4" fill="#343e41"/>
+    <circle cx="56.5" cy="7.5" r="1.4" fill="#343e41"/>
+    <circle cx="7.5" cy="56.5" r="1.4" fill="#343e41"/>
+    <circle cx="56.5" cy="56.5" r="1.4" fill="#343e41"/>
+    <rect x="66.5" y="2.5" width="59" height="59" fill="#1b2022"/>
+    <path d="M66.5 61.5V2.5H125.5" fill="none" stroke="#2c3437" stroke-width="1"/>
+    <path d="M125.5 2.5V61.5H66.5" fill="none" stroke="#080a0b" stroke-width="1"/>
+    <circle cx="71.5" cy="7.5" r="1.4" fill="#343e41"/>
+    <circle cx="120.5" cy="7.5" r="1.4" fill="#343e41"/>
+    <circle cx="71.5" cy="56.5" r="1.4" fill="#343e41"/>
+    <circle cx="120.5" cy="56.5" r="1.4" fill="#343e41"/>
+    <rect x="-29.5" y="66.5" width="59" height="59" fill="#1b2022"/>
+    <path d="M-29.5 125.5V66.5H29.5" fill="none" stroke="#2c3437" stroke-width="1"/>
+    <path d="M29.5 66.5V125.5H-29.5" fill="none" stroke="#080a0b" stroke-width="1"/>
+    <circle cx="-24.5" cy="71.5" r="1.4" fill="#343e41"/>
+    <circle cx="24.5" cy="71.5" r="1.4" fill="#343e41"/>
+    <circle cx="-24.5" cy="120.5" r="1.4" fill="#343e41"/>
+    <circle cx="24.5" cy="120.5" r="1.4" fill="#343e41"/>
+    <rect x="34.5" y="66.5" width="59" height="59" fill="#1b2022"/>
+    <path d="M34.5 125.5V66.5H93.5" fill="none" stroke="#2c3437" stroke-width="1"/>
+    <path d="M93.5 66.5V125.5H34.5" fill="none" stroke="#080a0b" stroke-width="1"/>
+    <circle cx="39.5" cy="71.5" r="1.4" fill="#343e41"/>
+    <circle cx="88.5" cy="71.5" r="1.4" fill="#343e41"/>
+    <circle cx="39.5" cy="120.5" r="1.4" fill="#343e41"/>
+    <circle cx="88.5" cy="120.5" r="1.4" fill="#343e41"/>
+    <rect x="98.5" y="66.5" width="59" height="59" fill="#1b2022"/>
+    <path d="M98.5 125.5V66.5H157.5" fill="none" stroke="#2c3437" stroke-width="1"/>
+    <path d="M157.5 66.5V125.5H98.5" fill="none" stroke="#080a0b" stroke-width="1"/>
+    <circle cx="103.5" cy="71.5" r="1.4" fill="#343e41"/>
+    <circle cx="152.5" cy="71.5" r="1.4" fill="#343e41"/>
+    <circle cx="103.5" cy="120.5" r="1.4" fill="#343e41"/>
+    <circle cx="152.5" cy="120.5" r="1.4" fill="#343e41"/>
+    <rect x="14" y="20" width="36" height="2.4" fill="#0a0c0d"/>
+    <rect x="14" y="26" width="36" height="2.4" fill="#0a0c0d"/>
+    <rect x="14" y="32" width="36" height="2.4" fill="#0a0c0d"/>
+    <rect x="14" y="38" width="36" height="2.4" fill="#0a0c0d"/>
+    <rect x="14" y="44" width="36" height="2.4" fill="#0a0c0d"/>
+    <rect x="72" y="28" width="48" height="6" fill="#0e1112"/>
+    <rect x="76" y="30" width="5" height="2" fill="#8aff00" opacity=".55"/>
+    <rect x="84" y="30" width="5" height="2" fill="#ff2200" opacity=".45"/>
+    <path d="M44 76L84 116M84 76L44 116" stroke="#151a1b" stroke-width="4"/>
+    </svg>
 
 css: |-
   html { color-scheme: dark; }
-  /* deck plating: plate seams every 96px, screws optional but implied */
+  /* base wall: riveted tech panels in brick bond (wall.svg, an original
+     128px tile drawn for this crate - no id Software art), with nukage
+     glow seeping up from the floor. Pinned (fixed) so the sticky header
+     can repeat the same wall without a seam. */
   body {
       background:
-          linear-gradient(180deg, rgba(138,255,0,.04) 0%, rgba(0,0,0,.4) 100%),
-          repeating-linear-gradient(90deg, transparent 0 95px,
-              rgba(58,66,69,.35) 95px 96px),
+          linear-gradient(180deg, rgba(0,0,0,.25) 0%, rgba(0,0,0,0) 40%,
+              rgba(138,255,0,.07) 100%) fixed,
+          url('res/icons/wall.svg') 0 0 / 128px 128px fixed repeat,
+          var(--bg);
+  }
+  /* the header is the same wall, with a lift-edge hazard strip at its foot */
+  header.top {
+      background:
+          repeating-linear-gradient(-45deg, #c8a24a 0 7px, #101213 7px 14px)
+              0 100% / 100% 4px no-repeat,
+          linear-gradient(180deg, rgba(0,0,0,.25) 0%, rgba(0,0,0,0) 40%,
+              rgba(138,255,0,.07) 100%) fixed,
+          url('res/icons/wall.svg') 0 0 / 128px 128px fixed repeat,
           var(--bg);
   }
   /* cards are ammo crates: hazard rail on top */

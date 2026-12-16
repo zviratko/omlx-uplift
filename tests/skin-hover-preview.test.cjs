@@ -123,6 +123,9 @@ function harness(committed) {
         prefs: { theme: committed },
         CH: { rerenderChartsTheme() { calls.rerender++; } },
         skinLookup(sel) { return SKINS[sel] || null; },
+        // THEME-UNIFY: the committed selection now comes through the
+        // resolver; outside the christmas window it is prefs.theme itself
+        themeSelection() { return ctx.prefs.theme; },
         applySkinCss(dir) { calls.skinCss.push(dir || null);
             link.getAttribute = () => `/uplift/api/skins/${dir}/theme.css`;
             // SHEET-1: a real CSSStyleSheet carries its own href. A stub with

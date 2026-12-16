@@ -892,7 +892,6 @@
  "uplift.theme.day": "白天",
  "uplift.theme.enhanced": "增强",
  "uplift.theme.night": "夜间",
- "uplift.theme.skins_heading": "皮肤",
  "uplift.theme.stale_hint": "较旧版本（{date}）— 请删除目录或重新编译",
  "uplift.theme.yml_newer": "皮肤文件比已解包的副本新 — 需要重新解包",
  "uplift.toast.action_failed": "{action}失败：{msg}",

@@ -896,7 +896,6 @@
  "uplift.theme.day": "Dia",
  "uplift.theme.enhanced": "Aprimorado",
  "uplift.theme.night": "Noite",
- "uplift.theme.skins_heading": "Skins",
  "uplift.theme.stale_hint": "Versão antiga ({date}) — exclua o diretório ou recompila",
  "uplift.theme.yml_newer": "O arquivo de skin é mais recente que a cópia extraída — reextração necessária",
  "uplift.toast.action_failed": "{action} falhou: {msg}",

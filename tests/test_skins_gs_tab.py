@@ -11,8 +11,8 @@ states is accepted by design: the user asked for the skin's accent family
 different shape and position carry the meaning.
 
 Crates that fail the default declare tokens gs-tab / gs-tab-ink (a step of
-their own hue — nerv brightens MAGI red for AA, artelight deepens the
-sodium amber, inkwell-noir's duotone accent IS the ink so the slab steps
+their own hue - nerv brightens MAGI red for AA, inkwell-noir's duotone
+accent IS the ink so the slab steps
 to graphite, aperture keeps the orange and swaps the ink). This test is
 the contract over EVERY surface: the four built-in themes parsed straight
 from uplift.css (a copy in this file could drift and lie) and every

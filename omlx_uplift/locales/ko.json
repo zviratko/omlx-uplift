@@ -907,7 +907,6 @@
  "uplift.theme.day": "주간",
  "uplift.theme.enhanced": "강화",
  "uplift.theme.night": "야간",
- "uplift.theme.skins_heading": "스킨",
  "uplift.theme.stale_hint": "이전 버전 ({date}) — 디렉터리를 삭제하거나 다시 컴파일",
  "uplift.theme.yml_newer": "스킨 파일이 추출된 사본보다 최신입니다 — 재추출 필요",
  "uplift.toast.action_failed": "{action} 실패: {msg}",

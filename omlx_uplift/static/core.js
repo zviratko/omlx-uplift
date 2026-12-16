@@ -492,6 +492,48 @@ const THEMES = ['auto', 'light', 'dark', 'enhanced', 'cockpit'];
 // The optional '.bundled-' prefix marks engine-unpacked skins shipped in
 // the uplift package (a pinned selection may name one of those dirs).
 const SKIN_NAME_RE = /^(?:\.bundled-)?[a-z0-9][a-z0-9-]*(-\d{10})?$/;
+/* THEME-UNIFY (user 2026-12-16): the picker is ONE list - Auto, Day,
+   Night, Enhanced first, then every skin A-Z. Night IS the night-watch
+   skin ("it looks better than NIGHT"); the built-in dark stays only as the
+   paint underneath while that skin's sheet is not loaded, or if it is
+   missing. Two crates left the package as duplicates (monitor-83 of magi,
+   artelight of aperture); a saved selection follows its replacement. */
+const NIGHT_SKIN = 'night-watch';
+const RETIRED_THEMES = { dark: NIGHT_SKIN, 'monitor-83': 'magi', artelight: 'aperture' };
+/* XMAS-1 (user 2026-12-16): on 23-25 December (local date) the christmas
+   skin is forced for everyone "until user changes it again": any pick in
+   the window stores prefs.seasonOff = '<year>-xmas' and the override stops
+   for that year. The saved theme itself is never touched, so the user's
+   own choice comes back on the 26th without a click. */
+const SEASON_SKIN = 'christmas';
+const SEASON_OFF_RE = /^\d{4}-xmas$/;
+function seasonKey(now) {
+    const d = now instanceof Date ? now : new Date();
+    return (d.getMonth() === 11 && d.getDate() >= 23 && d.getDate() <= 25)
+        ? `${d.getFullYear()}-xmas` : null;
+}
+function seasonForced(prefs, now) {
+    const k = seasonKey(now);
+    return !!k && (prefs || {}).seasonOff !== k;
+}
+// base name of a selection or working-copy dir: '.bundled-' prefix and the
+// -<10 digit> version suffix stripped ('.bundled-magi-3013866620' -> 'magi')
+function skinBase(sel) {
+    return String(sel || '').replace(/^\.bundled-/, '').replace(/-\d{10}$/, '');
+}
+/* The one resolver for "what does the board paint" - applyPrefs, the
+   pre-paint script and the classic-embed bridge all call it, so they can
+   never disagree. Returns a built-in name from THEMES or a skin selection
+   (base name or pinned dir). opts: { now: Date, dark: bool (OS scheme) }. */
+function resolveTheme(prefs, opts) {
+    const o = opts || {};
+    let t = (prefs && prefs.theme) || 'auto';
+    if (seasonForced(prefs, o.now)) t = SEASON_SKIN;
+    if (t === 'auto') t = o.dark ? NIGHT_SKIN : 'light';
+    const base = skinBase(t);
+    if (Object.prototype.hasOwnProperty.call(RETIRED_THEMES, base)) t = RETIRED_THEMES[base];
+    return t;
+}
 function loadPrefs(storage) {
     let p = {};
     try { p = JSON.parse(storage.getItem(PREFS_KEY)) || {}; } catch (_) { /* storage may be denied */ }
@@ -502,6 +544,7 @@ function loadPrefs(storage) {
         intervalMs: [500, 1000, 2000, 5000].includes(p.intervalMs) ? p.intervalMs : PREFS_DEFAULTS.intervalMs,
         dense: p.dense === true,
     };
+    if (typeof p.seasonOff === 'string' && SEASON_OFF_RE.test(p.seasonOff)) out.seasonOff = p.seasonOff;
     // F-014: tableSort was dropped by this whitelist, so a saved column
     // sort silently reset to ascending on every reload.
     if (p.tableSort && typeof p.tableSort.key === 'string'
@@ -682,6 +725,7 @@ return { num, r, normalize, modelState, appendSample, pruneOlderThan, eventsBetw
          createRequestTracker, percentile, mean, mergeHistory, movingAverage, smoothKey,
          setLocale, getLocale, t, tf,
          PREFS_KEY, SKIN_DIR_KEY, PREFS_DEFAULTS, THEMES, SKIN_NAME_RE, loadPrefs, savePrefs,
+         NIGHT_SKIN, RETIRED_THEMES, SEASON_SKIN, seasonKey, seasonForced, skinBase, resolveTheme,
          LAYOUT_KEY, LAYOUT_DEFAULTS, LAYOUT_WINDOWS, LAYOUT_INTERVALS, LAYOUT_PERCENTILES, LAYOUT_SMOOTHES,
          EXPLORE_METRICS, EXPLORE_KEYS, metricBlockId, blockMetricKey, loadLayout, saveLayout, clampSpan,
          fmtCompact, fmtBytes, fmtDuration, fmtNumber, errorText };

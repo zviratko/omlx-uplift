@@ -896,7 +896,6 @@
  "uplift.theme.day": "Jour",
  "uplift.theme.enhanced": "Amélioré",
  "uplift.theme.night": "Nuit",
- "uplift.theme.skins_heading": "Thèmes",
  "uplift.theme.stale_hint": "Ancienne version ({date}) — supprimez le dossier ou recompilez",
  "uplift.theme.yml_newer": "Le fichier de thème est plus récent que la copie extraite — ré-extraction nécessaire",
  "uplift.toast.action_failed": "{action} échoué : {msg}",

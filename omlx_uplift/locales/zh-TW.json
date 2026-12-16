@@ -892,7 +892,6 @@
  "uplift.theme.day": "白天",
  "uplift.theme.enhanced": "增強",
  "uplift.theme.night": "夜間",
- "uplift.theme.skins_heading": "佈景",
  "uplift.theme.stale_hint": "較舊版本（{date}）— 請刪除目錄或重新編譯",
  "uplift.theme.yml_newer": "佈景檔案比已解壓的複本新 — 需要重新解壓",
  "uplift.toast.action_failed": "{action}失敗：{msg}",

@@ -20,13 +20,18 @@ var C = (typeof window !== 'undefined' && window.UpliftCore) ||
 try {
     var p = JSON.parse(localStorage.getItem(C.PREFS_KEY)) || {};
     var root = document.documentElement;
-    var t = p.theme;
-    if (t === 'auto') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    if (['light', 'dark', 'enhanced', 'cockpit'].includes(t)) {
+    // THEME-UNIFY: the same resolver as applyPrefs (auto, Night ->
+    // night-watch, retired crates, the 23-25 Dec christmas override)
+    var t = C.resolveTheme(p, { now: new Date(),
+        dark: matchMedia('(prefers-color-scheme: dark)').matches });
+    if (C.THEMES.includes(t)) {
         root.dataset.theme = t;
     } else if (typeof t === 'string' && C.SKIN_NAME_RE.test(t)) {
         var dir = /-\d{10}$/.test(t) ? t : localStorage.getItem(C.SKIN_DIR_KEY);
-        if (dir && C.SKIN_NAME_RE.test(dir) && /-\d{10}$/.test(dir)) {
+        // the cache holds the LAST resolved dir; it only counts for this
+        // selection (auto may have flipped, the season may have begun)
+        if (dir && C.SKIN_NAME_RE.test(dir) && /-\d{10}$/.test(dir)
+            && C.skinBase(dir) === C.skinBase(t)) {
             root.dataset.theme = dir;
             var l = document.createElement('link');
             l.id = 'uplift-skin-css'; l.rel = 'stylesheet';

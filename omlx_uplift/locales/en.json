@@ -892,7 +892,6 @@
  "uplift.theme.day": "Day",
  "uplift.theme.enhanced": "Enhanced",
  "uplift.theme.night": "Night",
- "uplift.theme.skins_heading": "Skins",
  "uplift.theme.stale_hint": "Older version ({date}) - delete the folder or recompile",
  "uplift.theme.yml_newer": "Skin file is newer than the extracted copy - re-extract to update",
  "uplift.toast.action_failed": "{action} failed: {msg}",

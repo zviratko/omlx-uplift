@@ -93,7 +93,7 @@ css: |-
   }
   body::before { background: var(--ink); }
   /* The sticky header is OPAQUE: unless it repeats the SAME pinned ground it
-     cuts a flat band straight across the facets. (See artelight.yml.) */
+     cuts a flat band straight across the facets. (Same rule as inkwell.) */
   header.top {
       background-color: var(--bg);
       background-image:

@@ -1,0 +1,355 @@
+# Uplift skin crate - "CHRISTMAS" (seasonal: a winter night over the board).
+# Copy into ~/.omlx/uplift/skins/ - active on the next refresh, no restart.
+#
+# XMAS-1 (user 2026-12-16): snow, reindeer, shooting stars. The dashboard
+# forces this skin on 23-25 December (local date) until the user picks any
+# theme in that window; the saved choice returns on the 26th (core.js
+# resolveTheme). Selectable by hand all year.
+#
+# Layers, back to front. Nothing decorative ever paints over card text:
+# - the night sky: a pale moon and a star tile on the body ground, repeated
+#   (fixed) on the sticky header so the header is not a flat band;
+# - two snow layers (html::before far, html::after near) at z-index -1,
+#   moved by transform only (compositor, no repaint). Card grounds are 86 %
+#   opaque, so the snow drifts visibly BEHIND the cards, never over text;
+# - a shooting star behind the cards (body::after) and one in the header sky;
+# - Santa's sleigh and four reindeer (Rudolph's nose lit) cross the header
+#   behind its menus every 48 s;
+# - a string of lights along the top of the header chases one bulb per step.
+# All motion is gated on data-motion; with motion off the sky, snow and
+# lights stay as a still picture. All art is original SVG drawn for this
+# crate (no third-party images).
+skin_version: 1
+label: "Christmas"
+classic:
+  theme: dark
+  enhanced: false
+tokens:
+  bg: "#0a1628"          # midnight over fresh snow
+  card: "#10223d"
+  row2: "#142a4a"
+  field: "#081322"       # frozen window pane
+  panel: "#15304f"
+  edge: "#2a4a73"        # frost on the frame
+  ink: "#f2f6ff"         # snow white
+  dim: "#a9bdd9"         # moonlit blue
+  accent: "#ffd866"      # the star on the tree
+  chart-1: "#ffd866"     # series 1: candle gold
+  chart-2: "#7cc4ff"     # series 2: ice blue
+  grid: "#1b3456"
+  heat: "#ff7a80"        # series 3: Santa's coat, lighter than the alarm
+  frame: "#ffd866"       # gold ribbon
+  red: "#ff4d5a"
+  good: "#4fd18b"        # pine
+  warn: "#ffa23a"        # candle flame
+  bad: "#ff4d5a"         # holly berry
+  hdr-ink: "#ff6b74"     # Santa red signage
+  hdr-edge: "#2a4a73"
+  hdr-hover: "#142a4a"
+  hdr-weight: "700"
+  radius: "6px"
+icons:
+  caret.svg: |-
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 8">
+    <path d="M0 0h10L5 7z" fill="#ffd866"/>
+    </svg>
+  close.svg: |-
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 14 14">
+    <path d="M3 3l8 8M11 3l-8 8" stroke="#f2f6ff" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M3 3l8 8M11 3l-8 8" stroke="#ff4d5a" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="2 2"/>
+    </svg>
+  logo-dot.svg: |-
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12">
+    <path d="M6 0l1.6 4.2L12 4.6 8.6 7.4 9.7 12 6 9.4 2.3 12l1.1-4.6L0 4.6l4.4-.4z" fill="#ffd866"/>
+    </svg>
+  grip.svg: |-
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 10">
+    <path d="M2 2h12M2 5h12M2 8h12" fill="none" stroke="#2a4a73" stroke-width="1.6"/>
+    <circle cx="4" cy="2" r="1.2" fill="#ff4d5a"/><circle cx="12" cy="5" r="1.2" fill="#ff4d5a"/>
+    <circle cx="8" cy="8" r="1.2" fill="#4fd18b"/>
+    </svg>
+  snow-far.svg: |-
+    <svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160">
+    <defs><radialGradient id="f"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#f4f8ff" stop-opacity=".85"/><stop offset="1" stop-color="#e8f0ff" stop-opacity="0"/></radialGradient></defs>
+    <circle cx="72.4" cy="89.6" r="1.8" fill="url(#f)" opacity="0.51"/>
+    <circle cx="81.3" cy="94" r="1.1" fill="url(#f)" opacity="0.53"/>
+    <circle cx="100.8" cy="126.9" r="1.1" fill="url(#f)" opacity="0.46"/>
+    <circle cx="14.5" cy="129.5" r="1.6" fill="url(#f)" opacity="0.36"/>
+    <circle cx="157.2" cy="154.4" r="1.6" fill="url(#f)" opacity="0.57"/>
+    <circle cx="25.2" cy="2.4" r="1.5" fill="url(#f)" opacity="0.37"/>
+    <circle cx="30.4" cy="38.7" r="1" fill="url(#f)" opacity="0.51"/>
+    <circle cx="70.5" cy="134.8" r="1.5" fill="url(#f)" opacity="0.57"/>
+    <circle cx="80" cy="106" r="1.4" fill="url(#f)" opacity="0.45"/>
+    <circle cx="-0.4" cy="-0.7" r="1.8" fill="url(#f)" opacity="0.60"/>
+    <circle cx="-0.4" cy="159.3" r="1.8" fill="url(#f)" opacity="0.60"/>
+    <circle cx="159.6" cy="-0.7" r="1.8" fill="url(#f)" opacity="0.60"/>
+    <circle cx="159.6" cy="159.3" r="1.8" fill="url(#f)" opacity="0.60"/>
+    <circle cx="50.4" cy="36.7" r="1.2" fill="url(#f)" opacity="0.37"/>
+    <circle cx="122.6" cy="64.1" r="1.8" fill="url(#f)" opacity="0.49"/>
+    <circle cx="153.3" cy="135.6" r="1" fill="url(#f)" opacity="0.42"/>
+    <circle cx="145.6" cy="75.2" r="1.9" fill="url(#f)" opacity="0.49"/>
+    <circle cx="11.7" cy="100.7" r="1.7" fill="url(#f)" opacity="0.44"/>
+    <circle cx="13.9" cy="53.2" r="1.9" fill="url(#f)" opacity="0.62"/>
+    <circle cx="18.9" cy="39.4" r="1.1" fill="url(#f)" opacity="0.37"/>
+    <circle cx="127.5" cy="28.4" r="1.5" fill="url(#f)" opacity="0.51"/>
+    <circle cx="30.5" cy="117.1" r="1.1" fill="url(#f)" opacity="0.58"/>
+    <circle cx="18.6" cy="67.3" r="1.2" fill="url(#f)" opacity="0.44"/>
+    <circle cx="155.3" cy="128.5" r="1.3" fill="url(#f)" opacity="0.66"/>
+    <circle cx="33.7" cy="63.1" r="1.8" fill="url(#f)" opacity="0.57"/>
+    <circle cx="16.1" cy="-1.7" r="1.2" fill="url(#f)" opacity="0.44"/>
+    <circle cx="16.1" cy="158.3" r="1.2" fill="url(#f)" opacity="0.44"/>
+    <circle cx="123.6" cy="52.6" r="1.2" fill="url(#f)" opacity="0.38"/>
+    <circle cx="14.4" cy="93.2" r="1.2" fill="url(#f)" opacity="0.56"/>
+    <circle cx="59.5" cy="72.5" r="1.9" fill="url(#f)" opacity="0.52"/>
+    </svg>
+  snow-near.svg: |-
+    <svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
+    <defs><radialGradient id="f"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#f4f8ff" stop-opacity=".85"/><stop offset="1" stop-color="#e8f0ff" stop-opacity="0"/></radialGradient></defs>
+    <circle cx="222" cy="227.7" r="3.7" fill="url(#f)" opacity="0.58"/>
+    <circle cx="142.1" cy="101.7" r="3" fill="url(#f)" opacity="0.60"/>
+    <circle cx="46.1" cy="106.7" r="2.5" fill="url(#f)" opacity="0.73"/>
+    <circle cx="5.9" cy="20.6" r="3.3" fill="url(#f)" opacity="0.72"/>
+    <circle cx="123" cy="176.2" r="2.7" fill="url(#f)" opacity="0.57"/>
+    <circle cx="187.9" cy="141.4" r="3.2" fill="url(#f)" opacity="0.80"/>
+    <circle cx="233" cy="87.1" r="3.4" fill="url(#f)" opacity="0.70"/>
+    <circle cx="137.3" cy="158.5" r="2.6" fill="url(#f)" opacity="0.58"/>
+    <circle cx="113.8" cy="172.3" r="3.1" fill="url(#f)" opacity="0.73"/>
+    <circle cx="154.2" cy="43.7" r="2.4" fill="url(#f)" opacity="0.68"/>
+    <circle cx="195.8" cy="46.9" r="2.3" fill="url(#f)" opacity="0.59"/>
+    <circle cx="9.3" cy="66.1" r="3.1" fill="url(#f)" opacity="0.88"/>
+    <circle cx="79.4" cy="88.7" r="2.6" fill="url(#f)" opacity="0.67"/>
+    <circle cx="186.6" cy="131.8" r="2.5" fill="url(#f)" opacity="0.59"/>
+    <path d="M179.2 166.4L187.9 166.4M181.4 162.6L185.8 170.2M185.8 162.6L181.4 170.2" stroke="#f4f8ff" stroke-width=".9" stroke-linecap="round" opacity="0.61"/>
+    <path d="M126.2 213.8L134.2 213.8M128.2 210.3L132.2 217.3M132.2 210.3L128.2 217.3" stroke="#f4f8ff" stroke-width=".9" stroke-linecap="round" opacity="0.79"/>
+    <path d="M42.2 226.4L48.7 226.4M43.8 223.6L47.1 229.2M47.1 223.6L43.8 229.2" stroke="#f4f8ff" stroke-width=".9" stroke-linecap="round" opacity="0.65"/>
+    </svg>
+  stars.svg: |-
+    <svg xmlns="http://www.w3.org/2000/svg" width="220" height="220" viewBox="0 0 220 220">
+    <circle cx="137" cy="163.2" r="0.9" fill="#fff6dc" opacity="0.87"/>
+    <circle cx="162.8" cy="202.9" r="0.4" fill="#fff6dc" opacity="0.61"/>
+    <circle cx="207.5" cy="142.8" r="0.9" fill="#fff6dc" opacity="0.41"/>
+    <circle cx="103.2" cy="54.2" r="0.7" fill="#fff6dc" opacity="0.67"/>
+    <circle cx="2.9" cy="47.7" r="0.5" fill="#fff6dc" opacity="0.85"/>
+    <circle cx="222.9" cy="47.7" r="0.5" fill="#fff6dc" opacity="0.85"/>
+    <circle cx="168.5" cy="35.1" r="0.9" fill="#fff6dc" opacity="0.43"/>
+    <circle cx="135.8" cy="27.9" r="0.4" fill="#fff6dc" opacity="0.83"/>
+    <circle cx="46.1" cy="47.4" r="1" fill="#fff6dc" opacity="0.83"/>
+    <circle cx="63.6" cy="211.5" r="0.7" fill="#fff6dc" opacity="0.72"/>
+    <circle cx="45.1" cy="207" r="0.8" fill="#fff6dc" opacity="0.88"/>
+    <circle cx="196.6" cy="65.7" r="0.6" fill="#fff6dc" opacity="0.44"/>
+    <circle cx="32.1" cy="14.3" r="0.5" fill="#fff6dc" opacity="0.68"/>
+    <circle cx="0.7" cy="149.1" r="0.6" fill="#fff6dc" opacity="0.52"/>
+    <circle cx="220.7" cy="149.1" r="0.6" fill="#fff6dc" opacity="0.52"/>
+    <circle cx="180.1" cy="105.8" r="0.6" fill="#fff6dc" opacity="0.61"/>
+    <circle cx="155" cy="12.5" r="1" fill="#fff6dc" opacity="0.36"/>
+    <circle cx="165" cy="185.9" r="0.4" fill="#fff6dc" opacity="0.78"/>
+    <circle cx="80.6" cy="127.3" r="0.4" fill="#fff6dc" opacity="0.38"/>
+    <circle cx="39.8" cy="210.1" r="0.5" fill="#fff6dc" opacity="0.77"/>
+    <circle cx="204.5" cy="207.2" r="0.6" fill="#fff6dc" opacity="0.55"/>
+    <circle cx="115.4" cy="170.6" r="0.4" fill="#fff6dc" opacity="0.76"/>
+    <circle cx="175.4" cy="189.1" r="0.4" fill="#fff6dc" opacity="0.87"/>
+    <circle cx="20.1" cy="75" r="0.7" fill="#fff6dc" opacity="0.85"/>
+    <circle cx="74.8" cy="203.3" r="0.7" fill="#fff6dc" opacity="0.52"/>
+    <circle cx="69.7" cy="39" r="0.4" fill="#fff6dc" opacity="0.43"/>
+    <path d="M68.2 56.2Q68.2 59.4 71.4 59.4Q68.2 59.4 68.2 62.6Q68.2 59.4 65 59.4Q68.2 59.4 68.2 56.2Z" fill="#fff6dc" opacity=".85"/>
+    <path d="M171.6 148.6Q171.6 151.8 174.8 151.8Q171.6 151.8 171.6 155Q171.6 151.8 168.4 151.8Q171.6 151.8 171.6 148.6Z" fill="#fff6dc" opacity=".85"/>
+    </svg>
+  sleigh.svg: |-
+    <svg xmlns="http://www.w3.org/2000/svg" width="244" height="44" viewBox="0 -9 244 44">
+    <defs><radialGradient id="n"><stop offset="0" stop-color="#ff4d5a"/><stop offset=".45" stop-color="#ff4d5a" stop-opacity=".55"/><stop offset="1" stop-color="#ff4d5a" stop-opacity="0"/></radialGradient></defs>
+    <g fill="#dfe9ff" stroke="#dfe9ff" fill-opacity=".62" stroke-opacity=".62">
+    <path d="M31 9L93 14L137 11L181 13.5L225 10" fill="none" stroke-width=".7"/>
+    <path d="M2 27L48 27C53 27 55.4 24 54.4 20.6" fill="none" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M14 27L16 21.5M38 27L36 21.5" fill="none" stroke-width="1.5"/>
+    <path d="M6 22L44 22C48 22 50.4 19 50.4 15L50.4 10.6L45.4 10.6L44.4 15.4L12 15.4C9 15.4 6.4 12.6 4.4 8.6L1.2 10.2C2 15.4 3 22 6 22Z"/>
+    <path d="M8.4 15.4C6.6 8.6 10 4 13.2 5.2C16.4 4 18.6 8.6 17.4 15.4Z"/>
+    <path d="M19.4 15.4C18.4 9.4 20 5 24.4 5C28.8 5 30.4 9.4 29.6 15.4Z"/>
+    <circle cx="24.4" cy="2.4" r="2.6"/>
+    <path d="M21.6 1L27 1L22.4-5L20.2-3Z"/>
+    <circle cx="19.8" cy="-3.6" r="1.1"/>
+    <g transform="translate(64 2)"><path d="M6 15C6 10 12 9 18 10C23 10.5 26 9.5 28 9.6C29.5 6.5 31 4 33 3L38 4.2C39.6 4.6 40 5.7 39 6.2L35 6.9C33.6 8.2 32.6 10.4 32 12C33 13.5 32.6 16.4 30 17.5C26 19 12 19.5 8 18.5C5.5 18 5.5 16.5 6 15Z"/><path d="M6.6 13.6L3.4 11.4L5.8 15.2Z"/><path d="M33.4 3.3L32 1.5L34.7 2.7Z"/><path d="M33 3C32 0 30.2-2 27.2-3.2M30.6-1L29.6-4.2M28.6-2.4L26.6-4.8M34.2 2.8C35.2 0 36.4-2 38.8-3.4M36.2-.4L38.8-1.2M35.4 1L37.4-2.6" fill="none" stroke-width="1.1" stroke-linecap="round"/><path d="M28 17L33 21L37 21.6M26 17.6L30 22.6L33.6 24M10 17.6L5 21L1.4 21.6M12.4 18L8.2 23L4.6 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
+    <g transform="translate(108 -1)"><path d="M6 15C6 10 12 9 18 10C23 10.5 26 9.5 28 9.6C29.5 6.5 31 4 33 3L38 4.2C39.6 4.6 40 5.7 39 6.2L35 6.9C33.6 8.2 32.6 10.4 32 12C33 13.5 32.6 16.4 30 17.5C26 19 12 19.5 8 18.5C5.5 18 5.5 16.5 6 15Z"/><path d="M6.6 13.6L3.4 11.4L5.8 15.2Z"/><path d="M33.4 3.3L32 1.5L34.7 2.7Z"/><path d="M33 3C32 0 30.2-2 27.2-3.2M30.6-1L29.6-4.2M28.6-2.4L26.6-4.8M34.2 2.8C35.2 0 36.4-2 38.8-3.4M36.2-.4L38.8-1.2M35.4 1L37.4-2.6" fill="none" stroke-width="1.1" stroke-linecap="round"/><path d="M28 17L33 21L37 21.6M26 17.6L30 22.6L33.6 24M10 17.6L5 21L1.4 21.6M12.4 18L8.2 23L4.6 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
+    <g transform="translate(152 1.5)"><path d="M6 15C6 10 12 9 18 10C23 10.5 26 9.5 28 9.6C29.5 6.5 31 4 33 3L38 4.2C39.6 4.6 40 5.7 39 6.2L35 6.9C33.6 8.2 32.6 10.4 32 12C33 13.5 32.6 16.4 30 17.5C26 19 12 19.5 8 18.5C5.5 18 5.5 16.5 6 15Z"/><path d="M6.6 13.6L3.4 11.4L5.8 15.2Z"/><path d="M33.4 3.3L32 1.5L34.7 2.7Z"/><path d="M33 3C32 0 30.2-2 27.2-3.2M30.6-1L29.6-4.2M28.6-2.4L26.6-4.8M34.2 2.8C35.2 0 36.4-2 38.8-3.4M36.2-.4L38.8-1.2M35.4 1L37.4-2.6" fill="none" stroke-width="1.1" stroke-linecap="round"/><path d="M28 17L33 21L37 21.6M26 17.6L30 22.6L33.6 24M10 17.6L5 21L1.4 21.6M12.4 18L8.2 23L4.6 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
+    <g transform="translate(196 -2)"><path d="M6 15C6 10 12 9 18 10C23 10.5 26 9.5 28 9.6C29.5 6.5 31 4 33 3L38 4.2C39.6 4.6 40 5.7 39 6.2L35 6.9C33.6 8.2 32.6 10.4 32 12C33 13.5 32.6 16.4 30 17.5C26 19 12 19.5 8 18.5C5.5 18 5.5 16.5 6 15Z"/><path d="M6.6 13.6L3.4 11.4L5.8 15.2Z"/><path d="M33.4 3.3L32 1.5L34.7 2.7Z"/><path d="M33 3C32 0 30.2-2 27.2-3.2M30.6-1L29.6-4.2M28.6-2.4L26.6-4.8M34.2 2.8C35.2 0 36.4-2 38.8-3.4M36.2-.4L38.8-1.2M35.4 1L37.4-2.6" fill="none" stroke-width="1.1" stroke-linecap="round"/><path d="M28 17L33 21L37 21.6M26 17.6L30 22.6L33.6 24M10 17.6L5 21L1.4 21.6M12.4 18L8.2 23L4.6 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
+    </g>
+    <circle cx="235.4" cy="3.5" r="3.4" fill="url(#n)"/>
+    <circle cx="235.4" cy="3.5" r="1.25" fill="#ff5a64"/>
+    </svg>
+  lights.svg: |-
+    <svg xmlns="http://www.w3.org/2000/svg" width="96" height="14" viewBox="0 0 96 14">
+    <defs>
+    <radialGradient id="g0"><stop offset="0" stop-color="#ff4d5a" stop-opacity=".75"/><stop offset="1" stop-color="#ff4d5a" stop-opacity="0"/></radialGradient>
+    <radialGradient id="g1"><stop offset="0" stop-color="#ffd866" stop-opacity=".75"/><stop offset="1" stop-color="#ffd866" stop-opacity="0"/></radialGradient>
+    <radialGradient id="g2"><stop offset="0" stop-color="#4fd18b" stop-opacity=".75"/><stop offset="1" stop-color="#4fd18b" stop-opacity="0"/></radialGradient>
+    <radialGradient id="g3"><stop offset="0" stop-color="#6cb8ff" stop-opacity=".75"/><stop offset="1" stop-color="#6cb8ff" stop-opacity="0"/></radialGradient>
+    </defs>
+    <path d="M0 3Q12 7.5 24 3Q36 7.5 48 3Q60 7.5 72 3Q84 7.5 96 3" fill="none" stroke="#2f5a43" stroke-width="1.1"/>
+    <circle cx="12" cy="9.4" r="4.6" fill="url(#g0)"/>
+    <rect x="10.8" y="4.6" width="2.4" height="2" fill="#4a6b57"/>
+    <ellipse cx="12" cy="9.2" rx="2" ry="2.8" fill="#ff4d5a"/>
+    <circle cx="36" cy="9.4" r="4.6" fill="url(#g1)"/>
+    <rect x="34.8" y="4.6" width="2.4" height="2" fill="#4a6b57"/>
+    <ellipse cx="36" cy="9.2" rx="2" ry="2.8" fill="#ffd866"/>
+    <circle cx="60" cy="9.4" r="4.6" fill="url(#g2)"/>
+    <rect x="58.8" y="4.6" width="2.4" height="2" fill="#4a6b57"/>
+    <ellipse cx="60" cy="9.2" rx="2" ry="2.8" fill="#4fd18b"/>
+    <circle cx="84" cy="9.4" r="4.6" fill="url(#g3)"/>
+    <rect x="82.8" y="4.6" width="2.4" height="2" fill="#4a6b57"/>
+    <ellipse cx="84" cy="9.2" rx="2" ry="2.8" fill="#6cb8ff"/>
+    </svg>
+  snowcap.svg: |-
+    <svg xmlns="http://www.w3.org/2000/svg" width="40" height="8" viewBox="0 0 40 8">
+    <path d="M0 0H40V3.2C36.4 3.2 35.2 6.6 31 6.6C27 6.6 26.6 3.6 22.8 3.6C19 3.6 18 7.2 13 7.2C8.6 7.2 7.6 3.2 3.8 3.2C2 3.2 1 3.2 0 3.2Z" fill="#9fb4d3" opacity=".35" transform="translate(0 .8)"/>
+    <path d="M0 0H40V3.2C36.4 3.2 35.2 6.6 31 6.6C27 6.6 26.6 3.6 22.8 3.6C19 3.6 18 7.2 13 7.2C8.6 7.2 7.6 3.2 3.8 3.2C2 3.2 1 3.2 0 3.2Z" fill="#f2f6ff"/>
+    </svg>
+css: |-
+  html { color-scheme: dark; }
+  /* night sky: pale moon top right + a static star tile over the midnight */
+  body {
+      background:
+          radial-gradient(circle at calc(100% - 64px) 26px,
+              rgba(255, 246, 220, .22) 0 15px, rgba(255, 246, 220, .07) 17px,
+              rgba(255, 246, 220, 0) 90px) fixed no-repeat,
+          url('res/icons/stars.svg') 0 0 / 220px 220px fixed repeat,
+          linear-gradient(180deg, #0a1628 0%, #0d1f38 70%, #13294a 100%) fixed,
+          var(--bg);
+  }
+  /* the sticky header repeats the same pinned sky, or it would cut a flat
+     band across the page. The light string hangs from its top edge, just
+     under the 4px institution strip (at the foot it crossed the tagline). */
+  header.top {
+      background:
+          url('res/icons/lights.svg') 0 4px / 96px 14px repeat-x,
+          radial-gradient(circle at calc(100% - 64px) 26px,
+              rgba(255, 246, 220, .22) 0 15px, rgba(255, 246, 220, .07) 17px,
+              rgba(255, 246, 220, 0) 90px) fixed no-repeat,
+          url('res/icons/stars.svg') 0 0 / 220px 220px fixed repeat,
+          linear-gradient(180deg, #0a1628 0%, #0d1f38 70%, #13294a 100%) fixed,
+          var(--bg);
+      background-position: 0 4px, 0 0, 0 0, 0 0, 0 0;
+  }
+  :root:not([data-motion="off"]) header.top {
+      animation: xmas-chase 3.2s steps(4) infinite;
+  }
+  /* the bulbs move one place per step: travel = one tile (4 bulbs) */
+  @keyframes xmas-chase {
+      from { background-position: 0 4px, 0 0, 0 0, 0 0, 0 0; }
+      to   { background-position: 96px 4px, 0 0, 0 0, 0 0, 0 0; }
+  }
+
+  /* snow: two tiles at two speeds, fixed BEHIND everything (z-index -1 in
+     the root context). Each layer starts one tile above the viewport and
+     moves exactly one tile, so the loop is seamless. */
+  html::before, html::after {
+      content: ""; position: fixed; left: 0; right: 0; z-index: -1;
+      pointer-events: none;
+  }
+  html::before {
+      top: -160px; height: calc(100vh + 160px);
+      background: url('res/icons/snow-far.svg') 0 0 / 160px 160px repeat;
+  }
+  html::after {
+      top: -240px; height: calc(100vh + 240px);
+      background: url('res/icons/snow-near.svg') 0 0 / 240px 240px repeat;
+  }
+  :root:not([data-motion="off"])::before { animation: xmas-snow-far 34s linear infinite; }
+  :root:not([data-motion="off"])::after { animation: xmas-snow-near 19s linear infinite; }
+  @keyframes xmas-snow-far { from { transform: translateY(0); } to { transform: translateY(160px); } }
+  @keyframes xmas-snow-near { from { transform: translateY(0); } to { transform: translateY(240px); } }
+
+  /* cards are frosted glass: 86 % ground, so the snow and the shooting star
+     pass faintly behind the numbers, never over them */
+  .card, #pages .card { background-color: rgba(16, 34, 61, .86); }
+  .card { border-top: 2px solid var(--heat); }
+  .card:hover { border-color: var(--accent); }
+  /* snow lies on every title bar */
+  .card h2 {
+      background: url('res/icons/snowcap.svg') 0 0 / 40px 6px repeat-x, var(--panel);
+  }
+
+  /* shooting star behind the cards: one streak, two flights per cycle */
+  body::after {
+      content: ""; position: fixed; left: 0; top: 0; z-index: -1;
+      width: 150px; height: 2px; border-radius: 2px; pointer-events: none;
+      background: linear-gradient(90deg, rgba(255, 246, 220, 0), rgba(255, 246, 220, .9) 85%, #fff);
+      opacity: 0;
+  }
+  :root:not([data-motion="off"]) body::after { animation: xmas-meteor 17s linear infinite; }
+  @keyframes xmas-meteor {
+      0%     { transform: translate(8vw, 28vh) rotate(16deg); opacity: 0; }
+      1.5%   { opacity: 1; }
+      6%     { transform: translate(38vw, 44vh) rotate(16deg); opacity: 0; }
+      50%    { transform: translate(52vw, 18vh) rotate(22deg); opacity: 0; }
+      51.5%  { opacity: 1; }
+      56%    { transform: translate(80vw, 38vh) rotate(22deg); opacity: 0; }
+      100%   { transform: translate(80vw, 38vh) rotate(22deg); opacity: 0; }
+  }
+
+  /* the header sky: Santa crosses behind the menus (z-index -1 inside the
+     header's own stacking context), a second meteor streaks above him */
+  header.top::before, header.top::after {
+      content: ""; position: absolute; left: 0; top: 0; z-index: -1;
+      pointer-events: none; opacity: 0;
+  }
+  header.top::before {
+      width: 178px; height: 32px;    /* 0.73 scale: flies in the band above the menu bar */
+      background: url('res/icons/sleigh.svg') 0 0 / 178px 32px no-repeat;
+  }
+  header.top::after {
+      width: 110px; height: 1.5px; border-radius: 2px;
+      background: linear-gradient(90deg, rgba(255, 246, 220, 0), rgba(255, 246, 220, .85) 85%, #fff);
+  }
+  :root:not([data-motion="off"]) header.top::before { animation: xmas-sleigh 48s linear infinite; }
+  :root:not([data-motion="off"]) header.top::after { animation: xmas-meteor-hdr 23s linear infinite; }
+  @keyframes xmas-sleigh {
+      0%    { transform: translate(-190px, 9px); opacity: 0; }
+      1%    { opacity: 1; }
+      12%   { transform: translate(calc(20vw - 190px), 5px); }
+      24%   { transform: translate(calc(40vw - 190px), 8px); }
+      36%   { transform: translate(calc(60vw - 190px), 4px); }
+      48%   { transform: translate(calc(80vw - 190px), 7px); }
+      59%   { opacity: 1; }
+      60%   { transform: translate(100vw, 3px); opacity: 0; }
+      100%  { transform: translate(100vw, 3px); opacity: 0; }
+  }
+  @keyframes xmas-meteor-hdr {
+      0%, 70% { transform: translate(30vw, 6px) rotate(9deg); opacity: 0; }
+      71%     { opacity: 1; }
+      75%     { transform: translate(52vw, 30px) rotate(9deg); opacity: 0; }
+      100%    { transform: translate(52vw, 30px) rotate(9deg); opacity: 0; }
+  }
+
+  /* the star on the tree glows, and twinkles with motion on */
+  .logo .dot { position: relative; box-shadow: 0 0 6px rgba(255, 216, 102, .55); }
+  .logo .dot::after {
+      content: ""; position: absolute; inset: -2px; border-radius: 50%;
+      pointer-events: none; opacity: 0; box-shadow: 0 0 12px rgba(255, 216, 102, .9);
+  }
+  :root:not([data-motion="off"]) .logo .dot::after { animation: xmas-twinkle 3.7s ease-in-out infinite; }
+  @keyframes xmas-twinkle { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+  .logo::after {
+      content: ": HO HO HO";
+      color: var(--accent); font: 700 9px/1 var(--mono); letter-spacing: .16em;
+      margin-left: 6px;
+  }
+  .logo .logo-below::after {
+      content: "MERRY CHRISTMAS - SILENT NIGHT, FAST TOKENS";
+      color: var(--dim); font: 400 9px/1 var(--mono); letter-spacing: .08em;
+  }
+
+  /* candy-stripe meters: pine for normal load, holly red for trouble */
+  .meter { height: 7px; border-radius: 4px; overflow: hidden; }
+  .meter > div {
+      background: repeating-linear-gradient(135deg,
+          var(--good) 0 5px, #e9fff3 5px 8px);
+  }
+  .meter.bad > div {
+      background: repeating-linear-gradient(135deg,
+          var(--bad) 0 5px, #fff0f1 5px 8px);
+  }
+  .chart-box { border: 1px solid var(--edge); background: rgba(8, 19, 34, .7); }
+  ::selection { background: var(--accent); color: #0a1628; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--edge); border: 2px solid var(--bg); border-radius: 5px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--heat); }

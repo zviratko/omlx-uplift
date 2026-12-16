@@ -9,7 +9,7 @@
 # Texture: a SPARSE organic scatter tile (icons/leaves.svg) — five leaf marks
 # at varied rotation on a 128px cell, so the repeat is hard to spot even
 # though it is perfectly periodic. That is the fourth and last texture family
-# in this batch: weave (artelight/inkwell), planes (kubus), noise (phosphor),
+# in this batch: weave (inkwell), planes (kubus), noise (phosphor),
 # regular dots (halftone), scatter (here).
 skin_version: 1
 label: "Lampion"

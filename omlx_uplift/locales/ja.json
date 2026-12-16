@@ -895,7 +895,6 @@
  "uplift.theme.day": "昼",
  "uplift.theme.enhanced": "強化",
  "uplift.theme.night": "夜",
- "uplift.theme.skins_heading": "スキン",
  "uplift.theme.stale_hint": "古いバージョン ({date}) — ディレクトリを削除するか再コンパイル",
  "uplift.theme.yml_newer": "スキンファイルが展開済みコピーより新しいです — 再展開が必要です",
  "uplift.toast.action_failed": "{action}失敗: {msg}",

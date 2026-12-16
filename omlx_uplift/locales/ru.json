@@ -892,7 +892,6 @@
  "uplift.theme.day": "День",
  "uplift.theme.enhanced": "Улучшенная",
  "uplift.theme.night": "Ночь",
- "uplift.theme.skins_heading": "Темы",
  "uplift.theme.stale_hint": "Старая версия ({date}) — удалите каталог или перекомпилируйте",
  "uplift.theme.yml_newer": "Файл темы новее извлечённой копии — нужно извлечь заново",
  "uplift.toast.action_failed": "{action}: ошибка — {msg}",

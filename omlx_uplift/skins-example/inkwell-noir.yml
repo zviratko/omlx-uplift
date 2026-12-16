@@ -80,7 +80,7 @@ css: |-
   }
   /* The institution strip takes the bone on the dark proof stock. */
   body::before { background: var(--ink); }
-  /* Sticky header repeats the same pinned ground (see artelight.yml). */
+  /* Sticky header repeats the same pinned ground (the sticky-header rule). */
   header.top {
       background-color: var(--bg);
       background-image:
