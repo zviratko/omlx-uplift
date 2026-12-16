@@ -7,6 +7,16 @@
 #     clocks inside the SVG) and reach consensus (all green) on hover
 #   - state triad = the vote: good approves, warn deliberates, bad dissents
 #   - v2 (wild): the council diagram glows through the cards and votes
+#     (LOAD-1) and an Angel contamination spreads through the units with
+#     the live token throughput (html[data-load] 0..4)
+#     every 29 s; a deliberation ticker runs under the header and turns
+#     into a red EMERGENCY band under hard memory pressure
+#   - v2 (wild): the council diagram glows through the cards and votes
+#     (LOAD-1) and an Angel contamination spreads through the units with
+#     the live token throughput (html[data-load] 0..4)
+#     every 29 s; a deliberation ticker runs under the header and turns
+#     into a red EMERGENCY band under hard memory pressure
+#   - v2 (wild): the council diagram glows through the cards and votes
 #     every 29 s; a deliberation ticker runs under the header and turns
 #     into a red EMERGENCY band under hard memory pressure
 # Copy into ~/.omlx/uplift/skins/ — active on the next refresh, no restart.
@@ -95,6 +105,8 @@ icons:
     <circle cx="16" cy="4" r="2.7" fill="#46d97c"/>
     </svg>
   # --- v2 art: the council diagram, its two verdicts, the tickers ----
+  # --- v2 art: the council diagram, its two verdicts, the tickers ----
+  # --- v2 art: the council diagram, its two verdicts, the tickers ----
   magi-diagram.svg: |-
     <svg xmlns="http://www.w3.org/2000/svg" width="900" height="560" viewBox="0 0 900 560">
     <g fill="none" stroke="#ffa41f" stroke-width="3" opacity=".9"><path d="M390 160H510M330 300L380 350M570 300L520 350"/></g>
@@ -135,6 +147,51 @@ icons:
   ticker.svg: |-
     <svg xmlns="http://www.w3.org/2000/svg" width="520" height="12" viewBox="0 0 520 12">
     <text x="4" y="9.2" font-family="'Times New Roman', 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif CJK JP', serif" font-weight="700" font-size="9" textLength="512" lengthAdjust="spacingAndGlyphs" fill="#ffa41f">MAGI SYSTEM ・ 審議中 ・ MELCHIOR-1 ・ BALTHASAR-2 ・ CASPER-3 ・ ALL UNITS ONLINE ・</text>
+    </svg>
+  infect-1.svg: |-
+    <svg xmlns="http://www.w3.org/2000/svg" width="900" height="560" viewBox="0 0 900 560">
+    <defs><pattern id="hx" width="20.78" height="36" patternUnits="userSpaceOnUse"><path d="M10.39 0L20.78 6V18L10.39 24L0 18V6Z M10.39 24V36" fill="none" stroke="#ff4a3d" stroke-width="1.6"/></pattern>
+    <clipPath id="pc"><rect x="0" y="455" width="900" height="560"/></clipPath>
+    </defs>
+    <g clip-path="url(#pc)"><path d="M300 350H600L640 390V520H260V390Z" fill="#ff4a3d" fill-opacity=".38"/><path d="M300 350H600L640 390V520H260V390Z" fill="url(#hx)"/></g>
+    <path d="M260 455H640" stroke="#ff4a3d" stroke-width="3" stroke-dasharray="10 6"/>
+    </svg>
+  infect-2.svg: |-
+    <svg xmlns="http://www.w3.org/2000/svg" width="900" height="560" viewBox="0 0 900 560">
+    <defs><pattern id="hx" width="20.78" height="36" patternUnits="userSpaceOnUse"><path d="M10.39 0L20.78 6V18L10.39 24L0 18V6Z M10.39 24V36" fill="none" stroke="#ff4a3d" stroke-width="1.6"/></pattern>
+    </defs>
+    <path d="M300 350H600L640 390V520H260V390Z" fill="#ff4a3d" fill-opacity=".38"/>
+    <path d="M300 350H600L640 390V520H260V390Z" fill="url(#hx)" stroke="#ff4a3d" stroke-width="6"/>
+    </svg>
+  infect-3.svg: |-
+    <svg xmlns="http://www.w3.org/2000/svg" width="900" height="560" viewBox="0 0 900 560">
+    <defs><pattern id="hx" width="20.78" height="36" patternUnits="userSpaceOnUse"><path d="M10.39 0L20.78 6V18L10.39 24L0 18V6Z M10.39 24V36" fill="none" stroke="#ff4a3d" stroke-width="1.6"/></pattern>
+    </defs>
+    <path d="M300 350H600L640 390V520H260V390Z" fill="#ff4a3d" fill-opacity=".38"/>
+    <path d="M300 350H600L640 390V520H260V390Z" fill="url(#hx)" stroke="#ff4a3d" stroke-width="6"/>
+    <path d="M80 70H390V240L330 300H80Z" fill="#ff4a3d" fill-opacity=".38"/>
+    <path d="M80 70H390V240L330 300H80Z" fill="url(#hx)" stroke="#ff4a3d" stroke-width="6"/>
+    </svg>
+  infect-4.svg: |-
+    <svg xmlns="http://www.w3.org/2000/svg" width="900" height="560" viewBox="0 0 900 560">
+    <defs><pattern id="hx" width="20.78" height="36" patternUnits="userSpaceOnUse"><path d="M10.39 0L20.78 6V18L10.39 24L0 18V6Z M10.39 24V36" fill="none" stroke="#ff4a3d" stroke-width="1.6"/></pattern>
+    <clipPath id="pc"><rect x="0" y="150" width="900" height="560"/></clipPath>
+    </defs>
+    <path d="M300 350H600L640 390V520H260V390Z" fill="#ff4a3d" fill-opacity=".38"/>
+    <path d="M300 350H600L640 390V520H260V390Z" fill="url(#hx)" stroke="#ff4a3d" stroke-width="6"/>
+    <path d="M80 70H390V240L330 300H80Z" fill="#ff4a3d" fill-opacity=".38"/>
+    <path d="M80 70H390V240L330 300H80Z" fill="url(#hx)" stroke="#ff4a3d" stroke-width="6"/>
+    <g clip-path="url(#pc)"><path d="M510 70H820V300H570L510 240Z" fill="#ff4a3d" fill-opacity=".38"/><path d="M510 70H820V300H570L510 240Z" fill="url(#hx)"/></g>
+    <path d="M260 150H640" stroke="#ff4a3d" stroke-width="3" stroke-dasharray="10 6"/>
+    </svg>
+  ticker-angel.svg: |-
+    <svg xmlns="http://www.w3.org/2000/svg" width="528" height="12" viewBox="0 0 528 12">
+    <text x="4" y="9.2" font-family="'Times New Roman', 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif CJK JP', serif" font-weight="700" font-size="9" textLength="520" lengthAdjust="spacingAndGlyphs" fill="#ff7a5c">使徒侵入 ・ CONTAMINATION ・ MELCHIOR-1 SEIZED ・ BALTHASAR-2 UNDER ATTACK ・ 侵食率 上昇 ・</text>
+    </svg>
+  ticker-angel4.svg: |-
+    <svg xmlns="http://www.w3.org/2000/svg" width="528" height="12" viewBox="0 0 528 12">
+    <rect width="528" height="12" fill="#2a0805"/>
+    <text x="4" y="9.2" font-family="'Times New Roman', 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif CJK JP', serif" font-weight="700" font-size="9" textLength="520" lengthAdjust="spacingAndGlyphs" fill="#ffd94a">BALTHASAR-2 SEIZED ・ CASPER-3 FIREWALL HOLDING ・ 自爆決議 PENDING ・ 使徒侵入 ・</text>
     </svg>
   emergency.svg: |-
     <svg xmlns="http://www.w3.org/2000/svg" width="528" height="12" viewBox="0 0 528 12">
@@ -237,13 +294,58 @@ css: |-
   }
   @keyframes magi-tick-e { to { transform: translateX(-528px); } }
 
+  /* ---- LOAD-1: the Angel attacks with the token throughput ----
+     html[data-load] 0..4 (the board's live rate against its own best).
+     Like the angel inside the MAGI: contamination (a red hex mesh, original
+     art) takes MELCHIOR from below at 1, all of it at 2, BALTHASAR at 3 and
+     creeps up CASPER at 4. It flickers faster the harder the server works;
+     the ticker turns to the invasion at 3 and 4 and runs faster; the vote
+     comes more often. With motion off the contamination still shows, still. */
+  body::after {
+      content: ""; position: fixed; z-index: -1; pointer-events: none;
+      left: 50%; top: 56%; width: min(86vw, 1100px); aspect-ratio: 900 / 560;
+      transform: translate(-50%, -50%);
+      background: center / contain no-repeat; opacity: 0;
+      --inf-hi: 0; --inf-lo: 0;
+  }
+  html[data-load="1"] body::after { background-image: url('res/icons/infect-1.svg'); opacity: .6;  --inf-hi: .6;  --inf-lo: .3; }
+  html[data-load="2"] body::after { background-image: url('res/icons/infect-2.svg'); opacity: .72; --inf-hi: .72; --inf-lo: .32; }
+  html[data-load="3"] body::after { background-image: url('res/icons/infect-3.svg'); opacity: .84; --inf-hi: .84; --inf-lo: .3; }
+  html[data-load="4"] body::after { background-image: url('res/icons/infect-4.svg'); opacity: 1;   --inf-hi: 1;   --inf-lo: .3; }
+  /* the glass thins under attack, so the battle shows through (text stays
+     >9:1: the worst mix of card, red fill and ground is #251310) */
+  html[data-load="3"] .card, html[data-load="3"] #pages .card { background-color: rgba(22, 16, 10, .76); }
+  html[data-load="4"] .card, html[data-load="4"] #pages .card { background-color: rgba(22, 16, 10, .7); }
+  :root:not([data-motion="off"])[data-load] body::after { animation: magi-infect 2.4s steps(2) infinite; }
+  :root:not([data-motion="off"])[data-load="2"] body::after { animation-duration: 1.5s; }
+  :root:not([data-motion="off"])[data-load="3"] body::after { animation-duration: .9s; }
+  :root:not([data-motion="off"])[data-load="4"] body::after { animation-duration: .45s; }
+  @keyframes magi-infect { 0% { opacity: var(--inf-hi); } 100% { opacity: var(--inf-lo); } }
+  /* the council holds on harder under attack: brighter, votes more often */
+  html[data-load="3"]::before, html[data-load="4"]::before { opacity: .24; }
+  :root:not([data-motion="off"])[data-load="3"]::after { animation-duration: 15s; }
+  :root:not([data-motion="off"])[data-load="4"]::after { animation-duration: 9s; }
+  /* ticker: calm at idle, faster with load, the invasion at 3 and 4 */
+  :root:not([data-motion="off"])[data-load="0"] header.top::after { animation-duration: 40s; }
+  :root:not([data-motion="off"])[data-load="2"] header.top::after { animation-duration: 17s; }
+  html[data-load="3"] header.top::after, html[data-load="4"] header.top::after {
+      width: calc(100% + 528px); opacity: .95;
+      background: url('res/icons/ticker-angel.svg') 0 0 / 528px 12px repeat-x;
+  }
+  html[data-load="4"] header.top::after { background-image: url('res/icons/ticker-angel4.svg'); }
+  :root:not([data-motion="off"])[data-load="3"] header.top::after { animation: magi-tick-e 12s linear infinite; }
+  :root:not([data-motion="off"])[data-load="4"] header.top::after { animation: magi-tick-e 7s linear infinite; }
+  /* flat out: the panels run hot */
+  html[data-load="4"] .card { border-color: rgba(255, 74, 61, .55); }
+  html[data-load="4"] .logo::after { content: ": 使徒、侵入"; color: var(--bad); }
+
   /* header slots */
   .logo::after {
       content: ": 3/3 IN CONSENSUS";
       color: var(--good); font: 400 9px/1 var(--mono); letter-spacing: .14em;
       margin-left: 6px;
   }
-  .logo:has(.dot.bad)::after { content: ": 0/3 - VETO"; color: var(--bad); }
+  .logo:has(.dot.bad)::after, html[data-load] .logo:has(.dot.bad)::after { content: ": 0/3 - VETO"; color: var(--bad); }
   .logo .logo-below::after {
       content: "MELCHIOR-1 · BALTHASAR-2 · CASPER-3";
       color: var(--dim); font: 400 9px/1 var(--mono); letter-spacing: .08em;
