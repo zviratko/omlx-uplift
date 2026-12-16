@@ -1,7 +1,9 @@
 # memory-requeue-store-budget: engineering notes
 
 Notes for the next agent or reviewer. The code does not read this file. The patch
-content is upstream PR jundot/omlx#5542 (linked, not vendored).
+content is upstream PR jundot/omlx#5542; the PR merged as 1558dcc0 with the budget
+dropped in review, so the diff is now VENDORED (source kind `file`) carrying the
+budget plus the merged per-request abort semantics.
 
 ## Problem (found 2026-11-22 while demonstrating memory-budget-admission)
 - At hard pressure `ProcessMemoryEnforcer` calls `Scheduler.request_memory_requeue()`
@@ -20,7 +22,9 @@ content is upstream PR jundot/omlx#5542 (linked, not vendored).
 - `BlockAwarePrefixCache.store_cache(..., should_stop=None)`: checked before each new
   block is allocated; a True ends the store through the same exit as a failed
   allocation, so the stored blocks stay a valid prefix.
-- Requeue passes `should_stop = pending abort or perf_counter() >= deadline`; budget
+- Requeue passes a per-request `should_stop`: the request's own abort OR
+  `perf_counter() >= deadline` (the per-request shape is what #5542 merged;
+  the budget timer is the uplift addition). Budget
   `_MEMORY_REQUEUE_STORE_BUDGET_S = 30`, env `OMLX_MEMORY_REQUEUE_STORE_BUDGET_S`
   (0 = no limit). Requests not reached are requeued with nothing stored.
 - `_store_for_memory_requeue` reports the tokens really kept (log only).
@@ -46,3 +50,13 @@ put 4 uplift patches into the PR worktree; caught before the PR was opened. Work
 used: `chmod -R a-w omlx` on the tree under test, `git status` after the run.
 Fix: `patches.is_source_checkout()`; the boot sync and the tree doctor skip an omlx
 whose parent holds `.git`. Explicit tree_root callers are unchanged.
+
+## Rebase note (sync run 63, 2026-12-16)
+- #5542 merged as 1558dcc0 and #5542's own review dropped the budget timer, so the
+  stored v4 diff drifted on the scheduler loop and the prefix_cache anchor. Rebased
+  with `git apply --3way` plus a manual merge: the merged per-request abort skip
+  (upstream) AND the budget deadline check (uplift) both hold; the mid-store stop
+  predicate is per-request (`rid in _pending_abort_ids or deadline spent`), which is
+  what the merged upstream test requires. Our abort test flipped to the per-request
+  shape. Suites: 45 passed (budget + boundary), qwen4 lane untouched. Published as
+  v5 with the source kind switched to `file`.

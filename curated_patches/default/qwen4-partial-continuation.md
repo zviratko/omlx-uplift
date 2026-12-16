@@ -49,3 +49,9 @@ owner first).
 ## Open items
 - Upstream PR to jundot/omlx: the fix belongs in the compat shim; jundot fixed the
   deepseek_v41 twin himself, so he may want this one upstream too.
+
+## Rebase note (sync run 63, 2026-12-16)
+- #6480 added import lines to `tests/test_mlx_vlm_qwen4_exp_compat.py` and the
+  stored v1 diff drifted on that anchor. Rebased with `git apply --3way`
+  (context-only drift), re-verified: 126 passed on the ported tree, 123 on the
+  bare tip, identical failed sets (empty). Published as v2.
