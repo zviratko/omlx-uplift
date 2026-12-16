@@ -13,6 +13,8 @@ users never see.
 
 ## Unreleased
 
+- **Smaller patch catalog.** Six catalog patches are gone: ctx-probe-above-native, memory-budget-admission, memory-requeue-store-budget, pool-aware-memory-pressure, vlm-load-tokenizer-offloop and warm-before-ready. A machine that has them installed keeps them until you remove them on its Patches page ("Adopt as local", then "Remove") or with `omlx-uplift patch adopt <id>` and `omlx-uplift patch remove <id>`.
+
 ## [4.0] - 2026-12-15
 
 - **No more "REQUEST DIVERGENCE" warning in the model editor.** Profiles differing from the base model in sampling and other request-time values is what they are for. After you edit the base, a plain "APPLY BASE EDITS → PROFILES" line still offers to push that edit. The red RUNTIME DIVERGENCE warning (a profile that forces a model reload) stays.

@@ -8,3 +8,4 @@ The owner runs with memory-budget-admission first, then wants a DRAFT PR to jund
 - The owner has confirmed the PR text before it is opened.
 
 ## Result
+Dropped 2026-12-16 (D5): memory-budget-admission left the catalog at the owner's decision, so no upstream PR will be prepared.

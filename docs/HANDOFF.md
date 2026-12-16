@@ -8,22 +8,24 @@ names or home paths here.
 
 | Area | State |
 |---|---|
-| Curated `default` | ctx-probe-above-native, omlx-tts-macos-say, vlm-load-tokenizer-offloop, warm-before-ready, memory-requeue-store-budget (links jundot/omlx#5542) |
-| Curated `optional` | pool-aware-memory-pressure, ssd-prefix-prefetch, memory-budget-admission (v2: timeout releases to vanilla, D1) |
-| Upstream PRs | jundot/omlx#5542 open: bound the memory-pressure requeue store and let aborts stop it. Planned: memory-budget-admission as a DRAFT PR after the owner has run with it (D4, ticket 0001). ssd-prefix-prefetch is not upstreamed (ticket 0004). |
+| Curated `default` (2026-12-16) | nax-skinny-qmm-8bit (links jundot/omlx#6026), qwen4-wide-verify-ctxcopy (vendored jundot/omlx#6161), qwen4-partial-continuation |
+| Curated `optional` (2026-12-16) | empty |
+| Dropped 2026-12-16 (D5) | ctx-probe-above-native, memory-budget-admission, memory-requeue-store-budget, pool-aware-memory-pressure, vlm-load-tokenizer-offloop, warm-before-ready. Their diffs and notes stay in git history (parent of the drop commit). |
+| Upstream PRs | jundot/omlx#5542 merged as 1558dcc0 without the store time budget. memory-budget-admission is not upstreamed (dropped, D5). ssd-prefix-prefetch is not upstreamed (ticket 0004). |
 | `6b5621b` rollout | The boot sync never writes patches into an omlx source checkout. The guard ships with main; a box picks it up at its next uplift install/upgrade (`omlx-uplift install`, restarts the boards); until then hazard H2 applies there. |
-| Probe tools | `scripts/probe-ssd-pool.py` (SSD restore stall, pool pressure; evicts the cache files from the OS file cache without root), `scripts/probe-admission.py` (sized prompts at given fire times, memory sampling, budget log capture). |
+| Probe tools | `scripts/probe-ssd-pool.py` (SSD restore stall, pool pressure; evicts the cache files from the OS file cache without root). `scripts/probe-admission.py` was removed with memory-budget-admission (D5). |
 
-Per-patch engineering notes (design, measurements, safety analysis, open items):
-`curated_patches/optional/memory-budget-admission.md`,
-`curated_patches/default/memory-requeue-store-budget.md`.
+Per-patch engineering notes: `curated_patches/default/<name>.md`. The notes of the
+patches dropped under D5 are in git history.
 
 ## Hazards
 
 - **H1 Slow SSD cache drive.** Every cache store and the memory-pressure requeue run
   at the drive's write speed. Unpatched, a hard-pressure requeue of two long requests
   froze all decoding for minutes and ignored aborts (measured on an SD card, about
-  21 MB/s). memory-requeue-store-budget bounds it to about 30 s plus one block.
+  21 MB/s). Upstream 1558dcc0 lets an abort stop the store; the 30 s budget of
+  memory-requeue-store-budget is dropped (D5), so without an abort the store still
+  runs to the end at drive speed.
 - **H2 Boxes without `6b5621b`** patch any omlx source checkout in which a keg python
   starts (cwd on sys.path, test child processes), and record the checkout as a patch
   target in `patches.json`. Until a box is reinstalled: write-protect the tree under

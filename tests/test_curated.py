@@ -644,9 +644,9 @@ class ShippedCatalogIntegrity(unittest.TestCase):
         installs (it did, once), so moving it is a migration, not a rename."""
         self.assertEqual(curated.CURATED_DIR, "curated_patches")
         self.assertEqual(
-            curated._raw_url("default", "warm-before-ready.diff"),
+            curated._raw_url("default", "qwen4-partial-continuation.diff"),
             "https://raw.githubusercontent.com/zviratko/omlx-uplift/HEAD/"
-            "curated_patches/default/warm-before-ready.diff")
+            "curated_patches/default/qwen4-partial-continuation.diff")
 
     def test_index_equals_the_directory_for_every_tier(self):
         for tier in curated.TIERS:
