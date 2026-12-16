@@ -1,7 +1,17 @@
-# Uplift skin crate — "APERTURE" (Portal // Aperture Science EnApDb).
-# Copy into ~/.omlx/uplift/skins/ — active on the next refresh, no restart.
-# The shelf's light theme: beige-white lab walls, test-chamber blue,
-# long-drop orange. The telemetry is fine. You are the variable.
+# Uplift skin crate - "APERTURE" (Portal // Aperture Science Enrichment Center).
+# Copy into ~/.omlx/uplift/skins/ - active on the next refresh, no restart.
+# The shelf's light theme: a clean test chamber. White wall panels, signage
+# black, test-chamber blue and long-drop orange.
+#
+# v2 (2026-12-16):
+# - ground: test-chamber wall panels (panels.svg, original 128px tile),
+#   pinned and repeated on the sticky header
+# - cards are wall panels with depth; titles carry the chamber-sign rule
+# - a portal pair hangs under the header (blue left, orange right) and
+#   shimmers; hovering a card lights a blue portal edge left and orange right
+# - status light: an iris (original 8-blade drawing) that turns slowly
+# - every text and state colour measured on card, row2, panel and field:
+#   the old photocopy grey and amber/green states were under 3.5:1 on paper
 skin_version: 1
 label: "Aperture Science"
 classic:
@@ -9,48 +19,71 @@ classic:
   enhanced: false
 tokens:
   bg: "#e9e5da"          # aged lab-wall beige
-  card: "#f7f4ec"        # fresh drywall panel
+  card: "#f7f4ec"        # fresh wall panel
   row2: "#eeeae0"
   field: "#ddd8cb"       # recessed observation-window sill
   panel: "#eeeae0"
   edge: "#b9b2a1"        # scuffed trim
-  ink: "#2b2a26"         # printed-manual black
-  dim: "#8a8375"         # photocopy grey
-  accent: "#f3752a"      # Aperture long-drop orange
-  gs-tab-ink: "#2b2a26"    # long-drop orange carries the slab fine but
-                           #   beige page-text is 2.26:1 on it — printed
-                           #   manual black does (5.05:1)
-  chart-1: "#388ffa"     # EnApDb blue
-  chart-2: "#f3752a"     # long-drop orange
+  ink: "#2b2a26"         # signage black
+  dim: "#625c50"         # manual grey, AA on every ground (was #8a8375: 3.0:1)
+  accent: "#f3752a"      # long-drop orange
+  gs-tab-ink: "#2b2a26"    # signage black on the orange slab (5.05:1)
+  chart-1: "#1f6fd1"     # test-chamber blue, deepened for paper
+  chart-2: "#c4530f"     # long-drop orange, deepened for paper
   grid: "#d4cfc2"
-  heat: "#f3752a"
-  frame: "#388ffa"       # test-chamber blue
+  heat: "#6b6457"        # series 3: panel grey
+  frame: "#1f6fd1"
   red: "#c0392b"
   bad: "#c0392b"
-  warn: "#d98e04"
-  good: "#2e8b57"
-  hdr-ink: "#3a382f"
+  warn: "#a86b00"        # hazard amber, readable on paper
+  good: "#24744a"        # test passed
+  hdr-ink: "#2b2a26"
   hdr-edge: "#b9b2a1"
   hdr-hover: "#ddd8cb"
-  hdr-weight: "600"
+  hdr-weight: "700"
+  radius: "3px"
 icons:
   caret.svg: |-
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 8">
-    <path d="M0 0h10L5 7z" fill="#388ffa"/>
+    <path d="M0 0h10L5 7z" fill="#1f6fd1"/>
     </svg>
   close.svg: |-
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 14 14">
     <path d="M2 2l10 10M12 2L2 12" stroke="#3a382f" stroke-width="2.2" stroke-linecap="round"/>
     </svg>
   logo-dot.svg: |-
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12">
-    <circle cx="6" cy="6" r="5.5" fill="none" stroke="#3a382f" stroke-width="1.2"/>
-    <path d="M6 .5 A5.5 5.5 0 0 1 11.5 6 L6 6z" fill="#3a382f"/>
-    <path d="M6 11.5 A5.5 5.5 0 0 1 .5 6 L6 6z" fill="#3a382f"/>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M23.50 12.00A11.5 11.5 0 0 1 21.01 19.14L14.68 16.02ZM20.13 20.13A11.5 11.5 0 0 1 13.32 23.42L11.06 16.74ZM12.00 23.50A11.5 11.5 0 0 1 4.86 21.01L7.98 14.68ZM3.87 20.13A11.5 11.5 0 0 1 0.58 13.32L7.26 11.06ZM0.50 12.00A11.5 11.5 0 0 1 2.99 4.86L9.32 7.98ZM3.87 3.87A11.5 11.5 0 0 1 10.68 0.58L12.94 7.26ZM12.00 0.50A11.5 11.5 0 0 1 19.14 2.99L16.02 9.32ZM20.13 3.87A11.5 11.5 0 0 1 23.42 10.68L16.74 12.94Z" fill="#2b2a26"/>
     </svg>
   grip.svg: |-
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 10">
-      <path d="M1 2h14M1 5h14M1 8h14" stroke="#b9b2a1" stroke-width="1.4"/>
+    <path d="M1 2h14M1 5h14M1 8h14" stroke="#b9b2a1" stroke-width="1.4"/>
+    </svg>
+  panels.svg: |-
+    <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+    <rect width="128" height="128" fill="#e9e5da"/>
+    <rect x="64" y="64" width="64" height="64" fill="#e4dfd2"/>
+    <rect x="0" y="64" width="64" height="64" fill="#ece8de"/>
+    <path d="M1 63V1H63" fill="none" stroke="#f6f3ec" stroke-width="1"/>
+    <path d="M63.5 0V64M0 63.5H64" stroke="#cbc4b4" stroke-width="1"/>
+    <path d="M65 63V1H127" fill="none" stroke="#f6f3ec" stroke-width="1"/>
+    <path d="M127.5 0V64M64 63.5H128" stroke="#cbc4b4" stroke-width="1"/>
+    <path d="M1 127V65H63" fill="none" stroke="#f6f3ec" stroke-width="1"/>
+    <path d="M63.5 64V128M0 127.5H64" stroke="#cbc4b4" stroke-width="1"/>
+    <path d="M65 127V65H127" fill="none" stroke="#f6f3ec" stroke-width="1"/>
+    <path d="M127.5 64V128M64 127.5H128" stroke="#cbc4b4" stroke-width="1"/>
+    </svg>
+  portal-blue.svg: |-
+    <svg xmlns="http://www.w3.org/2000/svg" width="64" height="16" viewBox="0 0 64 16">
+    <defs><radialGradient id="b" cx=".5" cy=".5" r=".5"><stop offset=".55" stop-color="#4aa3ff" stop-opacity="0"/><stop offset=".8" stop-color="#4aa3ff" stop-opacity=".55"/><stop offset="1" stop-color="#4aa3ff" stop-opacity="0"/></radialGradient></defs>
+    <ellipse cx="32" cy="8" rx="31" ry="7.5" fill="url(#b)"/>
+    <ellipse cx="32" cy="8" rx="24" ry="4.6" fill="#f7f4ec" stroke="#1f6fd1" stroke-width="2.4"/>
+    </svg>
+  portal-orange.svg: |-
+    <svg xmlns="http://www.w3.org/2000/svg" width="64" height="16" viewBox="0 0 64 16">
+    <defs><radialGradient id="o" cx=".5" cy=".5" r=".5"><stop offset=".55" stop-color="#ff9a3d" stop-opacity="0"/><stop offset=".8" stop-color="#ff9a3d" stop-opacity=".55"/><stop offset="1" stop-color="#ff9a3d" stop-opacity="0"/></radialGradient></defs>
+    <ellipse cx="32" cy="8" rx="31" ry="7.5" fill="url(#o)"/>
+    <ellipse cx="32" cy="8" rx="24" ry="4.6" fill="#f7f4ec" stroke="#e8661c" stroke-width="2.4"/>
     </svg>
 
 css: |-
@@ -58,15 +91,43 @@ css: |-
   /* the lab is clean. do not ask what is under the panels. */
   body {
       background:
-          radial-gradient(130% 100% at 50% -10%, rgba(255,255,255,.55) 0%,
-              rgba(0,0,0,.07) 100%),
+          radial-gradient(130% 100% at 50% -10%, rgba(255,255,255,.5) 0%,
+              rgba(0,0,0,.06) 100%) fixed,
+          url('res/icons/panels.svg') 0 0 / 128px 128px fixed repeat,
           var(--bg);
   }
-  /* panels clip to the test-chamber grid: blue seam on top */
-  .card { border-top-color: var(--frame); }
-  .card:hover { border-color: var(--accent); }
-  .card h2 { color: var(--dim); letter-spacing: .06em;
-      text-transform: uppercase; }
+  header.top {
+      background:
+          radial-gradient(130% 100% at 50% -10%, rgba(255,255,255,.5) 0%,
+              rgba(0,0,0,.06) 100%) fixed,
+          url('res/icons/panels.svg') 0 0 / 128px 128px fixed repeat,
+          var(--bg);
+  }
+  /* the portal pair hangs in the header's bottom margin, under the tagline */
+  header.top::before, header.top::after {
+      content: ""; position: absolute; bottom: -15px; width: 64px; height: 16px;
+      pointer-events: none;
+  }
+  header.top::before { left: 34%; background: url('res/icons/portal-blue.svg') 0 0 / 64px 16px no-repeat; }
+  header.top::after { right: 18%; background: url('res/icons/portal-orange.svg') 0 0 / 64px 16px no-repeat; }
+  :root:not([data-motion="off"]) header.top::before { animation: ap-shimmer 3.1s ease-in-out infinite; }
+  :root:not([data-motion="off"]) header.top::after { animation: ap-shimmer 3.7s ease-in-out infinite; }
+  @keyframes ap-shimmer { 0%, 100% { opacity: 1; } 50% { opacity: .6; } }
+
+  /* cards are wall panels: a lit top edge and a soft drop onto the wall */
+  .card, #pages .card {
+      border-color: #cbc4b4;
+      box-shadow: inset 0 1px 0 #fff, 0 1px 0 rgba(255,255,255,.7), 0 3px 8px rgba(43,42,38,.10);
+  }
+  /* titles: chamber signage - black, uppercase, a thick black rule */
+  .card h2 { color: var(--ink); letter-spacing: .08em; text-transform: uppercase;
+      font-weight: 700; background: var(--card); border-bottom: 3px solid var(--ink); }
+  /* hover: a portal on each side of the panel */
+  .card:hover {
+      box-shadow: inset 3px 0 0 #1f6fd1, inset -3px 0 0 #e8661c,
+          -4px 0 10px -4px rgba(74,163,255,.8), 4px 0 10px -4px rgba(255,154,61,.8),
+          0 3px 8px rgba(43,42,38,.12);
+  }
   /* compliance notice under the logo, verdict inline */
   .logo .logo-below::after {
       content: "FOR THE BETTERMENT OF HUMANITY.";
@@ -74,33 +135,21 @@ css: |-
   }
   .logo::after {
       content: ": NON-LETHAL";
-      color: var(--accent); font: 600 9px/1 var(--sans); letter-spacing: .12em;
+      color: #b8520f; font: 700 9px/1 var(--sans); letter-spacing: .12em;
       margin-left: 6px;
   }
-  /* science-grade lamp: blue, honest, occasionally wrong */
-  .logo .dot { box-shadow: 0 0 4px rgba(56,143,250,.35); }
-  /* Glow pulse on the compositor: a brighter halo on the dot's own
-     ::after fades in and out (opacity) over the resting glow, instead of
-     repainting box-shadow every frame (~60 style recalcs/s at idle). */
-  .logo .dot { position: relative; box-shadow: 0 0 4px rgba(56,143,250,.35); }
-  .logo .dot::after {
-      content: ""; position: absolute; inset: 0; border-radius: inherit;
-      pointer-events: none; opacity: 0; box-shadow: 0 0 9px rgba(243,117,42,.7);
-  }
-  :root:not([data-motion="off"]) .logo .dot::after {
-      animation: aperture-cycle 6s ease-in-out infinite;
-  }
-  @keyframes aperture-cycle {
-      0%, 100% { opacity: 0; }
-      50% { opacity: 1; }
-  }
+  /* status light: the iris, turning slowly while the lab is online */
+  .logo .dot { width: 12px; height: 12px; background: transparent; }
+  :root:not([data-motion="off"]) .logo .dot { animation: ap-iris 14s linear infinite; }
+  @keyframes ap-iris { to { transform: rotate(360deg); } }
+  .logo .dot.bad { background: var(--red); }
   /* orange warning paint on the chips */
   .rqchip { box-shadow: 0 1px 4px rgba(243,117,42,.45); }
   /* weighted-cube progress: solid honest blocks */
   .meter { height: 10px; border: 1px solid var(--edge); background: var(--field);
       padding: 1px; }
   .meter > div { background: repeating-linear-gradient(90deg,
-          var(--accent) 0 8px, #c25a1c 8px 9px); }
+          #1f6fd1 0 8px, #17549f 8px 9px); }
   .meter.bad > div { background: repeating-linear-gradient(90deg,
           var(--bad) 0 8px, #7e2419 8px 9px); }
   .chart-box { border: 1px solid var(--edge); background: var(--card); }
