@@ -8,12 +8,12 @@
 #   - state triad = the vote: good approves, warn deliberates, bad dissents
 #   - v2 (wild): the council diagram glows through the cards and votes
 #     (LOAD-1) and an Angel contamination spreads through the units with
-#     the live token throughput (html[data-load] 0..4)
+#     the requests in flight (html[data-load] 0..4)
 #     every 29 s; a deliberation ticker runs under the header and turns
 #     into a red EMERGENCY band under hard memory pressure
 #   - v2 (wild): the council diagram glows through the cards and votes
 #     (LOAD-1) and an Angel contamination spreads through the units with
-#     the live token throughput (html[data-load] 0..4)
+#     the requests in flight (html[data-load] 0..4)
 #     every 29 s; a deliberation ticker runs under the header and turns
 #     into a red EMERGENCY band under hard memory pressure
 #   - v2 (wild): the council diagram glows through the cards and votes
@@ -294,8 +294,8 @@ css: |-
   }
   @keyframes magi-tick-e { to { transform: translateX(-528px); } }
 
-  /* ---- LOAD-1: the Angel attacks with the token throughput ----
-     html[data-load] 0..4 (the board's live rate against its own best).
+  /* ---- LOAD-1: the Angel attacks with the server load ----
+     html[data-load] 0..4 (the number of requests in flight).
      Like the angel inside the MAGI: contamination (a red hex mesh, original
      art) takes MELCHIOR from below at 1, all of it at 2, BALTHASAR at 3 and
      creeps up CASPER at 4. It flickers faster the harder the server works;

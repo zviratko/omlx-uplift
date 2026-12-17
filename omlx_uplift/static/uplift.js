@@ -2340,66 +2340,30 @@ const counters = {};
    uplift's mirror of the classic Active/Waiting footer. */
 const AVG5_WINDOW_MS = 5 * 60 * 1000;
 const avg5Samples = [];
-function liveRates(s) {
-    let gen = 0, prefill = 0;
-    for (const m of (s.models || [])) {
-        for (const g of (m.generating || [])) gen += g.tps || 0;
-        for (const p of (m.prefilling || [])) prefill += p.speed || 0;
-    }
-    return { gen, prefill };
-}
-/* LOAD-1: html[data-load] 0..4 for skins (C.loadLevel). The peak is kept
-   in localStorage (written at most every 30 s) so it survives a reload. The
-   attribute is written only when it changes. */
-const LOAD_PEAK_KEY = 'omlx-uplift-load-peak';
-const loadWin = [];
-let loadPeak = null, loadPeakSaved = 0;
-function setLoadLevel(gen, prefill) {
-    if (loadPeak === null) {
-        try { loadPeak = JSON.parse(localStorage.getItem(LOAD_PEAK_KEY)); } catch (_) { loadPeak = null; }
-    }
+/* LOAD-3 (user 2026-12-17: "i wouldn't track anything long term"):
+   html[data-load] 0..4 for skins = the number of requests in flight
+   (C.loadTarget), held by C.loadHold so a gap between requests does not
+   flicker. Nothing is stored; the old LOAD-1/LOAD-2 peak keys are removed
+   from localStorage once. The attribute is written only when it changes. */
+const LOAD_SNAP_FRESH_MS = 12000;   // a dead poll must not pin the level on
+const loadSnap = { active: 0, at: 0 };
+let loadLive = false, loadState = null;
+try {
+    localStorage.removeItem('omlx-uplift-load-peak');
+    localStorage.removeItem('omlx-uplift-load-peak-models');
+} catch (_) { /* storage may be denied */ }
+function setLoadLevel() {
     const now = Date.now();
-    const r = C.loadLevel(gen, prefill, loadPeak, now);
-    loadPeak = r.peak;
-    if (now - loadPeakSaved > 30000) {
-        loadPeakSaved = now;
-        try { localStorage.setItem(LOAD_PEAK_KEY, JSON.stringify(loadPeak)); } catch (_) { /* storage may be denied */ }
-    }
-    // LOAD-2: a working model at its own best wins over the board-wide bar
-    let level = r.level;
-    if (modelLoad.level > level && now - modelLoad.at < MODEL_LOAD_FRESH_MS) level = modelLoad.level;
+    const active = now - loadSnap.at < LOAD_SNAP_FRESH_MS ? loadSnap.active : 0;
+    loadState = C.loadHold(loadState, C.loadTarget(active, loadLive), now);
     const de = document.documentElement;
-    if (de.dataset.load !== String(level)) de.dataset.load = String(level);
+    if (de.dataset.load !== String(loadState.level)) de.dataset.load = String(loadState.level);
 }
-/* LOAD-2: per-model levels from the snapshot rows (C.modelLoadLevel). The
-   snapshot carries the per-model split the live columns lack; a level
-   older than MODEL_LOAD_FRESH_MS no longer counts (a dead poll must not
-   pin the border on). */
-const MODEL_LOAD_PEAKS_KEY = 'omlx-uplift-load-peak-models';
-const MODEL_LOAD_FRESH_MS = 12000;
-const modelLoad = { level: 0, at: 0 };
-let modelPeaks = null, modelPeaksSaved = 0;
-function updateModelLoad(s) {
-    if (modelPeaks === null) {
-        try { modelPeaks = JSON.parse(localStorage.getItem(MODEL_LOAD_PEAKS_KEY)) || {}; } catch (_) { modelPeaks = {}; }
-    }
-    const now = Date.now();
-    const r = C.modelLoadLevel(s.models, modelPeaks, now);
-    modelPeaks = r.peaks;
-    modelLoad.level = r.level;
-    modelLoad.at = now;
-    if (now - modelPeaksSaved > 30000) {
-        modelPeaksSaved = now;
-        try { localStorage.setItem(MODEL_LOAD_PEAKS_KEY, JSON.stringify(modelPeaks)); } catch (_) { /* storage may be denied */ }
-    }
-}
-/* Fallback only (no live stream): the snapshot's in-flight rates, averaged
-   over the last 3 snapshots so one gap between requests does not flicker. */
+// every stats snapshot: count the requests in flight
 function updateLoadLevel(s) {
-    loadWin.push(liveRates(s));
-    if (loadWin.length > 3) loadWin.shift();
-    setLoadLevel(loadWin.reduce((a, x) => a + x.gen, 0) / loadWin.length,
-                 loadWin.reduce((a, x) => a + x.prefill, 0) / loadWin.length);
+    loadSnap.active = C.activeRequests(s.models);
+    loadSnap.at = Date.now();
+    setLoadLevel();
 }
 /* SHORT-REQ-1 (user 2026-12-16): the in-flight lists ride a ~2 s stats
    snapshot, and a request that starts and ends between two snapshots never
@@ -2414,7 +2378,7 @@ const LIVE_GEN_KEY = 'generation.tokens_s';
 const LIVE_BUSY_KEY = 'generation.busy_s';     // BUSY-1
 const LIVE_PREFILL_BUSY_KEY = 'prefill.busy_s';
 const LIVE_PREFILL_KEY = 'prefill.tokens_s';
-const LOAD_SPAN_MS = 1500;      // peak of the last 3 live samples (C.liveRateNow)
+const LOAD_SPAN_MS = 1500;      // last 3 live samples (C.liveRateNow)
 function liveFeedOpen() {
     const LF = window.Uplift && window.Uplift.livefeed;
     return !!(LF && typeof LF.liveOpen === 'function' && LF.liveOpen());
@@ -2435,17 +2399,10 @@ function paintLiveRates() {
     const txt = avg5Label(avg5(g, gb), avg5(p, pb));
     const el = $('v-avg5m');
     if (el && el.textContent !== txt) el.textContent = txt;
-    // BUSY-1: while generating, the rate over the busy seconds of the last
-    // 1.5 s (a sub-window burst reads its true speed, not a partial window)
-    const rateNow = (col, bcol) => {
-        let v = C.liveRateNow(col, LOAD_SPAN_MS);
-        if (v > 0) {
-            const r = C.liveRateWhileBusy(col, bcol, LOAD_SPAN_MS, now);
-            if (r !== null && r > v) v = r;
-        }
-        return v;
-    };
-    setLoadLevel(rateNow(g, gb), rateNow(p, pb));
+    // LOAD-3: tokens moved in the last 1.5 s - catches a request that
+    // starts and ends between two snapshots
+    loadLive = C.liveRateNow(g, LOAD_SPAN_MS) > 0 || C.liveRateNow(p, LOAD_SPAN_MS) > 0;
+    setLoadLevel();
     return true;
 }
 /* render(): the live columns when the stream is open, else the snapshot.
@@ -2453,10 +2410,10 @@ function paintLiveRates() {
    over to a warm fallback. */
 function paintRates(s) {
     const snapTxt = recordThroughputSample(s);
-    updateModelLoad(s);
+    if (!liveFeedOpen()) loadLive = false;
+    updateLoadLevel(s);
     if (paintLiveRates()) return;
     $('v-avg5m').textContent = snapTxt;
-    updateLoadLevel(s);
 }
 if (window.Uplift.livefeed && window.Uplift.livefeed.onFrame)
     window.Uplift.livefeed.onFrame(paintLiveRates);

@@ -5,8 +5,8 @@
 #   - the border runs round the whole screen in stripes, like LOAD "":
 #     idle = the red/cyan pilot tone rolls slowly; light work = it rolls
 #     fast; real work = the blue/yellow data stripes, faster the harder the
-#     server works (html[data-load] 0..4, the board's live token rate
-#     against its own best - the same hook MAGI uses). Motion off: still.
+#     server works (html[data-load] 0..4, the number of requests in
+#     flight - the same hook MAGI uses). Motion off: still.
 #   - the top-left corner carries the boot line "(c) 1989 DIDAKTIK SKALICA"
 #     (user 2026-12-16); the tagline under the logo is the command that
 #     started it all: LOAD "oMLX".

@@ -550,56 +550,37 @@ function resolveTheme(prefs, opts) {
     return t;
 }
 /* LOAD-1 (user 2026-12-16, MAGI "like the angel x magi invasion battle"):
-   a skin hook for how hard the server works right now. The board sets
-   html[data-load] to 0 (idle) .. 4 (flat out) from the live generation and
-   prefill rates, each relative to the best this board has seen (a peak
-   that halves every 24 h, with floors so a first tiny request does not
-   read as flat out). Discrete levels, so a skin's CSS only recalculates
-   when the level actually changes. Pure: the caller keeps the peak. */
-const LOAD_PEAK_FLOOR = { gen: 20, prefill: 300 };
-const LOAD_PEAK_HALF_LIFE_MS = 24 * 3600 * 1000;
-function loadLevel(gen, prefill, peak, now) {
-    const g0 = Number.isFinite(gen) && gen > 0 ? gen : 0;
-    const p0 = Number.isFinite(prefill) && prefill > 0 ? prefill : 0;
-    const pk = peak && typeof peak === 'object' ? peak : {};
-    const age = Number.isFinite(pk.t) ? Math.max(0, now - pk.t) : 0;
-    const k = Math.pow(0.5, age / LOAD_PEAK_HALF_LIFE_MS);
-    const pg = Math.max(LOAD_PEAK_FLOOR.gen, (Number.isFinite(pk.gen) ? pk.gen : 0) * k, g0);
-    const pp = Math.max(LOAD_PEAK_FLOOR.prefill, (Number.isFinite(pk.prefill) ? pk.prefill : 0) * k, p0);
-    const r = Math.max(g0 / pg, p0 / pp);
-    const level = (g0 === 0 && p0 === 0) ? 0 : r < 0.25 ? 1 : r < 0.5 ? 2 : r < 0.8 ? 3 : 4;
-    return { level, peak: { gen: pg, prefill: pp, t: now } };
-}
-/* LOAD-2 (user 2026-12-17: two requests on a 35B model generated, the
-   DIDAKTIK border stayed on the pilot tone): one board-wide peak lets a
-   small fast model set the bar, and a big model then never reads as real
-   work. Each loaded model also keeps its own peak; the level is the
-   strongest one over the board-wide level and every working model, so a
-   model at its own best reads flat out whatever ran before. models = the
-   snapshot rows ({id, generating: [{tps}], prefilling: [{speed}]}); peaks
-   = {modelId: peak}. Pure: the caller keeps the peaks. */
-const LOAD_MODEL_PEAKS_MAX = 32;
-function modelLoadLevel(models, peaks, now) {
-    const src = peaks && typeof peaks === 'object' ? peaks : {};
-    const out = {};
-    let level = 0;
+   a skin hook for how much the server works right now, html[data-load]
+   0 (idle) .. 4. LOAD-3 (user 2026-12-17): the level counts requests in
+   flight, not a rate against a remembered best - a best rate made a big
+   model read as light work after a small fast one, and nothing long-term
+   is kept. 0 = idle, 1 = tokens moved but no request row seen (a request
+   shorter than one stats snapshot), 2 = one request, 3 = two, 4 = three
+   or more. Prefilling and generating rows both count; queued rows do not.
+   Pure functions: the caller keeps the hold state. */
+const LOAD_FALL_MS = 3000;
+function activeRequests(models) {
+    let n = 0;
     for (const m of (Array.isArray(models) ? models : [])) {
-        if (!m || typeof m.id !== 'string' || !m.id) continue;
-        let gen = 0, prefill = 0;
-        for (const g of (m.generating || [])) gen += Number(g && g.tps) || 0;
-        for (const p of (m.prefilling || [])) prefill += Number(p && p.speed) || 0;
-        if (!(gen > 0) && !(prefill > 0)) continue;
-        const r = loadLevel(gen, prefill, src[m.id], now);
-        out[m.id] = r.peak;
-        if (r.level > level) level = r.level;
+        if (!m) continue;
+        n += (Array.isArray(m.generating) ? m.generating.length : 0)
+            + (Array.isArray(m.prefilling) ? m.prefilling.length : 0);
     }
-    // idle models keep their peak (it decays from its own stamp); the map
-    // stays bounded by dropping the oldest stamps
-    const keep = Object.keys(src).filter(k => !(k in out) && src[k] && Number.isFinite(src[k].t))
-        .sort((a, b) => src[b].t - src[a].t)
-        .slice(0, Math.max(0, LOAD_MODEL_PEAKS_MAX - Object.keys(out).length));
-    for (const k of keep) out[k] = src[k];
-    return { level, peaks: out };
+    return n;
+}
+function loadTarget(active, live) {
+    const n = Number.isFinite(active) && active > 0 ? Math.floor(active) : 0;
+    return n >= 3 ? 4 : n === 2 ? 3 : n === 1 ? 2 : live ? 1 : 0;
+}
+// Hysteresis: a higher level applies at once; a lower one only after the
+// target stayed lower for LOAD_FALL_MS, so the gap between two requests
+// does not drop the level. state = {level, lowSince} or null.
+function loadHold(state, target, now) {
+    const lv = state && Number.isFinite(state.level) ? state.level : 0;
+    if (target >= lv) return { level: target, lowSince: null };
+    const since = state && Number.isFinite(state.lowSince) ? state.lowSince : now;
+    if (now - since >= LOAD_FALL_MS) return { level: target, lowSince: null };
+    return { level: lv, lowSince: since };
 }
 /* SHORT-REQ-1 (user 2026-12-16): live-rate maths over a livefeed column
    ({ts: [ms...], v: [...]}, server clock, change-driven: a value holds
@@ -852,7 +833,7 @@ return { num, r, normalize, modelState, appendSample, pruneOlderThan, eventsBetw
          setLocale, getLocale, t, tf,
          PREFS_KEY, SKIN_DIR_KEY, PREFS_DEFAULTS, THEMES, SKIN_NAME_RE, loadPrefs, savePrefs,
          NIGHT_SKIN, DAY_SKIN, ENHANCED_SKIN, PICKER_SKINS, RETIRED_THEMES, SEASON_SKIN, seasonKey, seasonForced, skinBase, resolveTheme,
-         LOAD_PEAK_FLOOR, loadLevel, modelLoadLevel, liveMeanNonZero, liveRateNow, liveIntegral,
+         LOAD_FALL_MS, activeRequests, loadTarget, loadHold, liveMeanNonZero, liveRateNow, liveIntegral,
          liveRateWhileBusy,
          LAYOUT_KEY, LAYOUT_DEFAULTS, LAYOUT_WINDOWS, LAYOUT_INTERVALS, LAYOUT_PERCENTILES, LAYOUT_SMOOTHES,
          EXPLORE_METRICS, EXPLORE_KEYS, metricBlockId, blockMetricKey, loadLayout, saveLayout, clampSpan,

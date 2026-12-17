@@ -181,73 +181,54 @@ test('no crate hangs its glow on the logo-dot icon pseudo (the icon would blink 
     }
 });
 
-/* LOAD-1: html[data-load] levels for skins */
-test('loadLevel: idle is 0, levels follow the share of the peak', () => {
-    const now = 1e12;
-    assert.equal(C.loadLevel(0, 0, null, now).level, 0);
-    const peak = { gen: 100, prefill: 1000, t: now };
-    assert.equal(C.loadLevel(10, 0, peak, now).level, 1);
-    assert.equal(C.loadLevel(30, 0, peak, now).level, 2);
-    assert.equal(C.loadLevel(60, 0, peak, now).level, 3);
-    assert.equal(C.loadLevel(90, 0, peak, now).level, 4);
-    // prefill counts too: the stronger of the two wins
-    assert.equal(C.loadLevel(10, 900, peak, now).level, 4);
+/* LOAD-1/LOAD-3: html[data-load] levels for skins = requests in flight */
+const rows = (gen, pre) => ({ id: 'm', generating: Array(gen).fill({ tps: 5 }), prefilling: Array(pre || 0).fill({ speed: 9 }) });
+test('activeRequests: generating and prefilling rows of every model count', () => {
+    assert.equal(C.activeRequests([rows(2), rows(0, 1)]), 3);
+    assert.equal(C.activeRequests([{ id: 'x', waiting: [{}] }]), 0, 'queued rows do not count');
+    assert.equal(C.activeRequests(null), 0);
+    assert.equal(C.activeRequests([null, {}]), 0);
 });
 
-test('loadLevel: the peak rises with what is seen, floors guard a first tiny request', () => {
-    const now = 1e12;
-    const r = C.loadLevel(4, 0, null, now);
-    assert.equal(r.peak.gen, C.LOAD_PEAK_FLOOR.gen);
-    assert.equal(r.level, 1, '4 tok/s against the 20 tok/s floor is not flat out');
-    const r2 = C.loadLevel(150, 0, { gen: 100, prefill: 300, t: now }, now);
-    assert.equal(r2.peak.gen, 150);
-    assert.equal(r2.level, 4);
+test('loadTarget: the level follows the request count, live tokens alone give 1', () => {
+    assert.equal(C.loadTarget(0, false), 0);
+    assert.equal(C.loadTarget(0, true), 1, 'a request shorter than one snapshot');
+    assert.equal(C.loadTarget(1, false), 2);
+    assert.equal(C.loadTarget(2, true), 3);
+    assert.equal(C.loadTarget(3, false), 4);
+    assert.equal(C.loadTarget(9, false), 4);
+    assert.equal(C.loadTarget(NaN, false), 0);
 });
 
-test('loadLevel: the peak halves in 24 h', () => {
-    const t0 = 1e12, day = 24 * 3600 * 1000;
-    const r = C.loadLevel(1, 0, { gen: 200, prefill: 300, t: t0 }, t0 + day);
-    assert.ok(Math.abs(r.peak.gen - 100) < 1e-9);
+test('loadHold: rises at once, falls only after the hold time', () => {
+    const t0 = 1e12;
+    let st = C.loadHold(null, 3, t0);
+    assert.equal(st.level, 3);
+    st = C.loadHold(st, 0, t0 + 500);
+    assert.equal(st.level, 3, 'a gap between requests keeps the level');
+    st = C.loadHold(st, 2, t0 + 1000);
+    assert.equal(st.level, 3);
+    st = C.loadHold(st, 3, t0 + 1500);
+    assert.equal(st.lowSince, null, 'a rise resets the hold');
+    st = C.loadHold(st, 0, t0 + 2000);
+    st = C.loadHold(st, 0, t0 + 2000 + C.LOAD_FALL_MS - 1);
+    assert.equal(st.level, 3);
+    st = C.loadHold(st, 0, t0 + 2000 + C.LOAD_FALL_MS);
+    assert.equal(st.level, 0);
 });
 
-test('the board writes data-load from the live columns, snapshot as fallback', () => {
+test('the board writes data-load from the request count, nothing long-term kept', () => {
     const src = fs.readFileSync(path.join(STATIC, 'uplift.js'), 'utf8');
-    assert.match(src, /setLoadLevel\(rateNow\(g, gb\), rateNow\(p, pb\)\)/);
-    assert.match(src, /if \(paintLiveRates\(\)\) return;\n\s*\$\('v-avg5m'\)\.textContent = snapTxt;\n\s*updateLoadLevel\(s\);/);
+    assert.match(src, /const snapTxt = recordThroughputSample\(s\);\n\s*if \(!liveFeedOpen\(\)\) loadLive = false;\n\s*updateLoadLevel\(s\);\n\s*if \(paintLiveRates\(\)\) return;/);
+    assert.match(src, /loadLive = C\.liveRateNow\(g, LOAD_SPAN_MS\) > 0 \|\| C\.liveRateNow\(p, LOAD_SPAN_MS\) > 0;/);
     assert.match(src, /livefeed\.onFrame\(paintLiveRates\)/);
-    assert.match(src, /de\.dataset\.load !== String\(level\)/);
-    // LOAD-2: the per-model level rides every snapshot, live stream or not
-    assert.match(src, /const snapTxt = recordThroughputSample\(s\);\n\s*updateModelLoad\(s\);\n\s*if \(paintLiveRates\(\)\) return;/);
-    assert.match(src, /now - modelLoad\.at < MODEL_LOAD_FRESH_MS/);
-});
-
-/* LOAD-2: per-model peaks - a big model is not measured against a small one */
-const rows = (id, ...tps) => ({ id, generating: tps.map(t => ({ tps: t })), prefilling: [] });
-test('modelLoadLevel: a big model at its own best reads flat out after a fast small model', () => {
-    const now = 1e12;
-    // the board-wide bar was set by a 0.6B model at 320 tok/s
-    const peaks = { small: { gen: 320, prefill: 1000, t: now } };
-    assert.equal(C.loadLevel(79 + 54, 0, { gen: 320, prefill: 1000, t: now }, now).level, 2,
-        'board-wide: two 35B requests read as light work');
-    const r = C.modelLoadLevel([rows('big', 79, 54)], peaks, now);
-    assert.equal(r.level, 4, 'first sight of the big model is its own best');
-    assert.equal(r.peaks.big.gen, 133);
-    assert.equal(r.peaks.small.gen, 320, 'an idle model keeps its peak');
-    // the same model later at 60 % of its best
-    const r2 = C.modelLoadLevel([rows('big', 80)], r.peaks, now + 1000);
-    assert.equal(r2.level, 3, '80 of its own 133 tok/s');
-});
-
-test('modelLoadLevel: idle models give 0, junk rows are skipped, the map stays bounded', () => {
-    const now = 1e12;
-    assert.equal(C.modelLoadLevel([rows('a')], null, now).level, 0);
-    assert.equal(C.modelLoadLevel(null, null, now).level, 0);
-    assert.equal(C.modelLoadLevel([null, { generating: [{ tps: 5 }] }], {}, now).level, 0);
-    const many = {};
-    for (let i = 0; i < 50; i++) many['m' + i] = { gen: 100, prefill: 300, t: now - i };
-    const r = C.modelLoadLevel([rows('x', 50)], many, now);
-    assert.equal(Object.keys(r.peaks).length, 32);
-    assert.ok(r.peaks.x && r.peaks.m0 && !r.peaks.m49, 'the newest stamps survive');
+    assert.match(src, /de\.dataset\.load !== String\(loadState\.level\)/);
+    assert.match(src, /now - loadSnap\.at < LOAD_SNAP_FRESH_MS/);
+    // LOAD-3 negative pins: no stored peak, no rate-against-best maths
+    assert.doesNotMatch(src, /localStorage\.setItem\([^)]*LOAD/);
+    assert.doesNotMatch(src, /C\.(loadLevel|modelLoadLevel)\(/);
+    assert.equal(typeof C.loadLevel, 'undefined');
+    assert.equal(typeof C.modelLoadLevel, 'undefined');
 });
 
 /* THEME-CRATES (user 2026-12-16: "why are skins and themes treated
