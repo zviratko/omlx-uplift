@@ -570,6 +570,37 @@ function loadLevel(gen, prefill, peak, now) {
     const level = (g0 === 0 && p0 === 0) ? 0 : r < 0.25 ? 1 : r < 0.5 ? 2 : r < 0.8 ? 3 : 4;
     return { level, peak: { gen: pg, prefill: pp, t: now } };
 }
+/* LOAD-2 (user 2026-12-17: two requests on a 35B model generated, the
+   DIDAKTIK border stayed on the pilot tone): one board-wide peak lets a
+   small fast model set the bar, and a big model then never reads as real
+   work. Each loaded model also keeps its own peak; the level is the
+   strongest one over the board-wide level and every working model, so a
+   model at its own best reads flat out whatever ran before. models = the
+   snapshot rows ({id, generating: [{tps}], prefilling: [{speed}]}); peaks
+   = {modelId: peak}. Pure: the caller keeps the peaks. */
+const LOAD_MODEL_PEAKS_MAX = 32;
+function modelLoadLevel(models, peaks, now) {
+    const src = peaks && typeof peaks === 'object' ? peaks : {};
+    const out = {};
+    let level = 0;
+    for (const m of (Array.isArray(models) ? models : [])) {
+        if (!m || typeof m.id !== 'string' || !m.id) continue;
+        let gen = 0, prefill = 0;
+        for (const g of (m.generating || [])) gen += Number(g && g.tps) || 0;
+        for (const p of (m.prefilling || [])) prefill += Number(p && p.speed) || 0;
+        if (!(gen > 0) && !(prefill > 0)) continue;
+        const r = loadLevel(gen, prefill, src[m.id], now);
+        out[m.id] = r.peak;
+        if (r.level > level) level = r.level;
+    }
+    // idle models keep their peak (it decays from its own stamp); the map
+    // stays bounded by dropping the oldest stamps
+    const keep = Object.keys(src).filter(k => !(k in out) && src[k] && Number.isFinite(src[k].t))
+        .sort((a, b) => src[b].t - src[a].t)
+        .slice(0, Math.max(0, LOAD_MODEL_PEAKS_MAX - Object.keys(out).length));
+    for (const k of keep) out[k] = src[k];
+    return { level, peaks: out };
+}
 /* SHORT-REQ-1 (user 2026-12-16): live-rate maths over a livefeed column
    ({ts: [ms...], v: [...]}, server clock, change-driven: a value holds
    until the next sample). The 2 Hz generation/prefill columns are event-fed
@@ -821,7 +852,7 @@ return { num, r, normalize, modelState, appendSample, pruneOlderThan, eventsBetw
          setLocale, getLocale, t, tf,
          PREFS_KEY, SKIN_DIR_KEY, PREFS_DEFAULTS, THEMES, SKIN_NAME_RE, loadPrefs, savePrefs,
          NIGHT_SKIN, DAY_SKIN, ENHANCED_SKIN, PICKER_SKINS, RETIRED_THEMES, SEASON_SKIN, seasonKey, seasonForced, skinBase, resolveTheme,
-         LOAD_PEAK_FLOOR, loadLevel, liveMeanNonZero, liveRateNow, liveIntegral,
+         LOAD_PEAK_FLOOR, loadLevel, modelLoadLevel, liveMeanNonZero, liveRateNow, liveIntegral,
          liveRateWhileBusy,
          LAYOUT_KEY, LAYOUT_DEFAULTS, LAYOUT_WINDOWS, LAYOUT_INTERVALS, LAYOUT_PERCENTILES, LAYOUT_SMOOTHES,
          EXPLORE_METRICS, EXPLORE_KEYS, metricBlockId, blockMetricKey, loadLayout, saveLayout, clampSpan,

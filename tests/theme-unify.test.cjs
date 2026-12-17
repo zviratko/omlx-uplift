@@ -215,7 +215,39 @@ test('the board writes data-load from the live columns, snapshot as fallback', (
     assert.match(src, /setLoadLevel\(rateNow\(g, gb\), rateNow\(p, pb\)\)/);
     assert.match(src, /if \(paintLiveRates\(\)\) return;\n\s*\$\('v-avg5m'\)\.textContent = snapTxt;\n\s*updateLoadLevel\(s\);/);
     assert.match(src, /livefeed\.onFrame\(paintLiveRates\)/);
-    assert.match(src, /de\.dataset\.load !== String\(r\.level\)/);
+    assert.match(src, /de\.dataset\.load !== String\(level\)/);
+    // LOAD-2: the per-model level rides every snapshot, live stream or not
+    assert.match(src, /const snapTxt = recordThroughputSample\(s\);\n\s*updateModelLoad\(s\);\n\s*if \(paintLiveRates\(\)\) return;/);
+    assert.match(src, /now - modelLoad\.at < MODEL_LOAD_FRESH_MS/);
+});
+
+/* LOAD-2: per-model peaks - a big model is not measured against a small one */
+const rows = (id, ...tps) => ({ id, generating: tps.map(t => ({ tps: t })), prefilling: [] });
+test('modelLoadLevel: a big model at its own best reads flat out after a fast small model', () => {
+    const now = 1e12;
+    // the board-wide bar was set by a 0.6B model at 320 tok/s
+    const peaks = { small: { gen: 320, prefill: 1000, t: now } };
+    assert.equal(C.loadLevel(79 + 54, 0, { gen: 320, prefill: 1000, t: now }, now).level, 2,
+        'board-wide: two 35B requests read as light work');
+    const r = C.modelLoadLevel([rows('big', 79, 54)], peaks, now);
+    assert.equal(r.level, 4, 'first sight of the big model is its own best');
+    assert.equal(r.peaks.big.gen, 133);
+    assert.equal(r.peaks.small.gen, 320, 'an idle model keeps its peak');
+    // the same model later at 60 % of its best
+    const r2 = C.modelLoadLevel([rows('big', 80)], r.peaks, now + 1000);
+    assert.equal(r2.level, 3, '80 of its own 133 tok/s');
+});
+
+test('modelLoadLevel: idle models give 0, junk rows are skipped, the map stays bounded', () => {
+    const now = 1e12;
+    assert.equal(C.modelLoadLevel([rows('a')], null, now).level, 0);
+    assert.equal(C.modelLoadLevel(null, null, now).level, 0);
+    assert.equal(C.modelLoadLevel([null, { generating: [{ tps: 5 }] }], {}, now).level, 0);
+    const many = {};
+    for (let i = 0; i < 50; i++) many['m' + i] = { gen: 100, prefill: 300, t: now - i };
+    const r = C.modelLoadLevel([rows('x', 50)], many, now);
+    assert.equal(Object.keys(r.peaks).length, 32);
+    assert.ok(r.peaks.x && r.peaks.m0 && !r.peaks.m49, 'the newest stamps survive');
 });
 
 /* THEME-CRATES (user 2026-12-16: "why are skins and themes treated

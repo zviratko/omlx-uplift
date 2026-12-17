@@ -2365,8 +2365,33 @@ function setLoadLevel(gen, prefill) {
         loadPeakSaved = now;
         try { localStorage.setItem(LOAD_PEAK_KEY, JSON.stringify(loadPeak)); } catch (_) { /* storage may be denied */ }
     }
+    // LOAD-2: a working model at its own best wins over the board-wide bar
+    let level = r.level;
+    if (modelLoad.level > level && now - modelLoad.at < MODEL_LOAD_FRESH_MS) level = modelLoad.level;
     const de = document.documentElement;
-    if (de.dataset.load !== String(r.level)) de.dataset.load = String(r.level);
+    if (de.dataset.load !== String(level)) de.dataset.load = String(level);
+}
+/* LOAD-2: per-model levels from the snapshot rows (C.modelLoadLevel). The
+   snapshot carries the per-model split the live columns lack; a level
+   older than MODEL_LOAD_FRESH_MS no longer counts (a dead poll must not
+   pin the border on). */
+const MODEL_LOAD_PEAKS_KEY = 'omlx-uplift-load-peak-models';
+const MODEL_LOAD_FRESH_MS = 12000;
+const modelLoad = { level: 0, at: 0 };
+let modelPeaks = null, modelPeaksSaved = 0;
+function updateModelLoad(s) {
+    if (modelPeaks === null) {
+        try { modelPeaks = JSON.parse(localStorage.getItem(MODEL_LOAD_PEAKS_KEY)) || {}; } catch (_) { modelPeaks = {}; }
+    }
+    const now = Date.now();
+    const r = C.modelLoadLevel(s.models, modelPeaks, now);
+    modelPeaks = r.peaks;
+    modelLoad.level = r.level;
+    modelLoad.at = now;
+    if (now - modelPeaksSaved > 30000) {
+        modelPeaksSaved = now;
+        try { localStorage.setItem(MODEL_LOAD_PEAKS_KEY, JSON.stringify(modelPeaks)); } catch (_) { /* storage may be denied */ }
+    }
 }
 /* Fallback only (no live stream): the snapshot's in-flight rates, averaged
    over the last 3 snapshots so one gap between requests does not flicker. */
@@ -2428,6 +2453,7 @@ function paintLiveRates() {
    over to a warm fallback. */
 function paintRates(s) {
     const snapTxt = recordThroughputSample(s);
+    updateModelLoad(s);
     if (paintLiveRates()) return;
     $('v-avg5m').textContent = snapTxt;
     updateLoadLevel(s);
