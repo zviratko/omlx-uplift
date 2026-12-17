@@ -2798,6 +2798,14 @@ input.pt-working { cursor: progress; outline: 1px dashed var(--accent, currentCo
 .pt-c-fill { min-width: 0; }   /* rides the 1fr slack track */
 .pt-c-auto { display: flex; justify-content: center; align-items: center; }
 .pt-c-auto input { margin: 0; }
+/* PATCH-UI-1: a box the user changed that the server has not confirmed
+   yet - striped cell, progress cursor; it turns plain when the answer
+   lands (or jumps back if the server refused) */
+.pt-c-vanilla.pt-pending, .pt-c-dev.pt-pending, .pt-c-auto.pt-pending {
+    cursor: progress;
+    background: repeating-linear-gradient(45deg, transparent 0 4px,
+        color-mix(in srgb, var(--warn) 35%, transparent) 4px 8px);
+}
 .pt-manage-btn { justify-self: center; padding: 2px 10px;
     font-size: var(--fs-meta); }
 /* details block: description + full origin + safeguards + approvals.

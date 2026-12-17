@@ -759,3 +759,113 @@ test('a second patch click while one runs waits its turn instead of being droppe
     assert.equal(vm.runInContext('window.Uplift.state.PT_BUSY', sb), false,
                  'busy flag clears after the queue drains');
 });
+
+/* PATCH-UI-1/3 (user 2026-12-17): the boxes show the true state, a queued
+   click keeps its pending choice through another action's redraw, older
+   list answers never paint over newer ones, and a collision is a question
+   before anything is written. */
+const tick = () => new Promise(r => setImmediate(r));
+
+test('a queued click keeps its choice through another action redraw', async () => {
+    const sb = loadModule();
+    let releaseAuto;
+    const autoGate = new Promise(r => { releaseAuto = r; });
+    const posts = [];
+    const two = [basePatch(), basePatch({ id: 'other' })];
+    sb.fetch = async (url, opts) => {
+        const u = String(url);
+        const body = opts && opts.body ? JSON.parse(opts.body) : {};
+        posts.push({ url: u, body });
+        let json = {};
+        if (u.endsWith('/patches/auto')) { await autoGate; json = { ok: true }; }
+        else if (u.endsWith('/patches/targets')) json = { ok: true, scope: 'omlx' };
+        else if (u.endsWith('/uplift/api/patches')) json = payload(two);
+        else if (u.endsWith('/curated/sync')) json = { report: {}, notes: [] };
+        else if (u.endsWith('/doctor')) json = { ok: true, unexpected: [] };
+        return { ok: true, status: 200, json: async () => JSON.parse(JSON.stringify(json)),
+                 text: async () => '', clone() { return this; } };
+    };
+    await vm.runInContext('window.Uplift.patches.pollPatches()', sb);
+    await tick();
+    const [, , autoO] = boxes(entry(sb, 'other'));
+    autoO.checked = true;
+    const a = autoO.onchange();                  // runs, held open
+    const [, van] = boxes(entry(sb, 'demo'));
+    van.checked = false;
+    const b = van.onchange();                    // queued behind it
+    // a redraw from the server (still says checked) lands meanwhile
+    await vm.runInContext('window.Uplift.patches.pollPatches()', sb);
+    await tick();
+    const [, van2] = boxes(entry(sb, 'demo'));
+    assert.equal(van2.checked, false, 'the queued choice survives the redraw');
+    // a second click on the queued row only updates the choice
+    van2.checked = true;
+    await van2.onchange();
+    van2.checked = false;
+    await van2.onchange();
+    releaseAuto();
+    await Promise.all([a, b]);
+    const t = posts.filter(x => x.url.endsWith('/patches/targets'));
+    assert.equal(t.length, 1, 'one round for the row, carrying the newest choice');
+    assert.equal(t[0].body.runtime, false);
+});
+
+test('an older list answer never paints over a newer one', async () => {
+    const sb = loadModule();
+    let n = 0;
+    const gates = [];
+    sb.fetch = async (url) => {
+        const u = String(url);
+        let json = {};
+        if (u.endsWith('/uplift/api/patches')) {
+            const k = n++;
+            await new Promise(r => gates.push(r));
+            json = payload([basePatch({ id: 'p' + k })]);
+        } else if (u.endsWith('/curated/sync')) json = { report: {}, notes: [] };
+        else if (u.endsWith('/doctor')) json = { ok: true, unexpected: [] };
+        return { ok: true, status: 200, json: async () => JSON.parse(JSON.stringify(json)),
+                 text: async () => '', clone() { return this; } };
+    };
+    const first = vm.runInContext('window.Uplift.patches.pollPatches()', sb);
+    const second = vm.runInContext('window.Uplift.patches.pollPatches()', sb);
+    await tick();
+    gates[1]();          // the newer answer lands first
+    await second;
+    gates[0]();          // the older one lands late
+    await first;
+    await tick();
+    assert.ok(entry(sb, 'p1'), 'the newer answer is on screen');
+    assert.ok(!entry(sb, 'p0'), 'the late older answer was dropped');
+});
+
+for (const yes of [false, true]) {
+    test(`a collision asks first; ${yes ? 'OK re-sends with allow_conflict' : 'Cancel writes nothing'}`, async () => {
+        const sb = loadModule();
+        const asked = [];
+        sb.confirm = (m) => { asked.push(m); return yes; };
+        const posts = router(sb, {
+            '/uplift/api/patches': () => ({ json: payload([basePatch({ enabled: false,
+                surfaces: { runtime: { checked: false, version: 1, pinned: false },
+                            build: { checked: false, version: 1, pinned: false } } })]) }),
+            '/uplift/api/patches/curated/sync': () => ({ json: { report: {}, notes: [] } }),
+            '/uplift/api/doctor': () => ({ json: { ok: true, unexpected: [] } }),
+            '/uplift/api/patches/targets': (body) => (body.allow_conflict
+                ? { json: { ok: true, scope: 'omlx' } }
+                : { json: { ok: false, reason: "'demo' and 'x' change the same lines in say.py",
+                            conflicts: [{ with: 'x', path: 'omlx/say.py', surface: 'runtime', first: 'demo' }] } }),
+        });
+        await vm.runInContext('window.Uplift.patches.pollPatches()', sb);
+        await tick();
+        const [, van] = boxes(entry(sb, 'demo'));
+        van.checked = true;
+        await van.onchange();
+        await tick();
+        assert.equal(asked.length, 1, 'the user was asked once');
+        assert.match(asked[0], /say\.py/, 'the question names the file');
+        const t = posts.filter(x => x.url.endsWith('/patches/targets'));
+        assert.equal(t.length, yes ? 2 : 1);
+        if (yes) assert.equal(t[1].body.allow_conflict, true);
+        const [, van2] = boxes(entry(sb, 'demo'));
+        assert.equal(van2.checked, false, 'the box shows the server truth after the round');
+    });
+}

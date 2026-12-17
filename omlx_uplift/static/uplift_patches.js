@@ -48,11 +48,20 @@ const PT_STATE_CLASS = {
 
 function ptMsg(key, fb) { return C.tf(key, fb); }
 
+/* PATCH-UI-1 (user 2026-12-17: "the browser sometimes shows an incorrect
+   state"): the list is read from several places (page load, catalog sync,
+   every action) and the answers can land out of order. Only the answer to
+   the NEWEST read is drawn; an older one that lands later is dropped. */
+let PT_READ_SEQ = 0;
 async function pollPatches() {
+    const seq = ++PT_READ_SEQ;
     try {
-        S.PT_DATA = await PG.fetchJson(`${API}/uplift/api/patches`);
+        const data = await PG.fetchJson(`${API}/uplift/api/patches`);
+        if (seq !== PT_READ_SEQ) return;   // a newer read is on its way
+        S.PT_DATA = data;
         renderPatches();
     } catch (e) {
+        if (seq !== PT_READ_SEQ) return;
         const list = $('pt-list');
         if (list) list.innerHTML = '';   // clear-only assignment — safe
         if (list) {
@@ -159,6 +168,20 @@ async function ptRefreshCarrier() {
     const DP = window.Uplift.devpanel;
     if (DP && DP.pollDev) await DP.pollDev();
 }
+/* PATCH-UI-2 (user 2026-12-17: "it should be instant"): the carrier read
+   (/dev/status) takes seconds, and every queued click used to wait for it.
+   Actions now ask for ONE read that runs when the queue is empty; the
+   rows themselves come from the fast /patches read. */
+let ptCarrierWanted = false;
+function ptRefreshCarrierSoon() {
+    ptCarrierWanted = true;
+    ptCarrierMaybe();
+}
+function ptCarrierMaybe() {
+    if (!ptCarrierWanted || ptQueued > 0) return;
+    ptCarrierWanted = false;
+    ptRefreshCarrier().catch(() => { /* a missing carrier read never fails an action */ });
+}
 
 /* Patch actions run one at a time (the server serializes manifest writes
    too). A click while another action runs WAITS its turn instead of being
@@ -208,6 +231,7 @@ async function ptTurn(el) {
         unmark();
         if (--ptQueued === 0) S.PT_BUSY = false;
         release();
+        ptCarrierMaybe();
     };
 }
 
@@ -218,7 +242,7 @@ async function ptAction(path, body, okMsg) {
         if (okMsg) PG.toast(okMsg, 4000);
         if (r && r.reason) PG.toast(r.reason, 5000);
         await pollPatches();
-        await ptRefreshCarrier();   // DRIFT/NEEDS REBUILD must not outlive
+        ptRefreshCarrierSoon();     // DRIFT/NEEDS REBUILD must not outlive
     } catch (e) {                  // the action that resolved them
         PG.toast(ptMsg('uplift.patches.action_fail', 'Patch action failed') +
               ': ' + D.errText(e), 6000);
@@ -229,18 +253,29 @@ async function ptAction(path, body, okMsg) {
 
 // Enable/promote with safeguard support: on HTTP 409 the backend lists the
 // codes that need an explicit approval — we do NOT silently retry.
-async function ptEnableWithApproval(p, approve) {
+async function ptEnableWithApproval(p, approve, allowConflict) {
     const done = await ptTurn(ptPressed());
     try {
         const body = { id: p.id };
         if (approve) body.approve = approve;
-        const r = await ptApi('enable', body);
+        if (allowConflict) body.allow_conflict = true;
+        let r = await ptApi('enable', body);
+        if (r && r.conflicts) {
+            if (!ptConflictConfirm(r)) {
+                PG.toast(ptMsg('uplift.patches.conflict_kept',
+                    'Nothing changed - the two patches collide'), 5000);
+                await pollPatches();
+                return;
+            }
+            body.allow_conflict = true;
+            r = await ptApi('enable', body);
+        }
         PG.toast(approve
             ? ptMsg('uplift.patches.approved_codes', 'approved: {codes}')
                   .replace('{codes}', (r.approved || []).join(', ') || approve)
             : enabledToast(p), 4000);
         await pollPatches();
-        await ptRefreshCarrier();   // an enabled build patch changes what the
+        ptRefreshCarrierSoon();     // an enabled build patch changes what the
     } catch (e) {                  // branch must carry — re-judge drift now
         PG.toast(ptMsg('uplift.patches.approve_fail', 'Approval failed') +
               ': ' + D.errText(e), 6000);
@@ -254,37 +289,92 @@ async function ptEnableWithApproval(p, approve) {
    used tree server-side; a held safeguard comes back 409 (err.status from
    the fetchJson kit) — the checkbox visibly reverts (re-render from the
    server truth) and the row's details OPEN with the approval buttons:
-   the operator never hunts for where to approve. */
+   the operator never hunts for where to approve.
+   PATCH-UI-1: the click is a CHOICE kept in PT_PENDING until the server
+   confirms it. Every redraw paints the choice with the pending look (a
+   queued click no longer jumps back to the old state when another
+   action's redraw lands), and a second click on a row whose round is
+   still queued or running only updates the choice: the round sends the
+   newest one, and runs again if the choice changed while it was in
+   flight. PATCH-UI-3: a collision with another enabled patch comes back
+   as {ok: false, conflicts} before anything is written; the user decides
+   in a confirm dialog. */
+const PT_PENDING = new Map();     // id -> {runtime, dev}: chosen, unconfirmed
+const PT_PENDING_AUTO = new Map();  // id -> bool
+const PT_ROUND = new Set();       // ids with a targets round queued/running
+function ptConflictConfirm(r) {
+    return confirm(ptMsg('uplift.patches.conflict_confirm',
+        '{reason}.\n\nOK = switch it on anyway: the patch that applies second fails at the next restart or Build (Manage > Apply priority sets which one applies first). Cancel = leave it as it was.')
+        .replace('{reason}', r.reason || ''));
+}
 async function ptSetTargets(p, runtime, dev, approve) {
+    PT_PENDING.set(p.id, { runtime: !!runtime, dev: !!dev });
+    ptPaintPending(p.id);
+    if (PT_ROUND.has(p.id) && !approve) return;   // the queued round sends it
+    PT_ROUND.add(p.id);
     const done = await ptTurn(ptPressed());
+    let allowConflict = !!(approve && PT_PENDING_TARGETS
+        && PT_PENDING_TARGETS.id === p.id && PT_PENDING_TARGETS.allowConflict);
     try {
-        const body = { id: p.id, runtime: !!runtime, dev: !!dev };
-        if (approve) body.approve = approve;
-        const r = await ptApi('targets', body);
-        PT_PENDING_TARGETS = null;
-        if (r && r.ok && !(r.unchanged && !r.scope)) {
-            PG.toast(r.note ? r.note : targetsToast(r.scope, runtime, dev), 4500);
+        for (;;) {
+            const want = PT_PENDING.get(p.id);
+            if (!want) break;
+            const body = { id: p.id, runtime: want.runtime, dev: want.dev };
+            if (approve) body.approve = approve;
+            if (allowConflict) body.allow_conflict = true;
+            let r;
+            try {
+                r = await ptApi('targets', body);
+            } catch (e) {
+                PT_PENDING.delete(p.id);
+                const held = (e && e.status === 409)
+                    || /needs approval/i.test(D.errText(e));
+                if (held) {
+                    PT_PENDING_TARGETS = { id: p.id, runtime: want.runtime,
+                                           dev: want.dev, allowConflict };
+                    PT_OPEN_DETAILS = p.id;   // approvals must land in front of the eyes
+                    PG.toast(ptMsg('uplift.patches.targets_hold',
+                        'Safeguards flagged this change - approve it in the details row below'), 6000);
+                } else {
+                    PG.toast(ptMsg('uplift.patches.targets_fail',
+                        'Target change failed') + ': '
+                        + D.errText(e), 6000);
+                }
+                break;
+            }
+            if (r && r.conflicts) {
+                if (ptConflictConfirm(r)) { allowConflict = true; continue; }
+                PT_PENDING.delete(p.id);
+                PG.toast(ptMsg('uplift.patches.conflict_kept',
+                    'Nothing changed - the two patches collide'), 5000);
+                break;
+            }
+            PT_PENDING_TARGETS = null;
+            if (PT_PENDING.get(p.id) === want) {
+                PT_PENDING.delete(p.id);
+                if (r && r.ok && !(r.unchanged && !r.scope)) {
+                    PG.toast(r.note ? r.note : targetsToast(r.scope, want.runtime, want.dev), 4500);
+                }
+                break;
+            }
+            // the choice changed while this one was in flight: a new
+            // question, so a previous yes to a collision does not carry over
+            approve = null;
+            allowConflict = false;
         }
-        await pollPatches();
-        await ptRefreshCarrier();
-    } catch (e) {
-        const held = (e && e.status === 409)
-            || /needs approval/i.test(D.errText(e));
-        if (held) {
-            PT_PENDING_TARGETS = { id: p.id, runtime: !!runtime,
-                                   dev: !!dev };
-            PT_OPEN_DETAILS = p.id;   // approvals must land in front of the eyes
-            PG.toast(ptMsg('uplift.patches.targets_hold',
-                'Safeguards flagged this change - approve it in the details row below'), 6000);
-        } else {
-            PG.toast(ptMsg('uplift.patches.targets_fail',
-                'Target change failed') + ': '
-                + D.errText(e), 6000);
-        }
-        renderPatches();   // checkboxes revert to the server's truth
     } finally {
+        PT_ROUND.delete(p.id);
+        await pollPatches();   // the boxes show the server's truth again
+        ptRefreshCarrierSoon();
         done();
     }
+}
+// repaint one row's boxes from the pending choice without a full redraw
+function ptPaintPending(id) {
+    const list = $('pt-list');
+    if (!list || !list.children) return;
+    const entry = [...list.children].find(c => c.dataset && c.dataset.pid === id);
+    if (entry && entry._ptBoxes) entry._ptBoxes(true);
 }
 
 function targetsToast(scope, runtime, dev) {
@@ -616,13 +706,11 @@ function patchRow(p, view) {
     // manifest (was dialog-only; the user asked for it as a column)
     const vcb = document.createElement('input');
     vcb.type = 'checkbox';
-    vcb.checked = !!(sf.runtime && sf.runtime.checked);
     vcb.title = ptMsg('uplift.patches.box_vanilla_title',
         'runs in the server (vanilla + omlx-dev); applies at the next '
         + 'restart; unchecking restores the original files');
     const dcb = document.createElement('input');
     dcb.type = 'checkbox';
-    dcb.checked = !!(sf.build && sf.build.checked);
     dcb.title = ptMsg('uplift.patches.box_dev_title',
         'Compiled into omlx-dev - takes effect on the next Build');
     // the pair posts together so (0,0) can disable in ONE act; the promise
@@ -633,11 +721,12 @@ function patchRow(p, view) {
     };
     const acb = document.createElement('input');
     acb.type = 'checkbox';
-    acb.checked = !!p.auto_update;
     acb.title = ptMsg('uplift.patches.box_auto_title',
         'Auto-update: new verified versions apply automatically (saved on the server). Pinned targets stay on their pinned version.');
     acb.onchange = async () => {
         const want = acb.checked;
+        PT_PENDING_AUTO.set(p.id, want);
+        paintBoxes();
         const done = await ptTurn(acb);
         try {
             const r = await ptApi('auto', { id: p.id, enabled: want });
@@ -653,13 +742,17 @@ function patchRow(p, view) {
                 PG.toast(ptMsg('uplift.patches.auto_off',
                     'Auto-update OFF - updates wait for you'), 4500);
             }
+            if (PT_PENDING_AUTO.get(p.id) === want) PT_PENDING_AUTO.delete(p.id);
             await pollPatches();
         } catch (e) {
             PG.toast(ptMsg('uplift.patches.auto_fail',
                 'Auto-update change failed') + ': '
                 + D.errText(e), 5000);
-            acb.checked = !want;
+            if (PT_PENDING_AUTO.get(p.id) === want) PT_PENDING_AUTO.delete(p.id);
+            await pollPatches();
         } finally {
+            if (PT_PENDING_AUTO.get(p.id) === want) PT_PENDING_AUTO.delete(p.id);
+            paintBoxes();
             done();
         }
     };
@@ -675,6 +768,24 @@ function patchRow(p, view) {
     acell.className = 'pt-c-auto';
     acell.append(acb);
     row.append(fill, dcell, vcell, acell);
+    // PATCH-UI-1: the boxes show the server truth, or the user's pending
+    // choice with the pending look until the server confirms it
+    function paintBoxes() {
+        const pend = PT_PENDING.get(p.id);
+        const pa = PT_PENDING_AUTO.get(p.id);
+        vcb.checked = pend ? pend.runtime : !!(sf.runtime && sf.runtime.checked);
+        dcb.checked = pend ? pend.dev : !!(sf.build && sf.build.checked);
+        acb.checked = pa !== undefined ? pa : !!p.auto_update;
+        const tip = ptMsg('uplift.patches.pending_title',
+            'Saving - waiting for the server to confirm');
+        for (const [cell, on] of [[vcell, !!pend], [dcell, !!pend], [acell, pa !== undefined]]) {
+            cell.classList.toggle('pt-pending', on);
+            cell.setAttribute('aria-busy', on ? 'true' : 'false');
+            cell.title = on ? tip : '';
+        }
+    }
+    paintBoxes();
+    entry._ptBoxes = paintBoxes;
 
     // 7) MANAGE dialog
     const mg = document.createElement('button');

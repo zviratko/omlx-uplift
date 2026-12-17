@@ -173,6 +173,40 @@ async def patches_curated_adopt(req: PatchIdRequest,
 class PatchApproveRequest(BaseModel):
     id: str
     approve: Optional[str] = None    # "once" | "always" (safeguard codes)
+    allow_conflict: bool = False     # PATCH-UI-3: enable despite a collision
+
+
+def _conflict_hold(store, patch_id: str, surfaces_of, tree_root: str):
+    """PATCH-UI-3: the pre-check answer, or None when nothing collides.
+    surfaces_of(patch) -> the surfaces to check. Answered as 200
+    {ok: False, conflicts, reason} - a question for the user, not an
+    error - and NOTHING is written. Advisory: any failure here (no tree,
+    an odd store) skips the check; the restart/Build still reports a real
+    collision."""
+    from .. import patch_conflicts
+
+    try:
+        p = store.find(store.load(), patch_id)
+        if p is None:
+            return None
+        surfaces = surfaces_of(p)
+        if not surfaces:
+            return None
+        cs = patch_conflicts.find_conflicts(store, patch_id, surfaces,
+                                            tree_root)
+    except Exception:                      # noqa: BLE001 - advisory check
+        return None
+    if not cs:
+        return None
+    return {"ok": False, "conflicts": cs,
+            "reason": patch_conflicts.describe(patch_id, cs)}
+
+
+def _tree_root_or_empty() -> str:
+    try:
+        return _patch_tree_root()
+    except HTTPException:
+        return ""
 
 
 class PatchVersionRequest(BaseModel):
@@ -183,12 +217,24 @@ class PatchVersionRequest(BaseModel):
 @api_router.post("/patches/enable")
 async def patches_enable(req: PatchApproveRequest,
                          is_admin: bool = Depends(require_admin)):
-    from .. import patchsource
+    from .. import patchsource, patch_conflicts
 
-    res = await asyncio.to_thread(
-        _serial,
-        patchsource.set_enabled, patch_store(), req.id, True,
-        approve=req.approve)
+    def _enable():
+        store = patch_store()
+        if not req.allow_conflict:
+            hold = _conflict_hold(
+                store, req.id,
+                lambda p: (set() if p.get("enabled")
+                           else patch_conflicts.scope_surfaces(p)),
+                _tree_root_or_empty())
+            if hold:
+                return hold
+        return patchsource.set_enabled(store, req.id, True,
+                                       approve=req.approve)
+
+    res = await asyncio.to_thread(_serial, _enable)
+    if res.get("conflicts"):
+        return res
     if not res.get("ok"):
         raise HTTPException(status_code=409 if res.get("requires_approval")
                             else 422, detail=res.get("reason"))
@@ -212,6 +258,7 @@ class PatchTargetsRequest(BaseModel):
     runtime: bool                  # VANILLA checkbox (keg overlay)
     dev: bool                      # DEV checkbox (uplift-dev branch)
     approve: Optional[str] = None  # "once" | "always" (safeguard codes)
+    allow_conflict: bool = False   # PATCH-UI-3: select despite a collision
 
 
 @api_router.post("/patches/targets")
@@ -221,12 +268,26 @@ async def patches_targets(req: PatchTargetsRequest,
     enable together ((0,0) disables, keeping the last scope). A widening
     re-gates the newly used tree first; a held safeguard answers 409 with
     the codes, exactly like enable."""
-    from .. import patchsource
+    from .. import patchsource, patch_conflicts
 
-    res = await asyncio.to_thread(
-        _serial,
-        patchsource.set_targets, patch_store(), req.id,
-        req.runtime, req.dev, req.approve, _patch_tree_root())
+    tree_root = _patch_tree_root()
+
+    def _targets():
+        store = patch_store()
+        if not req.allow_conflict and (req.runtime or req.dev):
+            hold = _conflict_hold(
+                store, req.id,
+                lambda p: patch_conflicts.newly_used_surfaces(
+                    p, req.runtime, req.dev),
+                tree_root)
+            if hold:
+                return hold
+        return patchsource.set_targets(store, req.id, req.runtime, req.dev,
+                                       req.approve, tree_root)
+
+    res = await asyncio.to_thread(_serial, _targets)
+    if res.get("conflicts"):
+        return res
     if not res.get("ok"):
         raise HTTPException(status_code=409 if res.get("requires_approval")
                             else 422, detail=res.get("reason"))
