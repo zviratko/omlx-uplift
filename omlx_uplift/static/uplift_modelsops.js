@@ -178,6 +178,12 @@ function renderQuantizer() {
         helpersList.className = 'qz-helpers-list';
         rowHelpers.append(helpersT, helpersH, helpersList);
         rowEnhOnly.append(rowHelpers);
+        // oQh only: the classic time warning (models.oq.precision_oqh_time_warning)
+        const rowOqhWarn = document.createElement('small');
+        rowOqhWarn.className = 'warn-text'; rowOqhWarn.hidden = true;
+        rowOqhWarn.textContent = C.tf('models.oq.precision_oqh_time_warning',
+            'oQh can take hours to days, about 20 hours for Qwen3.8-Flash-Next on an M3 Ultra 512GB. CUDA helpers make it faster.');
+        rowEnhOnly.append(rowOqhWarn);
         const helpers = { rows: [], picked: new Set() };
         const cbReuse = document.createElement('input'); cbReuse.type = 'checkbox'; cbReuse.checked = true;
         qzField(rowEnhOnly, 'Reuse imatrix cache', cbReuse,
@@ -507,6 +513,7 @@ function renderQuantizer() {
         cbText.onchange = updateConditional;
         function onPrecision() {
             rowEnhOnly.hidden = selPrec.value === 'oq';
+            rowOqhWarn.hidden = selPrec.value !== 'oqh';
             setPrecHint();
             refreshLevelLabels();     // oQ4 / oQ4e / oQ4h, like the classic page
             paintHelpers();
