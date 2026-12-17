@@ -255,6 +255,26 @@ css: |-
   header.top .logo .dot { background: #ffff00; border-radius: 0; }
   header.top .logo .dot.bad { background: #ff0000; }
   header.top .tabs a:hover, header.top .dd-btn:hover { color: #ffffff; }
+  /* The theme menu rides the black band. Paint it with DIRECT values, not
+     through the re-tokened vars above: during a hover-preview sheet swap the
+     plate and the ink can come from different skins, and the menu lands
+     white-on-white - it "disappears (you can still click it)" (user
+     2026-12-17). */
+  header.top .dd-menu { background: #000; border-color: #ffffff; }
+  header.top .dd-menu a { color: #ffffff; border-bottom-color: #d7d7d7; }
+  header.top .dd-menu a:hover, header.top .dd-menu a.active { background: #ffffff; color: #000; }
+  header.top .dd-menu .skin-sep { border-bottom-color: #d7d7d7; }
+  /* BUILD-1 fit: the engine keeps the logo's line 1 inside a 240px band.
+     The 14px pixel wordmark plus the status dot already take ~135px of it,
+     so the default 140px build-stamp cap overflows and the stamp wraps onto
+     its own line - the logo box grows and the absolutely-placed title art
+     lands over the tagline (user 2026-12-17: "doesn't properly draw when
+     already switched to it"). A 96px cap fits the band; the ellipsis
+     absorbs the stamp. The vanilla-base line under it would collide with
+     the tabs strip here, so this skin hides it: the stamp's tooltip and
+     the patches page still carry the build truth. */
+  header.top .logo .logo-build .lb-main { max-width: 96px; }
+  header.top .logo .logo-build .logo-base { display: none; }
   /* The title flashes between two words like MANIC / MINER on the
      loading screen (user 2026-12-16, pointing at that screen): big block
      letters, each in its own colour and at its own height, OMLX and DEV
