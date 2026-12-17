@@ -1,8 +1,0 @@
-{
-  "description": "Faster Qwen4 speculative decoding: wide deferred GDN verify (up to 1024 rows), sparse QSA rank-3 decode gather, and a ContextCopy cursor with batch (B>1) turbo. Edit-style requests that copy long runs of context verify many drafted tokens at once. Changes greedy output: verify windows of 6 or more rows are not row-exact, so free-prose output can split from the old output after about 10 tokens (measured accuracy-neutral on GSM8K + MMLU-Pro, see qwen4-wide-verify-ctxcopy.md). Vendored: upstream PR jundot/omlx#6161 does not apply on upstream main d1fe085c (conflict in omlx/patches/mlx_lm_mtp/batch_policy.py against the new depth-window probe), so this diff is the PR rebased onto d1fe085c, plus two uplift fixes: the batch depth probe no longer crashes the engine loop when the PR skips timing a draft depth (see qwen4-wide-verify-ctxcopy.md), and a batched commit where rows accept different draft counts no longer crashes the engine loop on the generic GDN verify path. Switch the source back to the PR when its author rebases it.",
-  "source": {
-    "kind": "file"
-  },
-  "reversal": false,
-  "scope": "dev"
-}
