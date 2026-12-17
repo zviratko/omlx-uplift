@@ -190,34 +190,33 @@ test('activeRequests: generating and prefilling rows of every model count', () =
     assert.equal(C.activeRequests([null, {}]), 0);
 });
 
-test('loadTarget: the level follows the request count, live tokens alone give 1', () => {
-    assert.equal(C.loadTarget(0, false), 0);
-    assert.equal(C.loadTarget(0, true), 1, 'a request shorter than one snapshot');
-    assert.equal(C.loadTarget(1, false), 2);
-    assert.equal(C.loadTarget(2, true), 3);
-    assert.equal(C.loadTarget(3, false), 4);
-    assert.equal(C.loadTarget(9, false), 4);
-    assert.equal(C.loadTarget(NaN, false), 0);
-});
-
-test('loadHold: rises at once, falls only after the hold time', () => {
+test('loadAvg: one request that keeps the server busy climbs to 4, idle winds down', () => {
     const t0 = 1e12;
-    let st = C.loadHold(null, 3, t0);
-    assert.equal(st.level, 3);
-    st = C.loadHold(st, 0, t0 + 500);
-    assert.equal(st.level, 3, 'a gap between requests keeps the level');
-    st = C.loadHold(st, 2, t0 + 1000);
-    assert.equal(st.level, 3);
-    st = C.loadHold(st, 3, t0 + 1500);
-    assert.equal(st.lowSince, null, 'a rise resets the hold');
-    st = C.loadHold(st, 0, t0 + 2000);
-    st = C.loadHold(st, 0, t0 + 2000 + C.LOAD_FALL_MS - 1);
-    assert.equal(st.level, 3);
-    st = C.loadHold(st, 0, t0 + 2000 + C.LOAD_FALL_MS);
+    let st = C.loadAvg(null, false, t0);
     assert.equal(st.level, 0);
+    st = C.loadAvg(st, true, t0 + 500);
+    assert.equal(st.level, 1, 'busy now is at least 1');
+    const run = (busy, ms) => { for (let t = 500; t <= ms; t += 500) st = C.loadAvg(st, busy, st.t + 500); };
+    run(true, 10000);
+    assert.equal(st.level, 2, '~10 s busy');
+    run(true, 20000);
+    assert.equal(st.level, 4, '~30 s busy: flat out with one request');
+    run(false, 2000);
+    assert.ok(st.level >= 3, 'a short gap between requests barely moves it');
+    run(false, 60000);
+    assert.equal(st.level, 0, 'a minute of idle is idle');
 });
 
-test('the board writes data-load from the request count, nothing long-term kept', () => {
+test('loadAvg: half busy sits in the middle, a hidden tab gap counts as 5 s', () => {
+    const t0 = 1e12;
+    let st = C.loadAvg(null, false, t0);
+    for (let i = 0; i < 400; i++) st = C.loadAvg(st, i % 2 === 0, st.t + 500);
+    assert.ok(st.level === 2 || st.level === 3, 'level ' + st.level);
+    const st2 = C.loadAvg({ avg: 0, t: t0, level: 0 }, true, t0 + 3600 * 1000);
+    assert.ok(st2.avg < 0.25, 'a long gap does not jump to flat out');
+});
+
+test('the board writes data-load from the busy share, nothing long-term kept', () => {
     const src = fs.readFileSync(path.join(STATIC, 'uplift.js'), 'utf8');
     assert.match(src, /const snapTxt = recordThroughputSample\(s\);\n\s*if \(!liveFeedOpen\(\)\) loadLive = false;\n\s*updateLoadLevel\(s\);\n\s*if \(paintLiveRates\(\)\) return;/);
     assert.match(src, /loadLive = C\.liveRateNow\(g, LOAD_SPAN_MS\) > 0 \|\| C\.liveRateNow\(p, LOAD_SPAN_MS\) > 0;/);

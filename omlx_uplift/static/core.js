@@ -551,14 +551,15 @@ function resolveTheme(prefs, opts) {
 }
 /* LOAD-1 (user 2026-12-16, MAGI "like the angel x magi invasion battle"):
    a skin hook for how much the server works right now, html[data-load]
-   0 (idle) .. 4. LOAD-3 (user 2026-12-17): the level counts requests in
-   flight, not a rate against a remembered best - a best rate made a big
-   model read as light work after a small fast one, and nothing long-term
-   is kept. 0 = idle, 1 = tokens moved but no request row seen (a request
-   shorter than one stats snapshot), 2 = one request, 3 = two, 4 = three
-   or more. Prefilling and generating rows both count; queued rows do not.
-   Pure functions: the caller keeps the hold state. */
-const LOAD_FALL_MS = 3000;
+   0 (idle) .. 4. LOAD-4 (user 2026-12-17: "like load average, but don't
+   overcomplicate it"): the level is the share of recent time the server
+   was busy (any request in flight, or tokens moving), an exponential
+   average with a LOAD_TAU_MS time constant. One request that keeps the
+   server busy climbs to 4 in about half a minute; when nothing runs the
+   level winds down the same way. Nothing is stored across reloads.
+   Pure functions: the caller keeps the state. */
+const LOAD_TAU_MS = 20000;
+const LOAD_MAX_STEP_MS = 5000;   // a hidden tab's long gap counts as 5 s
 function activeRequests(models) {
     let n = 0;
     for (const m of (Array.isArray(models) ? models : [])) {
@@ -568,19 +569,14 @@ function activeRequests(models) {
     }
     return n;
 }
-function loadTarget(active, live) {
-    const n = Number.isFinite(active) && active > 0 ? Math.floor(active) : 0;
-    return n >= 3 ? 4 : n === 2 ? 3 : n === 1 ? 2 : live ? 1 : 0;
-}
-// Hysteresis: a higher level applies at once; a lower one only after the
-// target stayed lower for LOAD_FALL_MS, so the gap between two requests
-// does not drop the level. state = {level, lowSince} or null.
-function loadHold(state, target, now) {
-    const lv = state && Number.isFinite(state.level) ? state.level : 0;
-    if (target >= lv) return { level: target, lowSince: null };
-    const since = state && Number.isFinite(state.lowSince) ? state.lowSince : now;
-    if (now - since >= LOAD_FALL_MS) return { level: target, lowSince: null };
-    return { level: lv, lowSince: since };
+// state = {avg, t, level} or null; busy = is the server working now
+function loadAvg(state, busy, now) {
+    const prev = state && Number.isFinite(state.avg) ? state.avg : 0;
+    const dt = state && Number.isFinite(state.t) ? Math.min(Math.max(0, now - state.t), LOAD_MAX_STEP_MS) : 0;
+    const avg = prev + ((busy ? 1 : 0) - prev) * (1 - Math.exp(-dt / LOAD_TAU_MS));
+    const level = avg >= 0.75 ? 4 : avg >= 0.5 ? 3 : avg >= 0.25 ? 2
+        : (busy || avg >= 0.05) ? 1 : 0;
+    return { avg, t: now, level };
 }
 /* SHORT-REQ-1 (user 2026-12-16): live-rate maths over a livefeed column
    ({ts: [ms...], v: [...]}, server clock, change-driven: a value holds
@@ -833,7 +829,7 @@ return { num, r, normalize, modelState, appendSample, pruneOlderThan, eventsBetw
          setLocale, getLocale, t, tf,
          PREFS_KEY, SKIN_DIR_KEY, PREFS_DEFAULTS, THEMES, SKIN_NAME_RE, loadPrefs, savePrefs,
          NIGHT_SKIN, DAY_SKIN, ENHANCED_SKIN, PICKER_SKINS, RETIRED_THEMES, SEASON_SKIN, seasonKey, seasonForced, skinBase, resolveTheme,
-         LOAD_FALL_MS, activeRequests, loadTarget, loadHold, liveMeanNonZero, liveRateNow, liveIntegral,
+         LOAD_TAU_MS, activeRequests, loadAvg, liveMeanNonZero, liveRateNow, liveIntegral,
          liveRateWhileBusy,
          LAYOUT_KEY, LAYOUT_DEFAULTS, LAYOUT_WINDOWS, LAYOUT_INTERVALS, LAYOUT_PERCENTILES, LAYOUT_SMOOTHES,
          EXPLORE_METRICS, EXPLORE_KEYS, metricBlockId, blockMetricKey, loadLayout, saveLayout, clampSpan,

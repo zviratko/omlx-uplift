@@ -2340,11 +2340,11 @@ const counters = {};
    uplift's mirror of the classic Active/Waiting footer. */
 const AVG5_WINDOW_MS = 5 * 60 * 1000;
 const avg5Samples = [];
-/* LOAD-3 (user 2026-12-17: "i wouldn't track anything long term"):
-   html[data-load] 0..4 for skins = the number of requests in flight
-   (C.loadTarget), held by C.loadHold so a gap between requests does not
-   flicker. Nothing is stored; the old LOAD-1/LOAD-2 peak keys are removed
-   from localStorage once. The attribute is written only when it changes. */
+/* LOAD-4: html[data-load] 0..4 for skins = the busy share of recent time
+   (C.loadAvg). Busy = a request in flight in the latest snapshot or tokens
+   moving in the live columns. Nothing is stored; the old LOAD-1/LOAD-2
+   peak keys are removed from localStorage once. The attribute is written
+   only when it changes. */
 const LOAD_SNAP_FRESH_MS = 12000;   // a dead poll must not pin the level on
 const loadSnap = { active: 0, at: 0 };
 let loadLive = false, loadState = null;
@@ -2355,7 +2355,7 @@ try {
 function setLoadLevel() {
     const now = Date.now();
     const active = now - loadSnap.at < LOAD_SNAP_FRESH_MS ? loadSnap.active : 0;
-    loadState = C.loadHold(loadState, C.loadTarget(active, loadLive), now);
+    loadState = C.loadAvg(loadState, active > 0 || loadLive, now);
     const de = document.documentElement;
     if (de.dataset.load !== String(loadState.level)) de.dataset.load = String(loadState.level);
 }
