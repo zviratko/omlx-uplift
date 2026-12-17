@@ -66,7 +66,7 @@ tokens:              # light (user 2026-12-16: "make it light"). Round 3
   gs-tab-ink: "#000000"  # black on the magenta slab (4.9:1)
   radius: "0px"
 icons:
-  miner.png: "iVBORw0KGgoAAAANSUhEUgAAACAAAAAQCAYAAAB3AH1ZAAAAYElEQVR42s2VMQ4AIAgD+f+n66IbRmhFvNUUmkLQLAAmRkLp4fBM39rci40poOr7U1AjlEfQtv1fJIAN7AKm9DhQagBByg3sZpg1kNWV3gG6uXLVpOYnU09+Qe/tVq3FACY5OeM6qQ2hAAAAAElFTkSuQmCC"
+  miner.png: "iVBORw0KGgoAAAANSUhEUgAAABAAAAAgCAYAAAAbifjMAAAAh0lEQVR42u1Uyw6AMAhbif//y3jRhCw8ils8GLlCu1IYYxChV3i5IwMx5MKCAYAmsMURMCXw1EQtySCjUtJ2v1RggRkJPQXag+w1Lyfd5ZlrhHU8mgI6cj2S0sQZNBMjAmdAmxO2hRu0fSP/e/D9e2BlL3vweApLBKqqlfvofqb3xrjVxEzFCXTTm+gb0++NAAAAAElFTkSuQmCC"
   title-dev.png: "iVBORw0KGgoAAAANSUhEUgAAABkAAAAQCAYAAADj5tSrAAAAeElEQVR42t2TgQqAIAxE/f+fXhhMTW+3Q8IgadhC9rxdK+XoMrMW2dH72QGAvBKfxf07htQrxjmB9MLje6zEC8/AVMm683atAOIJa9ccuZLQYAxRFcig/63BsRb7xRJDkXE0V6bZ81DF25DjSqAafTawJ8pQffpnXkgz1SswPK8rAAAAAElFTkSuQmCC"
   title-uplift.png: "iVBORw0KGgoAAAANSUhEUgAAACUAAAAQCAYAAACRKbYdAAAAlUlEQVR42u2UgQqAIAxE/f+fXhiYOr3tTDOCVqM0Yc/rXAifDBG50lt63juAOuNIWMOk+T5U3JI1XgaVQcp3XCyBzAERSrVPu+A8kOEp6/fpXK8UNHQfilXoMbA/oJ/IPoU8hXzQXNVHvXigT3lNVG1NBNUzJ0so4vQxUK5iQ1DE6RtVaisU8tQ9pbTpiD6lc08nfzEOlkob89zxL9oAAAAASUVORK5CYII="
 fonts:
@@ -333,27 +333,30 @@ css: |-
 
   /* ---- the miner walks the top row of the band ----
      A 16x16 sprite redrawn as the Manic Miner figure (see the
-     crate head): bare head, no tools, one ink, two frames. He
-     walks BEHIND the chips (z-index -1 inside the header's own stacking
-     context), so he shows in the gaps, and he walks faster the harder the
-     server works. Motion off: he stands still in the gap before the icons.
-     He moves by `left` in small steps (Spectrum-style), NOT by transform:
-     a transform animation gives him a compositor layer, and Chrome then
-     assumes he overlaps every chip painted over him and splits the chips
-     into extra layers; at the header's half-pixel position a layer edge
-     cut off random chips' bottom borders after a reload (user 2026-12-16,
-     only on this skin). A stepped `left` repaints a small spot instead. */
+     crate head): bare head, no tools, one ink, two frames stacked in one
+     image. He walks BEHIND the chips (z-index -1 inside the header's own
+     stacking context), so he shows in the gaps, and he walks faster the
+     harder the server works. Motion off: he stands still in the gap before
+     the icons.
+     The strip is exactly as wide as the header and he moves INSIDE it by
+     background-position (the walk on x, the two frames on y), so nothing
+     sticks out past the header and the header needs no overflow clip.
+     Safari clipped the drop-down menus at the header's bottom edge when
+     the header had overflow-x: clip (user 2026-12-17). No transform
+     either: a transform animation gives him a compositor layer, and Chrome
+     then split the chips painted over him into extra layers that cut off
+     random chips' bottom borders (user 2026-12-16). */
   header.top::after {
     content: ""; position: absolute; z-index: -1; pointer-events: none;
-    left: 62vw; top: 8px; width: 24px; height: 24px;
-    background: url('res/icons/miner.png') 0 0 / 48px 24px no-repeat;
+    left: 0; right: 0; top: 8px; height: 24px;
+    background: url('res/icons/miner.png') 62vw 0 / 24px 48px no-repeat;
     image-rendering: pixelated;
   }
   @keyframes zx-miner-walk {
-    from { left: -30px; }
-    to   { left: calc(100vw + 30px); }
+    from { background-position-x: -30px; }
+    to   { background-position-x: calc(100vw + 30px); }
   }
-  @keyframes zx-miner-step { to { background-position: -48px 0; } }
+  @keyframes zx-miner-step { to { background-position-y: -48px; } }
   :root:not([data-motion="off"]) header.top::after {
     /* 500 steps: about 3px a step at 1500px, 12.5 steps a second at idle */
     animation: zx-miner-walk 40s steps(500) infinite, zx-miner-step .5s steps(2) infinite;
@@ -361,7 +364,6 @@ css: |-
   :root:not([data-motion="off"])[data-load="2"] header.top::after { animation-duration: 26s, .36s; }
   :root:not([data-motion="off"])[data-load="3"] header.top::after { animation-duration: 16s, .26s; }
   :root:not([data-motion="off"])[data-load="4"] header.top::after { animation-duration: 10s, .18s; }
-  header.top { overflow-x: clip; }   /* he walks out past the right edge */
   /* the chips get black paper, so he passes BEHIND them, not over their text */
   header.top .chip, header.top .icon-btn { background: #000; }
 

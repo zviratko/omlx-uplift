@@ -274,25 +274,25 @@ css: |-
   :root #grid .card:hover h2::before { background-image: url('res/icons/lamps-consensus.svg'); }
 
   /* deliberation ticker in the header's bottom margin, under the tagline.
-     The strip is 520px wider than the header; overflow-x: clip (x only, so
-     the header's drop-down menus still hang free) keeps that extra width
-     from becoming horizontal page scroll. */
-  header.top { overflow-x: clip; }
+     The strip is exactly as wide as the header and the text scrolls by
+     background-position, so nothing sticks out and the header needs no
+     overflow clip (Safari clipped the drop-down menus at the header's
+     bottom edge with overflow-x: clip, user 2026-12-17). */
   header.top::after {
-      content: ""; position: absolute; left: 0; bottom: -14px; height: 12px;
-      width: calc(100% + 520px); pointer-events: none; opacity: .75;
+      content: ""; position: absolute; left: 0; right: 0; bottom: -14px; height: 12px;
+      pointer-events: none; opacity: .75;
       background: url('res/icons/ticker.svg') 0 0 / 520px 12px repeat-x;
   }
   :root:not([data-motion="off"]) header.top::after { animation: magi-tick 26s linear infinite; }
-  @keyframes magi-tick { to { transform: translateX(-520px); } }
+  @keyframes magi-tick { to { background-position-x: -520px; } }
   header.top:has(#status-dot.bad)::after {
-      width: calc(100% + 528px); opacity: 1;
+      opacity: 1;
       background: url('res/icons/emergency.svg') 0 0 / 528px 12px repeat-x;
   }
   :root:not([data-motion="off"]) header.top:has(#status-dot.bad)::after {
       animation: magi-tick-e 5s linear infinite;
   }
-  @keyframes magi-tick-e { to { transform: translateX(-528px); } }
+  @keyframes magi-tick-e { to { background-position-x: -528px; } }
 
   /* ---- LOAD-1: the Angel attacks with the server load ----
      html[data-load] 0..4 (how busy the server was lately).
@@ -329,7 +329,7 @@ css: |-
   :root:not([data-motion="off"])[data-load="0"] header.top::after { animation-duration: 40s; }
   :root:not([data-motion="off"])[data-load="2"] header.top::after { animation-duration: 17s; }
   html[data-load="3"] header.top::after, html[data-load="4"] header.top::after {
-      width: calc(100% + 528px); opacity: .95;
+      opacity: .95;
       background: url('res/icons/ticker-angel.svg') 0 0 / 528px 12px repeat-x;
   }
   html[data-load="4"] header.top::after { background-image: url('res/icons/ticker-angel4.svg'); }

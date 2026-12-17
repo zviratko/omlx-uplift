@@ -291,17 +291,18 @@ css: |-
   }
 
   /* the header sky: Santa crosses behind the menus (z-index -1 inside the
-     header's own stacking context), a second meteor streaks above him */
-  /* the flight ends past the right edge: clip x only (menus hang free), or
-     the page gains horizontal scroll while the sleigh leaves */
-  header.top { overflow-x: clip; }
+     header's own stacking context), a second meteor streaks above him.
+     The sleigh flies INSIDE a strip exactly as wide as the header, moved by
+     background-position, so nothing sticks out past the header and the
+     header needs no overflow clip (Safari clipped the drop-down menus at
+     the header's bottom edge with overflow-x: clip, user 2026-12-17). */
   header.top::before, header.top::after {
       content: ""; position: absolute; left: 0; top: 0; z-index: -1;
       pointer-events: none; opacity: 0;
   }
   header.top::before {
-      width: 178px; height: 32px;    /* 0.73 scale: flies in the band above the menu bar */
-      background: url('res/icons/sleigh.svg') 0 0 / 178px 32px no-repeat;
+      right: 0; height: 44px;        /* 0.73 scale: flies in the band above the menu bar */
+      background: url('res/icons/sleigh.svg') -190px 9px / 178px 32px no-repeat;
   }
   header.top::after {
       width: 110px; height: 1.5px; border-radius: 2px;
@@ -310,15 +311,15 @@ css: |-
   :root:not([data-motion="off"]) header.top::before { animation: xmas-sleigh 48s linear infinite; }
   :root:not([data-motion="off"]) header.top::after { animation: xmas-meteor-hdr 23s linear infinite; }
   @keyframes xmas-sleigh {
-      0%    { transform: translate(-190px, 9px); opacity: 0; }
+      0%    { background-position: -190px 9px; opacity: 0; }
       1%    { opacity: 1; }
-      12%   { transform: translate(calc(20vw - 190px), 5px); }
-      24%   { transform: translate(calc(40vw - 190px), 8px); }
-      36%   { transform: translate(calc(60vw - 190px), 4px); }
-      48%   { transform: translate(calc(80vw - 190px), 7px); }
+      12%   { background-position: calc(20vw - 190px) 5px; }
+      24%   { background-position: calc(40vw - 190px) 8px; }
+      36%   { background-position: calc(60vw - 190px) 4px; }
+      48%   { background-position: calc(80vw - 190px) 7px; }
       59%   { opacity: 1; }
-      60%   { transform: translate(100vw, 3px); opacity: 0; }
-      100%  { transform: translate(100vw, 3px); opacity: 0; }
+      60%   { background-position: 100vw 3px; opacity: 0; }
+      100%  { background-position: 100vw 3px; opacity: 0; }
   }
   @keyframes xmas-meteor-hdr {
       0%, 70% { transform: translate(30vw, 6px) rotate(9deg); opacity: 0; }
