@@ -36,7 +36,13 @@ const OQ_LEVELS = [2, 2.5, 2.7, 3, 3.5, 4, 5, 6, 8];
 // classic form mirrors that policy (oqAvailableLevels/oqApplyModelPolicy) —
 // the uplift port must too, or users hit a server error that reads as a bug.
 const V41_LEVELS = [2, 2.5, 2.7, 3, 4];
-const oqLevelsFor = t => (t === 'deepseek_v41' ? V41_LEVELS : OQ_LEVELS);
+// The server accepts only oQ3, oQ3.5 and oQ4 for Mistral Large 5.
+const MISTRAL_LARGE5_LEVELS = [3, 3.5, 4];
+const oqLevelsFor = t => {
+    if (t === 'deepseek_v41') return V41_LEVELS;
+    if (t === 'mistral_large5') return MISTRAL_LARGE5_LEVELS;
+    return OQ_LEVELS;
+};
 // SYNC-1 run 55 (upstream a86dcbe5 #6105): the preserve-table switch is no
 // longer DeepSeek-only - Qwen4 checkpoints carry the n-gram PLE table.
 // Mirror classic's oqSelectedModelHasNgramTable() set.

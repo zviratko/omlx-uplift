@@ -18,8 +18,14 @@ const src = fs.readFileSync(
 
 test('V4.1 level list matches the server policy', () => {
     assert.match(src, /const V41_LEVELS = \[2, 2\.5, 2\.7, 3, 4\];/);
-    assert.match(src,
-        /const oqLevelsFor = t => \(t === 'deepseek_v41' \? V41_LEVELS : OQ_LEVELS\);/);
+    assert.match(src, /if \(t === 'deepseek_v41'\) return V41_LEVELS;/);
+});
+
+/* SYNC-1 2026-12-18: upstream refuses Mistral Large 5 below oQ3 and above
+   oQ4. The uplift quantizer must not offer levels the server rejects. */
+test('Mistral Large 5 level list matches the server policy', () => {
+    assert.match(src, /const MISTRAL_LARGE5_LEVELS = \[3, 3\.5, 4\];/);
+    assert.match(src, /if \(t === 'mistral_large5'\) return MISTRAL_LARGE5_LEVELS;/);
 });
 
 test('level options are rebuilt per model type', () => {
