@@ -1,8 +1,9 @@
 # ml5-gdp-conv-state-copy: engineering notes
 
-Notes for the next agent or reviewer. The code does not read this file. The diff is
-vendored until the upstream PR to jundot/omlx exists; then repoint the manifest
-`source` to the PR and drop the copy when it merges.
+Notes for the next agent or reviewer. The code does not read this file. Upstream PR:
+https://github.com/jundot/omlx/pull/6605 (branch fix/ml5-gdp-conv-state-view, commit
+757dcf29, base 59603830). The manifest links the PR; the vendored `.diff` stays for older
+uplift versions until the PR merges, then delete it and retire the entry.
 
 ## Problem
 - `omlx/patches/mistral_large5/gdp.py` `MistralGDPAttention.__call__` stored the conv
