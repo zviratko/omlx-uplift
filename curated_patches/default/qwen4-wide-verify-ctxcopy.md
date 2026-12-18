@@ -18,7 +18,7 @@ Notes for the next agent or reviewer. The code does not read this file.
 - Head 5bb6c008 diff (17 files, +820/-149) scanned: no network, subprocess, file-write, env or eval code. Only Metal kernels, speculative-decode and scheduler logic.
 
 ## History: older vendored versions
-- Version 1 was tested tested together with nax-skinny-qmm-8bit and scheduler-inflight-prefix)
+- Version 1 was tested together with nax-skinny-qmm-8bit and scheduler-inflight-prefix.
 - Hardware and model: M5 Max 128 GB, Qwen4-35B-A3B-abliterated-oQ6h-mtp (qwen4_moe), DFlash2 block 8 (verify = 8 rows), ContextCopy on for qwen4_moe.
 - Speed, ABBA order, fans at max, temperature 0, single request (tok/s, old -> new): file edit 402 -> 1666 and 398 -> 2012, free prose 131 -> 126 (-4 %, every run), 4 parallel edits 312 -> 742 total.
 - Accuracy, 200 GSM8K + 200 MMLU-Pro, thinking off, 4 parallel: old 197/185, old rerun 199/181, new 197/181. Old vs new: 384 of 400 same answers (McNemar p=0.42). Old vs old rerun: 383 of 400 (p=0.80). The difference is inside the noise floor.
