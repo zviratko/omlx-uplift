@@ -142,6 +142,11 @@ class OmlxDev < Omlx
     "upstream moves (jundot/omlx#3074, PR #3075 closed unmerged)."
 
   depends_on "rust" => :build
+  # Mirror of the parent's #6566 line: Homebrew resets the DSL on
+  # subclassing, so the parent's conditional xcode dependency does NOT
+  # inherit and must be re-declared here (same reason as the depends_on
+  # block below).
+  depends_on xcode: :build if build.with?("custom-kernel")
   depends_on arch: :arm64
   depends_on macos: :sequoia
   depends_on "python@3.11"
