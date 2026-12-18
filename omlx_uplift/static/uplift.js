@@ -3040,7 +3040,10 @@ function renderLive(s) {
         else if (sl.state === 'queued' && now - sl.lastSeen > 15000) {
             ifLand(sl, 'done', now);
         }
-        else if (!S.reqFeedRows.has(rid) && now - sl.lastSeen > 15000) {
+        // A feed row can outlive the request when the tab was hidden and the
+        // poll response no longer carries it. The stats snapshot is the
+        // authority for liveness; after the same grace window, land DONE.
+        else if (now - sl.lastSeen > 15000) {
             ifLand(sl, 'done', now);
         }
     }
