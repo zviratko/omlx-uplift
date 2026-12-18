@@ -13,6 +13,14 @@ users never see.
 
 ## Unreleased
 
+## [4.2] - 2026-12-18
+
+- Synced with oMLX v0.8.6 release
+- The Patches page now keeps its switches in step with the server, answers clicks faster, and asks before two patches collide.
+- Skins can react to a load level based on how busy the server has been recently, so a steady stream of requests is visible even when only one runs at a time.
+
+*Verified against omlx up to v0.8.6.*
+
 ## [4.1] - 2026-12-17
 
 - more skins, more holidays, more bugs!
