@@ -356,8 +356,9 @@ Both commands accept
 .Fl -restart
 to restart the
 .Em omlx-dev
-service after a rebuild; an upgrade that skips the build leaves the running
-server alone.
+service after a rebuild; an upgrade that skips the build restarts the service
+only when omlx-uplift itself was updated after the service started, and else
+leaves the running server alone.
 .It Ic dev
 .Ic kegs
 .Op Fl -json

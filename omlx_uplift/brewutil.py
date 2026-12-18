@@ -197,6 +197,72 @@ def brew_build_cmd(flags) -> list:
     return ["brew", "install", "--skip-link", *sorted(flags), "omlx-dev"]
 
 
+def process_age_s(pid) -> int | None:
+    """Seconds since process `pid` started, from `ps -o etime=` (locale-
+    proof [[dd-]hh:]mm:ss). None when the pid is gone or the value does
+    not parse: unknown, never a false 'fresh'."""
+    try:
+        if not pid:
+            return None
+        et = subprocess.run(["ps", "-o", "etime=", "-p", str(pid)],
+                            capture_output=True, text=True,
+                            timeout=10).stdout.strip()
+        if not et:
+            return None
+        days, _, hms = et.rpartition("-")
+        bits = [int(x) for x in hms.split(":")]
+        while len(bits) < 3:
+            bits.insert(0, 0)
+        h, m, s = bits[-3:]
+        return (int(days) if days else 0) * 86400 + h * 3600 + m * 60 + s
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return None
+
+
+def launchd_pid(label: str) -> int | None:
+    """PID of a loaded launchd job in the user domain (`launchctl list
+    <label>` prints `"PID" = N;` while it runs), else None."""
+    import re
+
+    try:
+        out = subprocess.run(["launchctl", "list", label],
+                             capture_output=True, text=True,
+                             timeout=10).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    m = re.search(r'"PID"\s*=\s*(\d+)', out or "")
+    return int(m.group(1)) if m else None
+
+
+def uplift_installed_at() -> float | None:
+    """Epoch when THIS omlx-uplift install landed on disk. A brew keg
+    answers from its INSTALL_RECEIPT.json 'time' (keg dir mtime as the
+    fallback); any other install (pip, git checkout) answers with the
+    newest .py mtime of the package. None when nothing can be read."""
+    import json as _json
+
+    pkg = Path(__file__).resolve().parent
+    s = str(pkg)
+    if "/Cellar/omlx-uplift/" in s:
+        base, rest = s.split("/Cellar/omlx-uplift/", 1)
+        keg = Path(base) / "Cellar" / "omlx-uplift" / rest.split("/", 1)[0]
+        try:
+            t = _json.loads((keg / "INSTALL_RECEIPT.json").read_text()
+                            ).get("time")
+            if t:
+                return float(t)
+        except (OSError, ValueError, TypeError, AttributeError):
+            pass
+        try:
+            return keg.stat().st_mtime
+        except OSError:
+            return None
+    try:
+        return max(p.stat().st_mtime for p in pkg.rglob("*.py"))
+    except (OSError, ValueError):
+        return None
+
+
 def receipt_used_options(formula: str) -> set:
     """used_options from the formula's own INSTALL_RECEIPT.json (empty when
     not installed)."""

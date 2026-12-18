@@ -67,7 +67,7 @@ Then open **http://127.0.0.1:8001/uplift/** and create your key as in option 1. 
 ### Good to know
 
 - **After `brew upgrade omlx`** (regular oMLX): run `omlx-uplift install` again and `brew services restart omlx`. Each Homebrew upgrade installs a fresh oMLX package (a Homebrew "keg") with its own Python, so you need to reconnect Uplift. In the dev lane, `dev install` handles both for you.
-- **Updating the dev build:** run `omlx-uplift dev upgrade --restart`. It rebuilds only when upstream or your patches changed, reconnects Uplift, and restarts the service if it rebuilt.
+- **Updating the dev build:** run `omlx-uplift dev upgrade --restart`. It rebuilds only when upstream or your patches changed, reconnects Uplift, and restarts the service if it rebuilt or if omlx-uplift itself was updated since the service started.
 - **Power and temperature charts** need [macmon](https://github.com/vladkens/macmon) (`brew install macmon`). Without it, Uplift hides those charts.
 - **Voice input** requires a speech-recognition model (such as a Whisper model from Models > Downloader). Browsers only allow microphone access on `http://127.0.0.1`, `http://localhost`, or HTTPS, not on plain `http://` LAN addresses.
 - **Using the dashboard from another computer:** create an API key first. Without one, oMLX refuses network connections and listens only on `127.0.0.1`.
@@ -134,7 +134,7 @@ Every feature has a dashboard control, and the CLI gives you the same control fo
 | `omlx-uplift patch rollback ID` | Revert a patch to its previous saved version. |
 | `omlx-uplift patch disable-all` | Emergency stop: start plain oMLX next time with no patches. Run `enable-all` to undo it. |
 | `omlx-uplift dev status` | Show your dev build details: base commit, active patches, and build state. |
-| `omlx-uplift dev upgrade --restart` | Rebuild the dev build only if upstream or your patches changed, then restart it after a rebuild. |
+| `omlx-uplift dev upgrade --restart` | Rebuild the dev build only if upstream or your patches changed, then restart it after a rebuild or an omlx-uplift update. |
 | `omlx-uplift dev kegs` / `dev use SHA` | List your saved dev builds and switch to one. Run `dev rollback` to step back one build. |
 | `omlx-uplift env list` | Show environment overrides for the dev server (use `env set NAME VALUE` to change one). |
 | `omlx-uplift doctor` | Compare your installed oMLX files against the original package (read-only). |

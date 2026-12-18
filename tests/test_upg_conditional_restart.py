@@ -136,7 +136,7 @@ def test_install_never_skips(home, monkeypatch):
 
 # --- CLI wiring -----------------------------------------------------------
 
-def _cli_capture(monkeypatch, result=None):
+def _cli_capture(monkeypatch, result=None, uplift_newer=False):
     seen = {}
 
     def fake_build(**kw):
@@ -157,6 +157,8 @@ def _cli_capture(monkeypatch, result=None):
     restarts = []
     monkeypatch.setattr(cli, "_dev_restart",
                         lambda: (restarts.append(1), 0)[1])
+    monkeypatch.setattr(cli, "_uplift_restart_due",
+                        lambda: "uplift-newer" if uplift_newer else None)
     return seen, restarts
 
 
@@ -191,6 +193,74 @@ def test_cli_restart_only_after_a_real_rebuild(monkeypatch, capsys):
     seen, restarts = _cli_capture(monkeypatch, result=bad)
     assert cli.cmd_dev(["upgrade", "--restart"]) == 1
     assert restarts == []
+
+
+def test_skipped_upgrade_restarts_when_uplift_is_newer(monkeypatch, capsys):
+    """(user 2026-12-18) omlx-uplift updated after omlx-dev booted: the
+    running server still holds the old uplift code, so a skipped upgrade
+    with --restart restarts anyway. Without --restart it never does."""
+    skip = devsrc.BuildResult(ok=True, stage="up-to-date", returncode=0,
+                              lines=[("out", "up to date —")])
+    seen, restarts = _cli_capture(monkeypatch, result=skip, uplift_newer=True)
+    assert cli.cmd_dev(["upgrade", "--restart"]) == 0
+    assert restarts == [1]
+    out = capsys.readouterr().out
+    assert "uplift-newer" in out and "skipped restart" not in out
+    seen, restarts = _cli_capture(monkeypatch, result=skip, uplift_newer=True)
+    assert cli.cmd_dev(["upgrade"]) == 0
+    assert restarts == []
+
+
+def _due(monkeypatch, *, age, installed, now=1_000_000.0):
+    from omlx_uplift import brewutil, cli_dev
+    import time
+    monkeypatch.setattr(brewutil, "launchd_pid", lambda label: 42)
+    monkeypatch.setattr(brewutil, "process_age_s", lambda pid: age)
+    monkeypatch.setattr(brewutil, "uplift_installed_at", lambda: installed)
+    monkeypatch.setattr(time, "time", lambda: now)
+    return cli_dev._uplift_restart_due()
+
+
+def test_uplift_restart_due_compares_install_time_to_service_start(
+        monkeypatch):
+    # service started at now-100; uplift installed at now-50 -> due
+    assert _due(monkeypatch, age=100, installed=1_000_000.0 - 50)
+    # uplift installed before the service started -> not due
+    assert _due(monkeypatch, age=100, installed=1_000_000.0 - 500) is None
+    # unknown on either side -> never restart
+    assert _due(monkeypatch, age=None, installed=1_000_000.0) is None
+    assert _due(monkeypatch, age=100, installed=None) is None
+
+
+def test_process_age_and_launchd_pid_parse(monkeypatch):
+    import subprocess
+    from omlx_uplift import brewutil
+    out = {"v": ""}
+    monkeypatch.setattr(subprocess, "run", lambda cmd, **k:
+                        subprocess.CompletedProcess(cmd, 0, out["v"], ""))
+    for et, want in (("05:07", 307), ("02:05:07", 7507),
+                     ("3-02:05:07", 3 * 86400 + 7507), ("", None),
+                     ("junk", None)):
+        out["v"] = et + "\n"
+        assert brewutil.process_age_s(7) == want, et
+    assert brewutil.process_age_s(None) is None
+    out["v"] = '{\n\t"LimitLoadToSessionType" = "Aqua";\n\t"PID" = 4321;\n};'
+    assert brewutil.launchd_pid("sh.brew.omlx-dev") == 4321
+    out["v"] = '{\n\t"LastExitStatus" = 0;\n};'
+    assert brewutil.launchd_pid("sh.brew.omlx-dev") is None
+
+
+def test_uplift_installed_at_reads_keg_receipt(tmp_path, monkeypatch):
+    import json
+    from omlx_uplift import brewutil
+    keg = tmp_path / "Cellar" / "omlx-uplift" / "HEAD-abc1234"
+    pkg = keg / "libexec" / "lib" / "python3.12" / "site-packages" / \
+        "omlx_uplift"
+    pkg.mkdir(parents=True)
+    (pkg / "brewutil.py").write_text("")
+    (keg / "INSTALL_RECEIPT.json").write_text(json.dumps({"time": 1234}))
+    monkeypatch.setattr(brewutil, "__file__", str(pkg / "brewutil.py"))
+    assert brewutil.uplift_installed_at() == 1234.0
 
 
 def test_dev_restart_uses_launchctl_kickstart(monkeypatch, capsys):

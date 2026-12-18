@@ -169,28 +169,14 @@ def _dev_service_age(cfg: dict, pid: Optional[int] = None):
     """Seconds since the omlx-dev service process STARTED, or None when the
     service is not running. ps etime is locale-proof; a missing/unparseable
     value returns None (unknown, never a false 'fresh')."""
-    import subprocess
+    from ..brewutil import process_age_s
 
-    try:
-        if pid is None:
+    if pid is None:
+        try:
             pid = _dev_service_info().get("pid")
-        if not pid:
+        except Exception:
             return None
-        out = subprocess.run(["ps", "-o", "etime=", "-p", str(pid)],
-                             capture_output=True, text=True, timeout=10)
-        et = out.stdout.strip()
-        if not et:
-            return None
-        # [[dd-]hh:]mm:ss
-        parts = et.split("-")
-        days = int(parts[0]) if len(parts) == 2 else 0
-        bits = [int(x) for x in (parts[-1] if len(parts) == 2 else et).split(":")]
-        while len(bits) < 3:
-            bits.insert(0, 0)
-        h, m, s = bits[-3:]
-        return days * 86400 + h * 3600 + m * 60 + s
-    except (OSError, ValueError, subprocess.TimeoutExpired):
-        return None
+    return process_age_s(pid)
 
 
 def _dev_boot_state() -> dict:

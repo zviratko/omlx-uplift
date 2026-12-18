@@ -148,7 +148,8 @@ def cmd_dev(argv=None) -> int:
       upgrade     same pipeline, but CONDITIONAL (user 2026-10-20): rebuilds
                   only when omlx HEAD or the patch set moved; --force
                   rebuilds anyway
-      both accept --restart (kickstart omlx-dev after an actual rebuild)
+      both accept --restart (kickstart omlx-dev after an actual rebuild,
+                  or when omlx-uplift was updated after omlx-dev started)
       reconfigure port/base-path/sharing (DEV-4)"""
     from . import cli as _cli
     import json as _json
@@ -206,8 +207,9 @@ def cmd_dev(argv=None) -> int:
                     help="install: check patches and print the brew command "
                          "without building")
     ap.add_argument("--restart", action="store_true",
-                    help="install/upgrade: restart omlx-dev after a rebuild "
-                         "(no restart if nothing rebuilt); use/rollback: "
+                    help="install/upgrade: restart omlx-dev after a rebuild, "
+                         "or when omlx-uplift is newer than the running "
+                         "omlx-dev; use/rollback: "
                          "restart omlx-dev on the chosen build")
     ap.add_argument("--port", type=int,
                     help="reconfigure: port for omlx-dev (default: 8001)")
@@ -695,6 +697,27 @@ def _apply_unpin(devsrc) -> str:
     return "no base pin set - nothing to clear"
 
 
+def _uplift_restart_due() -> str | None:
+    """Reason to restart omlx-dev although no engine rebuild happened, or
+    None. The running server imports omlx-uplift through the .pth mount
+    ONCE at boot, so an omlx-uplift update after that boot is not live
+    yet (and the old keg it booted from may be gone). Restart is due when
+    this omlx-uplift install is newer than the service's start. Unknown
+    on either side means no restart."""
+    import time
+
+    from . import brewutil
+    pid = brewutil.launchd_pid("sh.brew.omlx-dev")
+    age = brewutil.process_age_s(pid)
+    installed = brewutil.uplift_installed_at()
+    if age is None or installed is None:
+        return None
+    if installed > time.time() - age:
+        return ("omlx-uplift was updated after omlx-dev started - "
+                "restarting to load it")
+    return None
+
+
 def cmd_dev_install(args) -> int:
     """`omlx-uplift dev install|upgrade`: thin CLI skin over
     devsrc.run_dev_build (BE-1). The engine is pure data in/out; this
@@ -790,8 +813,14 @@ def cmd_dev_install(args) -> int:
             if getattr(args, "restart", False):
                 return _cli._dev_restart()
         elif getattr(args, "restart", False):
-            # (user 2026-10-20) no rebuild -> nothing new to load -> the
-            # running server is already right; do NOT bounce it.
+            # (user 2026-10-20) no rebuild -> the engine keg is already
+            # loaded. Exception (user 2026-12-18): omlx-uplift itself was
+            # updated after the service booted, so the running process
+            # still holds the old uplift code -> restart for that.
+            why = _cli._uplift_restart_due()
+            if why:
+                print(why, flush=True)
+                return _cli._dev_restart()
             print("skipped restart - nothing needed a rebuild", flush=True)
         if res.stage == 'ok':
             # VERY LAST: the one command that matters now (brew's own
