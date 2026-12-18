@@ -152,6 +152,26 @@ test('validate: clean state passes', () => {
     assert.deepStrictEqual(ok(S.buildState(base(), {})), []);
 });
 
+/* SYNC-1 run 66 (upstream a41aff67 #6581): Mistral 5 vision-encoder skip -
+   stored bool + DTO supported flag in state, conditional send in payload. */
+test('buildState: skip_vision_encoder reads stored bool + DTO supported flag', () => {
+    const st = S.buildState(base({ skip_vision_encoder_supported: true }),
+        { skip_vision_encoder: true });
+    assert.strictEqual(st.skip_vision_encoder, true);
+    assert.strictEqual(st.skip_vision_encoder_supported, true);
+    const off = S.buildState(base(), {});
+    assert.strictEqual(off.skip_vision_encoder, false);
+    assert.strictEqual(off.skip_vision_encoder_supported, false);
+});
+
+test('buildPayload: skip_vision_encoder sent only when the DTO flags support', () => {
+    const sup = base({ skip_vision_encoder_supported: true });
+    const on = S.buildPayload(S.buildState(sup, { skip_vision_encoder: true }), sup);
+    assert.strictEqual(on.skip_vision_encoder, true);
+    const plain = S.buildPayload(S.buildState(base(), {}), base());
+    assert.ok(!('skip_vision_encoder' in plain));
+});
+
 /* ---- buildPayload (classic saveModelSettings conventions) ---- */
 test('buildPayload: full key set, null for unset numerics', () => {
     const p = S.buildPayload(S.buildState(base(), {}), base());

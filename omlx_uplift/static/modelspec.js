@@ -109,6 +109,10 @@
         // SYNC-1 run 32 (upstream b43daeb0 #5475): Hy4 Flash Engram offload -
         // family material like its DeepSeek twin.
         'hy4_engram_ssd_offload',
+        // SYNC-1 run 66 (upstream a41aff67 #6581): Mistral 5 vision-encoder
+        // skip - the row sits in the same memory-saving ladder, behind the
+        // llm/vlm gate, so a type flip must strip it like its neighbours.
+        'skip_vision_encoder',
         'a8_prefill_enabled', 'a8_prefill_min_tokens',
         // SYNC-1 fire 18 (upstream f6897ff #5065): the Prefill Accelerator
         // block lives in classic's ms-acceleration section, behind the same
@@ -348,6 +352,12 @@
             // forced/requested pair (the memory guard never forces it).
             hy4_engram_ssd_offload: s.hy4_engram_ssd_offload === true,
             hy4_engram_ssd_offload_supported: !!(model && model.hy4_engram_ssd_offload_supported === true),
+            // SYNC-1 run 66 (upstream a41aff67 #6581, classic dashboard.js:2352):
+            // Mistral 5 vision-encoder skip - plain stored bool, supported
+            // verdict rides the model DTO (only mistral_large5 with a
+            // text-only size reports it).
+            skip_vision_encoder: s.skip_vision_encoder === true,
+            skip_vision_encoder_supported: !!(model && model.skip_vision_encoder_supported === true),
             enableThinkingBudget: !!s.thinking_budget_tokens,
             thinking_budget_tokens: s.thinking_budget_tokens || null,
             // SYNC-1 (upstream d59d797 #4855 + 95e0fd6 #4819): classic's
@@ -785,6 +795,13 @@
             payload.embedding_audio_enabled = !!ms.embedding_audio_enabled;
             payload.embedding_audio_max_seconds = sec > 0 ? sec : null;
         }
+        // SYNC-1 run 66 (upstream a41aff67 #6581, classic dashboard.js:3791):
+        // Mistral 5 vision-encoder skip is sent ONLY for models the server
+        // flags skip_vision_encoder_supported (mistral_large5 with a
+        // text-only size); an unconditional key would pollute other engines.
+        if (model && model.skip_vision_encoder_supported) {
+            payload.skip_vision_encoder = !!ms.skip_vision_encoder;
+        }
         // SYNC-1 fire 18 (upstream f6897ff #5065) + run 21 (faafcf15 #5155):
         // these keys leave the payload when their row is hidden, exactly like
         // classic (dashboard.js buildModelSettingsPayload). CED's point is
@@ -935,6 +952,10 @@
         const add = (k, v) => { sig[k] = JSON.stringify(v === undefined ? null : v); };
         const freq = parseInt(d.index_cache_freq, 10);
         add('trust_remote_code', !!d.trust_remote_code);
+        // SYNC-1 run 66 (upstream a41aff67 #6581, engine_pool.py:1351): the
+        // server signs skip_vision_encoder unconditionally, so the replica
+        // must too or the RELOAD badge lies.
+        add('skip_vision_encoder', !!d.skip_vision_encoder);
         add('index_cache_freq', Number.isFinite(freq) && freq >= 2 ? freq : null);
         // MT-1: embedding audio tower — engine_pool only counts the length
         // knob while the tower is loaded (engine_pool.py:1058-1061)
@@ -1076,6 +1097,9 @@
        badge and the sparse-save split in the editor). */
     const RUNTIME_SETTING_KEYS = new Set([
         'trust_remote_code', 'index_cache_freq',
+        // SYNC-1 run 66 (upstream a41aff67 #6581): engine_pool signs it on
+        // every model, so a save that flips it must defer like the others.
+        'skip_vision_encoder',
         // MT-1 parity: the embedding audio tower is engine_pool signature
         // material (engine_pool.py add('embedding_audio_enabled', …))
         'embedding_audio_enabled', 'embedding_audio_max_seconds',

@@ -561,6 +561,18 @@ function renderEditorFields(container) {
                 : C.tf('modal.model_settings.ssd_ngram_offload_hint', 'Keeps the large N-gram table on SSD and reads only the rows it needs. Saves memory, but speed depends on SSD reads. Changing this setting reloads the model.'),
             disabled: !!forced }));
     }
+    // SYNC-1 run 66 (upstream a41aff67 #6581, classic _modal_model_settings.html:857):
+    // Mistral 5 Memory Saving option - skip the vision encoder. Classic places
+    // the row right before MoE Expert Offload; the hint's {size} is the
+    // encoder's byte count from the model DTO (vision_encoder_bytes).
+    if (m.skip_vision_encoder_supported) {
+        const fmtB = n => C.fmtBytes ? C.fmtBytes(n) : String(n);
+        g.append(seBind('bool', 'skip_vision_encoder', {
+            label: C.tf('modal.model_settings.skip_vision_encoder', 'Skip Vision Encoder'),
+            hint: C.tf('modal.model_settings.skip_vision_encoder_hint',
+                'Image and video input stops working. Frees about {size}.')
+                .replace('{size}', fmtB(m.vision_encoder_bytes || 0)) }));
+    }
     if (m.moe_expert_offload_supported && !S.isDiffusion(m)) {
         // UP-18 (1): classic MO:845 — the OFFLOAD toggle is locked while an
         // incompatible spec path is on (MTP only when the model disallows).
