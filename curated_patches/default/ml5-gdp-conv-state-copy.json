@@ -1,9 +1,0 @@
-{
-  "description": "Mistral Large 5 (NemoChonk) kept each linear-attention layer's 3-row conv state as a slice view of the whole prefill chunk's conv input, so every stored prefill boundary snapshot pinned the full chunk buffer: about 2.2 GB per 2048-token boundary on NemoChonk Nano, about 1 MB per prompt token. With the SSD cache tier off (hot cache only) a long prompt filled memory, the prefill guard throttled to 32-token chunks and finally aborted the request. The state is now stored as its own small copy. Measured on an M5 Max 128 GB, NemoChonk-Nano-95B-A7B-Uncensored-oQ4e-mtp, hot cache only: prefill peak +10.6/+21.6/+29.1 GB at 10k/20k/30k tokens before, +4.1 to +4.7 GB up to 100k tokens after. Upstream PR jundot/omlx#6605.",
-  "source": {
-    "kind": "github_pr",
-    "repo": "jundot/omlx",
-    "pr": 6605
-  },
-  "scope": "dev"
-}
