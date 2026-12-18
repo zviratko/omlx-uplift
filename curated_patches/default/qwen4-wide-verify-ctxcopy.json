@@ -1,0 +1,10 @@
+{
+  "description": "Faster Qwen4 speculative decoding: wide deferred GDN verify (up to 1024 rows), sparse QSA rank-3 decode gather, and a ContextCopy cursor with batch (B>1) turbo. Edit-style requests that copy long runs of context verify many drafted tokens at once. Changes greedy output only for wide ContextCopy windows (more than 16 rows); DFlash and MTP blocks up to 16 rows stay row-exact. Upstream PR jundot/omlx#6161, which now carries the fixes for the three problems we hit (batch depth-probe crash, batched mixed-accept GDN commit crash, single-request DFlash NaN logits).",
+  "source": {
+    "kind": "github_pr",
+    "repo": "jundot/omlx",
+    "pr": 6161
+  },
+  "reversal": false,
+  "scope": "dev"
+}
