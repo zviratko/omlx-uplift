@@ -1,10 +1,6 @@
 {
-  "description": "Faster Qwen4 speculative decoding: wide deferred GDN verify (up to 1024 rows), sparse QSA rank-3 decode gather, and a ContextCopy cursor with batch (B>1) turbo. Edit-style requests that copy long runs of context verify many drafted tokens at once. Changes greedy output only for wide ContextCopy windows (more than 16 rows); DFlash and MTP blocks up to 16 rows stay row-exact. Upstream PR jundot/omlx#6161, which now carries the fixes for the three problems we hit (batch depth-probe crash, batched mixed-accept GDN commit crash, single-request DFlash NaN logits).",
-  "source": {
-    "kind": "github_pr",
-    "repo": "jundot/omlx",
-    "pr": 6161
-  },
+  "description": "Faster Qwen4 speculative decoding: wide deferred GDN verify (up to 1024 rows), sparse QSA rank-3 decode gather, and a ContextCopy cursor with batch (B>1) turbo (jundot/omlx#6161), plus ContextCopy drafts from JSON-escaped, line-numbered tool results (jundot/omlx#6663). Edit-style requests that copy long runs of context verify many drafted tokens at once, also when an agent tool returned the file JSON-escaped with line numbers. Changes greedy output only for wide ContextCopy windows (more than 16 rows); DFlash and MTP blocks up to 16 rows stay row-exact. Both PRs edit the same files, so this is one vendored diff: #6161 head 5bb6c008 plus #6663 ported onto it, on main ac72c2f8. Re-cut it when either PR merges or changes.",
+  "source": {"kind": "file"},
   "reversal": false,
   "scope": "dev"
 }

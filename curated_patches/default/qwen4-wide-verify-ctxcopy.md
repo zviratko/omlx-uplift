@@ -3,6 +3,9 @@
 Notes for the next agent or reviewer. The code does not read this file.
 
 ## Source
+- Since 2026-12-19: ONE vendored diff (`qwen4-wide-verify-ctxcopy.diff`) = jundot/omlx#6161 head 5bb6c008 + jundot/omlx#6663 ported onto it, on main ac72c2f8. Both PRs edit `context_copy.py`, `batch_generator.py` and `scheduler.py`, so two github_pr entries cannot both materialize (strict apply fails in either order; checked). The port is the same transform as #6663 (JSON unescape + `N|`/`N<Tab>` line numbers, at least 16 edits, second 3-gram index, tokenizer via `model._omlx_copy_tokenizer`), adapted to #6161's copy cursor (the cursor remembers which source it points into). It was live-tested on the M5 Max: Hermes-shaped tool results 211-214 -> 1674-1689 tok/s, output identical; test_mlx_lm_mtp_patch.py 401 passed.
+- Re-cut rule: #6161 merges -> link #6663 alone (rebased onto main by us if needed); #6663 merges -> link #6161 again once it applies on main; either PR changes -> rebuild this diff.
+- Before 2026-12-19 the entry linked #6161 alone (details below).
 - Upstream PR jundot/omlx#6161 (siloar, formerly adkeb). Followed as a PR link, head 5bb6c008 when re-added (2026-12-18). It applies cleanly on main 70b48f6a (0.8.7) together with nax-skinny-qmm-8bit (#6026).
 - Dropped from the catalog on 2026-12-17 (98145b8, "too many problems") after three bugs. The author fixed all three in the PR on 2026-12-18:
   1. Batch depth-probe `TypeError` in the engine loop: the stale probe now only looks at timed depths (34213a6).
