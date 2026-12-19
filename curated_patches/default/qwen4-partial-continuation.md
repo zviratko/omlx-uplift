@@ -1,8 +1,12 @@
 # qwen4-partial-continuation: engineering notes
 
-Notes for the next agent or reviewer. The code does not read this file. No upstream PR
-exists yet; the diff is vendored. Candidate for an upstream PR to jundot/omlx (ask the
-owner first).
+Notes for the next agent or reviewer. The code does not read this file.
+
+Source: upstream PR jundot/omlx#6661 (repointed 2026-12-19). The PR is a rewrite, not
+the vendored diff: see "Upstream PR" at the end. The vendored `.diff` next to this file
+stays until the PR merges, because uplift versions older than the repoint still fetch
+it. Delete it, and retire this entry, when the PR merges. Sections "Fix" and
+"Verification" below describe the vendored v1/v2 diff.
 
 ## Problem (found 2026-12-09: Decision bench failed on Qwen4-35B-A3B)
 - The Qwen4 checkpoints ship a Python tokenizer/processor (`tokenization_qwen4.py`,
@@ -46,7 +50,7 @@ owner first).
   `<|im_start|>user...<|im_end|>\n<|im_start|>assistant\n<think></think>Answer:`
   (thinking off) - head + data tokens, no `<|im_end|>`, no second generation prompt.
 
-## Open items
+## Open items (vendored diff era, resolved by the PR)
 - Upstream PR to jundot/omlx: the fix belongs in the compat shim; jundot fixed the
   deepseek_v41 twin himself, so he may want this one upstream too.
 
@@ -55,3 +59,29 @@ owner first).
   stored v1 diff drifted on that anchor. Rebased with `git apply --3way`
   (context-only drift), re-verified: 126 passed on the ported tree, 123 on the
   bare tip, identical failed sets (empty). Published as v2.
+## Upstream PR jundot/omlx#6661 (2026-12-19)
+- Rewritten to the upstream AGENTS.md rules instead of submitting the vendored diff
+  (that diff had a private-function docstring, long comments and a call into the
+  encoder's private `_render_content`).
+- Shape: render the WHOLE conversation through the tokenizer, then drop the final
+  assistant turn's closing `<|im_end|>\n` from the text and the token ids (count from
+  `tokenizer.encode("<|im_end|>\n")`). Same approach as the DeepSeek V4 template and
+  the V4.1 fix 32bfc494.
+- Behaviour change against the vendored diff: with thinking ON the vendored diff put
+  the prefix inside the open `<think>` of the generation prompt. The PR renders the
+  final turn like a history turn, `<think></think>` + prefix, so the prefix continues
+  the answer with thinking on or off. A literal `<|im_end|>` in the prefix stays data
+  with the checkpoint segment tokenizer (`tokenizer-compat` turns it into the control
+  token, as it does for every message; not changed).
+- `continue_final_message` without a trailing assistant message renders normally.
+- Tests: `test_segment_chat_keeps_encoder_ids` (renamed old reject test) and
+  `test_segment_chat_continues_partial_assistant_turn`; the new test fails on main.
+- Live (M5 Max, Qwen4-35B-A3B oQ4h, scratch server): `/v1/decisions` choice +
+  predicate HTTP 400 on main, HTTP 200 with the PR; chat continuation with
+  `partial: true` and reasoning low returned "Paris.".
+- Related upstream: #6403 (other author) fixes the same error but only for text
+  prefixes with thinking off.
+- Gate (2026-12-19): clean on the pristine build base ac72c2f8. The keg-side gate on
+  a box whose keg still carries the vendored v1/v2 fails on `chat.py` (expected: the
+  old version of this patch is in that file); the next dev build from the clean base
+  replaces it.
