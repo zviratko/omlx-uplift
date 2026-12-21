@@ -53,7 +53,8 @@ test('run 35: the splash card carries the concurrent-requests select', () => {
     assert.match(helper,
         /splash_max_concurrent_requests:\s*\n?\s*v === '' \? null : Number\(v\)/);
     assert.match(helper, /\['', C\.tf\('settings\.integrations\.splash\.auto', 'Auto'\)\]/);
-    for (const n of [1, 2, 3, 4, 5, 6, 7, 8])
-        assert.ok(helper.includes(`['${n}', '${n}']`), `option ${n} missing`);
-    assert.ok(!helper.includes("['9', '9']"), 'the server rejects 9 - no option for it');
+    // SYNC-1 run 70 (upstream 40de3ba0 #6681): the server accepts 1..64, so
+    // the options are generated, not listed.
+    assert.match(helper, /Array\.from\(\{ length: 64 \}, \(_, i\) => \[String\(i \+ 1\), String\(i \+ 1\)\]\)/);
+    assert.ok(!helper.includes("['9', '9']"), 'the old 1-8 list is gone');
 });
