@@ -41,13 +41,11 @@ test('the request-divergence warning and its helper are gone', () => {
         'the key list stays: it decides which rows can carry the (= base) tag');
 });
 
-test('editor: no request-divergence banner, the APPLY BASE EDITS line stays', () => {
+test('editor: no request-divergence banner and no apply-edits line', () => {
     const fs = require('node:fs'), path = require('node:path');
     const dv = fs.readFileSync(path.join(__dirname, '..', 'omlx_uplift', 'static',
         'uplift_mmeditor_divergence.js'), 'utf8');
     assert.doesNotMatch(dv, /request_divergence|renderReqDivergenceBanner|reqDivergence/);
-    assert.match(dv, /function renderApplyEditsLine\(\) \{/);
-    // shown only when the runtime banner (which carries the same button) is not
-    assert.match(dv, /const apply = \(MM_DATA\.divergence \|\| \[\]\)\.length \? null : seDivergenceEditApplyBtn\(panel\);/);
-    assert.match(dv, /renderDivergenceBanner\(\);\s*renderApplyEditsLine\(\);/);
+    // owner 2026-12-21: only runtime divergence shows anything
+    assert.doesNotMatch(dv, /renderApplyEditsLine|seDivergenceEditApplyBtn/);
 });

@@ -553,7 +553,7 @@ function seTagInheritedRows() {
             tag.textContent = C.tf('uplift.se.reqdivergence.equal',
                 '(= base)');
             tag.title = C.tf('uplift.se.reqdivergence.equal.title',
-                'This profile stores its own copy of this value, so it only matches the base right now. A later base edit does not change it; use APPLY BASE EDITS to push one.');
+                'This profile stores its own copy of this value, so it only matches the base right now. A later base edit does not change it.');
             row.querySelector('span:first-child').append(' ', tag);
         } else if (!eq && tag) tag.remove();
     }

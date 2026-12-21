@@ -965,8 +965,7 @@ main.grid-stack > .grid-stack-item > .grid-stack-item-content > .card-frame.fill
     vertical-align: middle; white-space: nowrap; }
 /* item 4 (recoloured 2026-10-11, user): RUNTIME DIVERGENCE is the SERIOUS
    banner — saved profile will disagree with the RUNNING engine until
-   RESTART — so it carries red; request drift below is expected state and
-   goes neutral. --red is the solid-ground dark-on-light red (2.5:1 as
+   RESTART — so it carries red. Request-setting differences get no banner. --red is the solid-ground dark-on-light red (2.5:1 as
    TEXT on dark card), so text/border derive a readable red from the
    skin's OWN palette with color-mix (same doctrine as the GS-TAB accent)
    and the raw --red keeps the frame. */
@@ -984,18 +983,8 @@ main.grid-stack > .grid-stack-item > .grid-stack-item-content > .card-frame.fill
 .se-typenote { border: 1px solid var(--edge); background: var(--row2);
     padding: 7px 10px; margin: 8px 0; font-size: 12px; }
 .se-typenote .se-typenote-sticky { color: var(--accent); margin-top: 4px; }
-/* APPLY BASE EDITS -> PROFILES line (no warning): its OWN class, because the
-   runtime renderer adds/removes .se-divergence by that name. Neutral frame:
-   profiles differing from the base is expected (owner 2026-12-15). */
-.se-applyedits { border: 1px solid var(--edge);
-    background: var(--row2); padding: 6px 10px; margin: 8px 0;
-    font-size: 12px; }
-.se-applyedits .se-div-head { color: var(--ink); }
 .se-div-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
     color: var(--div-red, var(--red)); font-weight: 600; }
-/* U85: the apply-base-edits picker lives inline in the banner row */
-.se-div-apply-pick { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.se-div-apply-pick label { font-weight: 400; color: var(--ink); cursor: pointer; }
 /* REQ-DIV: a profile row storing a value that equals the base's effective
    value today — dimmed like a real inherited placeholder, tagged, with the
    snapshot truth one hover away */
@@ -1007,13 +996,6 @@ main.grid-stack > .grid-stack-item > .grid-stack-item-content > .card-frame.fill
 .se-row.se-req-eq.restartq .se-ctl input { color: var(--ink); font-style: normal; }
 .se-req-tag { color: var(--dim); font-style: italic; }
 .se-div-show { font: 500 10px/1 var(--mono); padding: 3px 6px; }
-.se-div-detail { margin-top: 6px; border-top: 1px dashed
-    color-mix(in srgb, var(--red) 55%, transparent);
-    padding-top: 6px; font: 400 11px/1.5 var(--mono); color: var(--ink); }
-.se-div-prof { font-weight: 700; margin-top: 4px; color: var(--div-red, var(--red)); }
-.se-div-row { display: flex; gap: 4px; flex-wrap: wrap; }
-.se-div-k { color: var(--dim); min-width: 260px; }
-.se-div-new { color: var(--div-red, var(--red)); font-weight: 600; }
 .se-btn.restart { background: var(--diverge); border-color: var(--diverge); color: var(--ink-on-red); }
 .se-btn.restart:hover { background: var(--diverge-hover); }
 .se-btn.restart[disabled] { opacity: 0.5; }
