@@ -22,6 +22,7 @@ huggingface_hub==2.4.0
 idna==3.20
 Jinja2==3.1.6
 joblib==1.6.0
+kernels==0.19.3
 markdown-it-py==4.3.0
 MarkupSafe==3.0.4
 mdurl==0.1.2
