@@ -11,13 +11,7 @@ fixed annoyance, changed behavior, new command), add one bullet under an
 `Unreleased` into a version section. Not a commit dump — skip refactors
 users never see.
 
-## [4.3] - 2026-12-20
-
-- `dev upgrade --restart` now restarts omlx-dev when the installed omlx-uplift is newer than the running service, so an uplift-only update no longer leaves the old code loaded.
-
-*Verified against omlx up to v0.8.7.*
-
-*Curated catalog: qwen4-wide-verify-ctxcopy is back in the default tier; nax-skinny-qmm-8bit moved to optional.*
+## Unreleased
 
 ## [4.4] - 2026-12-21
 
@@ -25,9 +19,13 @@ users never see.
 
 *Verified against omlx up to v0.8.8.*
 
-## Unreleased
+## [4.3] - 2026-12-20
 
-*Curated catalog: nax-skinny-qmm-8bit removed. Upstream closed jundot/omlx#6026 because #6083 (in omlx 0.8.8) sends 6 to 16 row verify projections on M5 to stock qmv_nax, so the patch's kernel route no longer runs.*
+- `dev upgrade --restart` now restarts omlx-dev when the installed omlx-uplift is newer than the running service, so an uplift-only update no longer leaves the old code loaded.
+
+*Verified against omlx up to v0.8.7.*
+
+*Curated catalog: qwen4-wide-verify-ctxcopy is back in the default tier; nax-skinny-qmm-8bit moved to optional.*
 
 ## [4.2] - 2026-12-18
 
