@@ -19,6 +19,12 @@ users never see.
 
 *Curated catalog: qwen4-wide-verify-ctxcopy is back in the default tier; nax-skinny-qmm-8bit moved to optional.*
 
+## [4.4] - 2026-12-21
+
+- The model editor shows one plain banner when a profile loads the model with different engine settings than the base, naming each profile and its differing settings inline. One button, USE BASE VALUES, resets only those engine settings; request settings like sampling and thinking never show a banner.
+
+*Verified against omlx up to v0.8.8.*
+
 ## Unreleased
 
 ## [4.2] - 2026-12-18
