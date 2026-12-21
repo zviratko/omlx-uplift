@@ -8,7 +8,7 @@ names or home paths here.
 
 | Area | State |
 |---|---|
-| Curated `default` (2026-12-16) | nax-skinny-qmm-8bit (links jundot/omlx#6026), qwen4-wide-verify-ctxcopy (vendored jundot/omlx#6161), qwen4-partial-continuation |
+| Curated `default` (2026-12-16) | qwen4-wide-verify-ctxcopy (vendored jundot/omlx#6161), qwen4-partial-continuation |
 | Curated `optional` (2026-12-16) | empty |
 | Dropped 2026-12-16 (D5) | ctx-probe-above-native, memory-budget-admission, memory-requeue-store-budget, pool-aware-memory-pressure, vlm-load-tokenizer-offloop, warm-before-ready. Their diffs and notes stay in git history (parent of the drop commit). |
 | Upstream PRs | jundot/omlx#5542 merged as 1558dcc0 without the store time budget. memory-budget-admission is not upstreamed (dropped, D5). ssd-prefix-prefetch is not upstreamed (ticket 0004). |

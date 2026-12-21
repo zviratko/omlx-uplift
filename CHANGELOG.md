@@ -27,6 +27,8 @@ users never see.
 
 ## Unreleased
 
+*Curated catalog: nax-skinny-qmm-8bit removed. Upstream closed jundot/omlx#6026 because #6083 (in omlx 0.8.8) sends 6 to 16 row verify projections on M5 to stock qmv_nax, so the patch's kernel route no longer runs.*
+
 ## [4.2] - 2026-12-18
 
 - Synced with oMLX v0.8.6 release
