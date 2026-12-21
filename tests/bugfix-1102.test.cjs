@@ -306,3 +306,46 @@ test('BUG1: the upgrade log says retired instead of re-gate failed', () => {
     assert.match(drift, /source re-gate failed/,
         'a genuine gate failure keeps its line, still naming the patch');
 });
+
+/* ============ ONE-BUTTON (user 2026-12-21): SAVE, then RESTART MODEL ==========
+   The editor used to show SAVE and a separate RESTART MODEL button side by
+   side, so it was unclear whether anything was still unsaved. Now there is
+   one button: SAVE while edits are unsaved, the red RESTART MODEL state only
+   when everything is saved and a stored setting waits for a reload. */
+
+test('ONE-BUTTON: a saved setting waiting for reload turns SAVE into RESTART MODEL', () => {
+    const h = btnHarness();
+    h.st.seDeferred = { mtp_enabled: true };
+    h.refresh();
+    assert.equal(h.btn.classList.contains('restart-mode'), true);
+    assert.equal(h.btn.classList.contains('queued'), false);
+    assert.equal(h.btn.textContent, '\u25b6 RESTART MODEL (1)');
+    assert.equal(h.btn.disabled, false, 'the restart must be clickable');
+});
+
+test('ONE-BUTTON: unsaved edits keep the button in SAVE mode even with a pending reload', () => {
+    const h = btnHarness({
+        origEntries: [{ type: 'reasoning_effort', value: 'low', force: false }],
+        entries: [{ type: 'reasoning_effort', value: 'high', force: false }],
+    });
+    h.st.seDeferred = { mtp_enabled: true };
+    h.refresh();
+    assert.equal(h.btn.classList.contains('restart-mode'), false,
+        'save first: RESTART MODEL appears only when nothing is left unsaved');
+    assert.equal(h.btn.textContent, 'SAVE (1)');
+    assert.equal(h.btn.disabled, false);
+});
+
+test('ONE-BUTTON: nothing unsaved and nothing pending = disabled SAVE', () => {
+    const h = btnHarness();
+    h.refresh();
+    assert.equal(h.btn.classList.contains('restart-mode'), false);
+    assert.equal(h.btn.textContent, 'SAVE');
+    assert.equal(h.btn.disabled, true);
+});
+
+test('ONE-BUTTON: the editor builds no second restart button; the click dispatches by mode', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'omlx_uplift', 'static', 'uplift_mmeditor.js'), 'utf8');
+    assert.doesNotMatch(src, /id = 'se-restart'/, 'no separate RESTART MODEL button');
+    assert.match(src, /save\.onclick = \(\) => \(save\.classList\.contains\('restart-mode'\)\s*\? restartModel\(\) : saveEditor\(\)\)/);
+});

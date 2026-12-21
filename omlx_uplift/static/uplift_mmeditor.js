@@ -263,28 +263,32 @@ function seUpdateSaveBtn() {
     const pending = onProfile ? 0 : Object.keys(seDeferred).length;
     const runtimeDirty = !onProfile && loaded ? seRuntimeDirtyKeys().length : 0;
     const awaitingReload = pending + runtimeDirty;
+    // ONE button (user 2026-12-21): SAVE while anything is unsaved; once
+    // everything is saved and settings still wait for a reload, the same
+    // button turns red RESTART MODEL (LOAD MODEL on an unloaded base tab,
+    // where it loads the engine with them). Two side-by-side buttons left it
+    // unclear whether there was still something to save.
+    const restartMode = shown === 0 && awaitingReload > 0;
     b.classList.toggle('queued', shown > 0);
-    b.classList.toggle('restart-mode', false);
+    b.classList.toggle('restart-mode', restartMode);
     const tabTxt = multi ? ' ALL' : (onProfile ? ' PROFILE' : '');
     b.textContent = shown
         ? ('SAVE' + tabTxt + ' (' + shown + ')')
-        : (multi ? 'SAVE ALL' : (onProfile ? 'SAVE PROFILE' : 'SAVE'));
+        : (restartMode
+            ? (loaded ? '▶ RESTART MODEL (' : '▶ LOAD MODEL (') + awaitingReload + ')'
+            : (multi ? 'SAVE ALL' : (onProfile ? 'SAVE PROFILE' : 'SAVE')));
     b.title = multi
         ? C.tf('uplift.se.save_all_title',
             'Saves the base model and every profile tab with unsaved changes in one go (base first)')
-        : (runtimeDirty || pending
-            ? C.tf('uplift.se.save_split_title',
-                'SAVE writes settings that apply live. The rest need a model reload - use RESTART MODEL.')
-            : '');
-    b.disabled = shown === 0;
-    if (rb) {
-        rb.hidden = awaitingReload === 0;
-        // unloaded base tab: SAVE already stores everything, RESTART MODEL
-        // additionally loads the engine with them now
-        rb.textContent = (loaded ? '▶ RESTART MODEL (' : '▶ LOAD MODEL (') + awaitingReload + ')';
-        rb.title = C.tf('uplift.se.restart_title',
-            'Some queued settings take effect only after you reload the model');
-    }
+        : (restartMode
+            ? C.tf('uplift.se.restart_title',
+                'Some queued settings take effect only after you reload the model')
+            : (runtimeDirty
+                ? C.tf('uplift.se.save_then_restart_title',
+                    'Some changes need a model reload. After SAVE this button becomes RESTART MODEL.')
+                : ''));
+    b.disabled = shown === 0 && !restartMode;
+    if (rb) rb.hidden = true;   // legacy second button: never shown
     seUpdateRailBadges();   // SPL-RAIL: badges re-derive from state
     renderEdChanges();
     refreshDivergence();
@@ -457,19 +461,16 @@ function editorNode() {
     bodyRow.append(nav, scroll, changes);
     const save = document.createElement('button');
     save.className = 'se-btn'; save.textContent = C.tf('modal.model_settings.save', 'Save'); save.id = 'se-save';
-    // item 3: separate honest reload action — hidden until runtime-signature
-    // settings are actually queued on the base tab of a loaded model
-    const restart = document.createElement('button');
-    restart.className = 'se-btn restart'; restart.id = 'se-restart';
-    restart.hidden = true;
-    restart.onclick = () => restartModel();
     const close = document.createElement('button');
     close.className = 'se-btn'; close.textContent = C.tf('modal.model_settings.actions.close', 'Close'); close.id = 'se-cancel';
     const msg = document.createElement('span');
     msg.className = 'stat-sub'; msg.id = 'se-msg';
-    bar.append(save, restart, close, msg);
+    bar.append(save, close, msg);
     panel.append(head, tabsRow, profsRow, bodyRow, bar);
-    save.onclick = saveEditor;
+    // one button, two phases: restart-mode is set by seUpdateSaveBtn only
+    // when nothing is left unsaved
+    save.onclick = () => (save.classList.contains('restart-mode')
+        ? restartModel() : saveEditor());
     close.onclick = () => closeEditor();
     return panel;
 }
@@ -1294,7 +1295,7 @@ async function restartModel(msg) {
     const panel = document.querySelector('.modal.editor');
     if (!panel) return;
     seCaptureTab();
-    const b = document.getElementById('se-restart');
+    const b = document.getElementById('se-save');
     if (b) b.disabled = true;
     const full = window.UpliftModelSpec.buildPayload(seValues, seFormModel);
     msg = msg || panel.querySelector('#se-msg');

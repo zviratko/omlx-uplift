@@ -996,9 +996,12 @@ main.grid-stack > .grid-stack-item > .grid-stack-item-content > .card-frame.fill
 .se-row.se-req-eq.restartq .se-ctl input { color: var(--ink); font-style: normal; }
 .se-req-tag { color: var(--dim); font-style: italic; }
 .se-div-show { font: 500 10px/1 var(--mono); padding: 3px 6px; }
-.se-btn.restart { background: var(--diverge); border-color: var(--diverge); color: var(--ink-on-red); }
-.se-btn.restart:hover { background: var(--diverge-hover); }
-.se-btn.restart[disabled] { opacity: 0.5; }
+/* model editor: the one SAVE button is accent while changes are unsaved and
+   turns into the red RESTART MODEL state once a saved setting waits for a reload */
+#se-save.queued { background: var(--accent); border-color: var(--accent); color: var(--ink-on-accent-soft); }
+.se-btn.restart, #se-save.restart-mode { background: var(--diverge); border-color: var(--diverge); color: var(--ink-on-red); }
+.se-btn.restart:hover, #se-save.restart-mode:hover { background: var(--diverge-hover); }
+.se-btn.restart[disabled], #se-save.restart-mode[disabled] { opacity: 0.5; }
 .se-prof-expose { display: inline-flex; align-items: center; gap: 6px;
     font: 500 10px/1 var(--mono); letter-spacing: 0.06em; color: var(--accent); }
 .changelist.ed { margin: 0 8px; max-width: none; }
