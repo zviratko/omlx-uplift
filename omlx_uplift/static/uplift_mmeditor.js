@@ -169,27 +169,6 @@ const SE_KEY_MAP = {
 // legacy twin name in the profile (adaptToServerSettings renames)
 const SE_LEGACY_TWINS = { mtp_adaptive_max_depth: ['mtp_num_draft_tokens'],
                           mtp_fixed_depth: ['mtp_num_draft_tokens'] };
-/* U85 (user 2026-10-12): the keys JUST EDITED on the base tab, in payload
-   shape (KEY_MAP resolved + kwargs handled via their entry list). These,
-   and ONLY these, are what "APPLY BASE EDITS → PROFILES" pushes — the old
-   full-reset SYNC wiped every deliberate divergence, which defeats the
-   point of profiles. Returns null when the base tab holds no edit to apply
-   (the button must not offer an empty write). Unsaved-and-then-applied
-   values are the editor's queued state — honest wording: apply pushes the
-   CURRENT base values, it does not save the base itself. */
-function seBaseEditKeys() {
-    const bt = seTabs.find(z => z.id === 'base');
-    if (!bt) return null;
-    const out = new Set();
-    for (const k of (bt.dirty || []))
-        for (const pk of (SE_KEY_MAP[k] || [k])) out.add(pk);
-    const vals = seIsBaseTab() ? seValues : (bt.workVals || {});
-    if (JSON.stringify((vals || {}).ctKwargEntries || []) !==
-        JSON.stringify((bt.origVals || {}).ctKwargEntries || [])) {
-        out.add('chat_template_kwargs'); out.add('forced_ct_kwargs');
-    }
-    return out.size ? out : null;
-}
 function seModelIsLoaded() {
     return !!(seFormModel && !seFormModel._missing &&
               (seFormModel.loaded || seFormModel.is_loading));
@@ -974,7 +953,6 @@ const CORE = {
     seOvSnap: (...a) => seOvSnap(...a),
     seInitSnap: (...a) => seInitSnap(...a),
     seTab: (...a) => seTab(...a),
-    seBaseEditKeys: (...a) => seBaseEditKeys(...a),
     seRestoreTab: (...a) => seRestoreTab(...a),
     seNormalizeKwargs: (...a) => seNormalizeKwargs(...a),
     seAddProfileTab: (...a) => seAddProfileTab(...a),
