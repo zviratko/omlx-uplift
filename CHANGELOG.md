@@ -13,6 +13,8 @@ users never see.
 
 ## Unreleased
 
+- The model editor has one button instead of two: SAVE while changes are unsaved, and after saving it turns into RESTART MODEL when a saved setting needs a model reload.
+
 ## [4.4] - 2026-12-21
 
 - The model editor shows one plain banner when a profile loads the model with different engine settings than the base, naming each profile and its differing settings inline. One button, USE BASE VALUES, resets only those engine settings; request settings like sampling and thinking never show a banner.
