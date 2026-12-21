@@ -445,6 +445,10 @@ async function renderHelperModels() {
         [GSPEC.launchCommand('hermes', { cliPrefix: stats.cli_prefix })]);
     cliRow(C.tf('status.integrations.pi', 'Pi'), [cliPick('pi_model')],
         [GSPEC.launchCommand('pi', { cliPrefix: stats.cli_prefix })]);
+    // SYNC-1 run 70 (upstream 0392ee19 #6560): classic's integrations card
+    // gained the Oh My Pi (omp) launcher row, placed after Pi.
+    cliRow(C.tf('status.integrations.omp', 'Oh My Pi'), [cliPick('omp_model')],
+        [GSPEC.launchCommand('omp', { cliPrefix: stats.cli_prefix })]);
     cliRow(C.tf('status.integrations.vibe', 'Mistral Vibe'), [cliPick('vibe_model')],
         [GSPEC.launchCommand('vibe', { cliPrefix: stats.cli_prefix,
             model: integ.vibe_model })]);
@@ -768,14 +772,14 @@ async function renderHelperModels() {
 
     // SYNC-1 run 35 (upstream f062a272 #5582): classic's Splash card gained a
     // concurrent-request limit. Auto sends null (Splash's own default of 4);
-    // the server accepts 1-8. Labels ride classic's i18n keys through the
-    // mounted catalog, so all locales follow with no uplift copies.
+    // the server accepts 1-64 since upstream 40de3ba0 (#6681, Splash 1.9.0).
+    // Labels ride classic's i18n keys through the mounted catalog, so all
+    // locales follow with no uplift copies.
     exGrid.append(integField(
         C.tf('settings.integrations.splash.max_concurrent', 'Concurrent requests'),
-        C.tf('settings.integrations.splash.max_concurrent_hint', 'How many requests each Splash model serves at once. Auto uses Splash\'s default of 4; more requests wait in Splash\'s queue. Needs Splash 1.7.1 or later and applies the next time the model loads.'),
+        C.tf('settings.integrations.splash.max_concurrent_hint', 'How many requests each Splash model serves at once. Auto uses Splash\'s default of 4; more requests wait in Splash\'s queue. Needs Splash 1.7.1 or later; 9 to 64 need Splash 1.9.0. Applies the next time the model loads.'),
         integSelect([['', C.tf('settings.integrations.splash.auto', 'Auto')],
-                     ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'],
-                     ['5', '5'], ['6', '6'], ['7', '7'], ['8', '8']],
+                     ...Array.from({ length: 64 }, (_, i) => [String(i + 1), String(i + 1)])],
             String(integ.splash_max_concurrent_requests ?? ''),
             async v => { optErr.textContent =
                 await saveIntegrationErr({ splash_max_concurrent_requests:

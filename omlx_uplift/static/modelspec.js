@@ -195,14 +195,15 @@
     const normType = t => String(t || '').toLowerCase().replace(/-/g, '_');
     const isDiffusion = m => DIFFUSION_CONFIG_MODEL_TYPES.has(normType(m && m.config_model_type));
     // UP-18 (5) + SYNC-1 fire 13 (upstream 18fe1c3 #4946) + run 21
-    // (upstream 1ed39eb #5083) + run 48 (upstream e3d241c7 #5921): the
-    // classic family (dashboard.js:3478-3481 isA8PrefillModel) - routed-
-    // expert A8 lives on the exact-match validated families (qwen4_exp,
-    // qwen4_moe, deepseek_v41, minimax_m3, minimax_m3_vl), not only the
-    // qwen3_5/6/8 prefixes.
+    // (upstream 1ed39eb #5083) + run 48 (upstream e3d241c7 #5921) + run 70
+    // (upstream 7a8535f7 #6672): the classic family (dashboard.js
+    // isA8PrefillModel) - routed-expert A8 lives on the exact-match
+    // validated families (qwen4_exp, qwen4_moe, deepseek_v41, minimax_m3,
+    // minimax_m3_vl, muse_glimmer), not only the qwen3_5/6/8 prefixes.
     const isA8PrefillModel = m => {
         const t = normType(m && m.config_model_type);
-        return ['qwen4_exp', 'qwen4_moe', 'deepseek_v41', 'minimax_m3', 'minimax_m3_vl']
+        return ['qwen4_exp', 'qwen4_moe', 'deepseek_v41', 'minimax_m3',
+                'minimax_m3_vl', 'muse_glimmer']
             .includes(t)
             || ['qwen3_5', 'qwen3_6', 'qwen3_8'].some(p => t.startsWith(p));
     };

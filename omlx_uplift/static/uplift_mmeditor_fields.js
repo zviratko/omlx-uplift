@@ -519,7 +519,7 @@ function renderEditorFields(container) {
         // the hint EN text now names MiniMax M3 too, and unset A8 reads as
         // OFF on the server - buildState mirrors the rule.
         const a8Hint = C.tf('modal.model_settings.qwen_oq_a8_hint',
-            'Runs prefill with INT8 activations on supported Qwen, DeepSeek V4.1 and MiniMax M3 models. Requires M5 or newer and the native kernels. Output quality may change, and it cannot be combined with ANE prefill. Applies after the model reloads.');
+            'Runs prefill with INT8 activations on supported Qwen, DeepSeek V4.1, MiniMax M3 and Muse Glimmer models. Requires M5 or newer and the native kernels. Output quality may change, and it cannot be combined with ANE prefill. Applies after the model reloads.');
         const a8HelperOnly = !!((m && m.a8_prefill_supported !== true)
                                 && CORE.seValues.prefill_helper_node_id);
         seFam(g, 'a8_prefill_enabled',
