@@ -32,6 +32,65 @@ def _py_compiles(data: bytes) -> bool:
         return False
 
 
+# Module attributes that every module has without a binding in its source.
+_MODULE_DUNDERS = frozenset({
+    "__name__", "__file__", "__doc__", "__package__", "__spec__",
+    "__loader__", "__builtins__", "__path__", "__cached__",
+    "__annotations__", "__dict__",
+    # zero-argument super() makes the compiler reference __class__
+    "__class__",
+})
+
+
+def _undefined_globals(data: bytes) -> set[str] | None:
+    """Global names that the module reads but never binds, imports or
+    gets from builtins. py_compile does not see these; at run time they
+    are a NameError.
+
+    Returns None when the answer is not knowable from the source: a
+    star import, a module __getattr__, or source that does not compile.
+    Static only (stdlib symtable): names put into globals() at run time
+    show up here, so callers compare against the pre-image."""
+    import ast
+    import builtins
+    import symtable
+
+    try:
+        text = data.decode("utf-8")
+        tree = ast.parse(text)
+        top = symtable.symtable(text, "uplift-check.py", "exec")
+    except (SyntaxError, ValueError, UnicodeDecodeError):
+        return None
+    if "__getattr__" in top.get_identifiers() or any(
+            isinstance(node, ast.ImportFrom)
+            and any(alias.name == "*" for alias in node.names)
+            for node in ast.walk(tree)):
+        return None
+
+    defined: set[str] = set()
+    used: set[str] = set()
+    for sym in top.get_symbols():
+        if sym.is_assigned() or sym.is_imported() or sym.is_namespace():
+            defined.add(sym.get_name())
+        if sym.is_referenced():
+            used.add(sym.get_name())
+
+    stack = list(top.get_children())
+    while stack:
+        table = stack.pop()
+        stack.extend(table.get_children())
+        for sym in table.get_symbols():
+            name = sym.get_name()
+            if sym.is_declared_global() and (
+                    sym.is_assigned() or sym.is_imported()):
+                defined.add(name)
+            # Implicit global: read in this scope, bound nowhere on the
+            # way out. Class bodies report unbound names the same way.
+            if sym.is_referenced() and sym.is_global():
+                used.add(name)
+    return used - defined - set(dir(builtins)) - _MODULE_DUNDERS
+
+
 def compile_gate(parsed: dict, tree_root: str,
                  overrides: dict | None = None,
                  reverse: bool = False) -> list[str]:
@@ -76,6 +135,23 @@ def compile_gate(parsed: dict, tree_root: str,
                 # pre-image already un-compilable: not the patch's doing —
                 # report honestly, do not block (upstream ships it that way)
                 pass
+            else:
+                # A hunk can still apply after upstream renamed a name it
+                # uses; that compiles and fails only at run time. Check
+                # only files that were clean before the patch: a file
+                # that already reads unbound names (runtime-injected
+                # globals, fixtures) gives no trustworthy verdict.
+                post_undef = _undefined_globals(new_bytes)
+                base_undef = (_undefined_globals(content)
+                              if content is not None else set())
+                if post_undef and base_undef == set():
+                    new_names = sorted(post_undef)
+                    if new_names:
+                        problems.append(
+                            f"{fp['path']}: patch uses undefined "
+                            f"name(s) {', '.join(new_names)} (not defined, "
+                            "imported or builtin in this file; renamed "
+                            "upstream?)")
         elif ext == ".json":
             try:
                 json.loads(new_bytes.decode("utf-8"))

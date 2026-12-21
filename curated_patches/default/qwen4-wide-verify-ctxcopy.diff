@@ -1290,21 +1290,21 @@ index 4c44cf71..69094e7d 100644
      _NORM_CLASS = Qwen3_5RMSNormGated
      _PATCHED = True
 diff --git a/omlx/patches/qwen35_moe_routed_decode.py b/omlx/patches/qwen35_moe_routed_decode.py
-index 402f1646..ac7f9106 100644
+index a96b7531..5942a136 100644
 --- a/omlx/patches/qwen35_moe_routed_decode.py
 +++ b/omlx/patches/qwen35_moe_routed_decode.py
-@@ -1305,6 +1305,16 @@ def _ensure_verify_window_patch(cls) -> None:
+@@ -1303,6 +1303,16 @@ def _ensure_verify_window_patch(cls) -> None:
              y = routed_verify_window(feed_forward, x)
              if y is not None:
                  return y.reshape(x.shape)
-+            # Above WINDOW_MAX_ROWS in non-row-exact verify, dispatch straight to
++            # Above VERIFY_MAX_ROWS in non-row-exact verify, dispatch straight to
 +            # the stateless MoE block (sorted gather_qmm + NAX/A8) instead of
 +            # mlx-vlm's unsorted per-token fallback.
 +            if (
 +                is_verify_armed()
 +                and not is_row_exact_armed()
 +                and x.ndim == 3
-+                and x.size // x.shape[-1] > WINDOW_MAX_ROWS
++                and x.size // x.shape[-1] > VERIFY_MAX_ROWS
 +            ):
 +                return feed_forward(x)
          return original(self, feed_forward, x)
