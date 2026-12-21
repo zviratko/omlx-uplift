@@ -828,7 +828,7 @@
  "uplift.se.reqdivergence.equal": "(= ベース)",
  "uplift.se.reqdivergence.equal.title": "このプロファイルはこの値の独自のコピーを保存しているため、現在だけベースと一致しています。後でベースを編集しても変わりません。",
  "uplift.se.restart_title": "キュー内の一部設定はモデルの再読み込み後に適用されます",
- "uplift.se.save_split_title": "SAVE は再読み込みなしで適用される設定を書き込みます。残りはモデルの再読み込みが必要です — RESTART MODEL を使用してください。",
+ "uplift.se.save_then_restart_title": "一部の変更にはモデルの再読み込みが必要です。SAVE の後、このボタンは RESTART MODEL に変わります。",
  "uplift.se.failed_suffix": "失敗",
  "uplift.se.save_all_title": "基底モデルと未保存の変更があるすべてのプロファイルタブを一度で保存（基底が先）",
  "uplift.se.saved_all": "保存済み",

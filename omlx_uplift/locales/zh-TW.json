@@ -828,7 +828,7 @@
  "uplift.se.reqdivergence.equal": "(= 基礎)",
  "uplift.se.reqdivergence.equal.title": "此設定檔儲存了此值的獨立副本,因此只是目前與基礎相同。之後編輯基礎不會改變它。",
  "uplift.se.restart_title": "部分排隊設定在重新加載模型後生效",
- "uplift.se.save_split_title": "SAVE 僅寫入無需重新載入即可生效的設定。其餘設定需要重新載入模型 — 請使用 RESTART MODEL。",
+ "uplift.se.save_then_restart_title": "部分變更需要重新載入模型。按下 SAVE 後，此按鈕會變成 RESTART MODEL。",
  "uplift.se.failed_suffix": "失敗",
  "uplift.se.save_all_title": "一次儲存基礎模型和所有未儲存變更的配置檔分頁（先基礎）",
  "uplift.se.saved_all": "已儲存",

@@ -832,7 +832,7 @@
  "uplift.se.reqdivergence.equal": "(igual à base)",
  "uplift.se.reqdivergence.equal.title": "Este perfil guarda sua própria cópia deste valor, então só coincide com a base agora. Uma edição posterior da base não o altera.",
  "uplift.se.restart_title": "Alguns ajustes na fila se aplicam após recarregar o modelo",
- "uplift.se.save_split_title": "SALVAR grava as definições que se aplicam sem recarregamento. As demais exigem recarregar o modelo — use RESTART MODEL.",
+ "uplift.se.save_then_restart_title": "Algumas alterações exigem recarregar o modelo. Depois de SALVAR, este botão passa a ser RESTART MODEL.",
  "uplift.se.failed_suffix": "falhou",
  "uplift.se.save_all_title": "Salva o modelo base e todas as abas de perfil com alterações não salvas de uma vez (base primeiro)",
  "uplift.se.saved_all": "salvo",

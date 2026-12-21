@@ -828,7 +828,7 @@
  "uplift.se.reqdivergence.equal": "(= základ)",
  "uplift.se.reqdivergence.equal.title": "Tento profil má vlastní kopii této hodnoty, takže se se základem shoduje jen teď. Pozdější úprava základu ji nezmění.",
  "uplift.se.restart_title": "Některá nastavení ve frontě se použijí až po znovu načtení modelu",
- "uplift.se.save_split_title": "ULOŽIT zapíše nastavení, která se projeví okamžitě. Ostatní vyžadují znovunačtení modelu - použijte RESTART MODEL.",
+ "uplift.se.save_then_restart_title": "Některé změny vyžadují znovunačtení modelu. Po ULOŽENÍ se toto tlačítko změní na RESTART MODEL.",
  "uplift.se.failed_suffix": "selhalo",
  "uplift.se.save_all_title": "Uloží základní model a všechny karty profilu s neuloženými změnami najednou (nejdřív základ)",
  "uplift.se.saved_all": "uloženo",

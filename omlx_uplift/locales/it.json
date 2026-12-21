@@ -828,7 +828,7 @@
  "uplift.se.reqdivergence.equal": "(uguale al base)",
  "uplift.se.reqdivergence.equal.title": "Questo profilo salva una propria copia di questo valore, quindi coincide con la base solo ora. Una modifica successiva della base non lo cambia.",
  "uplift.se.restart_title": "Alcune impostazioni in coda si applicano solo dopo la ricarica del modello",
- "uplift.se.save_split_title": "SALVA scrive le impostazioni che si applicano senza ricarica. Le altre richiedono la ricarica del modello — usa RIAVVIA MODELLO.",
+ "uplift.se.save_then_restart_title": "Alcune modifiche richiedono la ricarica del modello. Dopo SALVA questo pulsante diventa RIAVVIA MODELLO.",
  "uplift.se.failed_suffix": "fallito",
  "uplift.se.save_all_title": "Salva in un colpo il modello base e ogni scheda profilo con modifiche non salvate (prima il base)",
  "uplift.se.saved_all": "salvato",

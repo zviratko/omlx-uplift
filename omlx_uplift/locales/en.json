@@ -828,7 +828,7 @@
  "uplift.se.reqdivergence.equal": "(= base)",
  "uplift.se.reqdivergence.equal.title": "This profile stores its own copy of this value, so it only matches the base right now. A later base edit does not change it.",
  "uplift.se.restart_title": "Some queued settings take effect only after you reload the model",
- "uplift.se.save_split_title": "SAVE writes settings that apply live. The rest need a model reload - use RESTART MODEL.",
+ "uplift.se.save_then_restart_title": "Some changes need a model reload. After SAVE this button becomes RESTART MODEL.",
  "uplift.se.failed_suffix": "failed",
  "uplift.se.save_all_title": "Saves the base model and every profile tab with unsaved changes in one go (base first)",
  "uplift.se.saved_all": "saved",

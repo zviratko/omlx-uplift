@@ -832,7 +832,7 @@
  "uplift.se.reqdivergence.equal": "(identique à la base)",
  "uplift.se.reqdivergence.equal.title": "Ce profil stocke sa propre copie de cette valeur ; elle ne correspond à la base que pour l'instant. Une modification ultérieure de la base ne la change pas.",
  "uplift.se.restart_title": "Certains réglages en file s'appliquent après rechargement du modèle",
- "uplift.se.save_split_title": "ENREGISTRER écrit les paramètres applicables sans rechargement. Les autres exigent un rechargement — utilisez RESTART MODEL.",
+ "uplift.se.save_then_restart_title": "Certains changements exigent un rechargement du modèle. Après ENREGISTRER, ce bouton devient RESTART MODEL.",
  "uplift.se.failed_suffix": "échec",
  "uplift.se.save_all_title": "Enregistre le modèle de base et tous les onglets de profil aux modifications non enregistrées en une fois (base d’abord)",
  "uplift.se.saved_all": "enregistré",

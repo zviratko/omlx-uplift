@@ -828,7 +828,7 @@
  "uplift.se.reqdivergence.equal": "(= 基础)",
  "uplift.se.reqdivergence.equal.title": "此配置文件保存了该值的独立副本,因此只是当前与基础相同。之后编辑基础不会改变它。",
  "uplift.se.restart_title": "部分排队设置在重新加载模型后生效",
- "uplift.se.save_split_title": "SAVE 只写入无需重新加载即可生效的设置。其余设置需要重新加载模型 — 请使用 RESTART MODEL。",
+ "uplift.se.save_then_restart_title": "部分更改需要重新加载模型。点击 SAVE 后，此按钮会变为 RESTART MODEL。",
  "uplift.se.failed_suffix": "失败",
  "uplift.se.save_all_title": "一次保存基础模型和所有未保存更改的配置文件标签页（先基础）",
  "uplift.se.saved_all": "已保存",
