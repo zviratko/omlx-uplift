@@ -1642,6 +1642,7 @@ async function ptCheckNow(quiet) {
                 return id + ': ' + ptMsg('uplift.patches.retired_toast',
                     'Removed from the catalog and switched off; deleted after 14 days unless you switch it back on')
                     + (rep.reason ? ' (' + rep.reason + ')' : '');
+            if (rep.check === 'source_behind') return id + ': ' + rep.reason;
             if (rep.check === 'error') return id + ': ' + ptMsg('uplift.patches.check_error', 'check failed') + ' — ' + rep.reason;
             return null;
         }).filter(Boolean);

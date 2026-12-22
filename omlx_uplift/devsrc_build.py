@@ -287,6 +287,13 @@ def _refresh_patch_sources(cfg: dict, res) -> dict:
                     # "source re-gate failed - HTTP 404")
                     _ds._emit(res, "out", f"{pid}: retired from the patch catalog"
                                       f" - {rep.get('reason') or 'no longer published'}")
+                elif rep.get("check") == "source_behind":
+                    # not a build fault and not a pin case: the stored copy
+                    # builds; only the upstream source is behind it
+                    if pid in quiet:
+                        _ds._log.info("%s: %s", pid, rep.get("reason"))
+                    else:
+                        _ds._emit(res, "out", f"{pid}: {rep.get('reason')}")
                 elif rep.get("check") == "error":
                     # LOG-2: the drift gate's failure used to vanish here while
                     # fetch_and_gate printed an unattributed 'gate REJECTED' —

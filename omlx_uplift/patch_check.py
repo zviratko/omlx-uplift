@@ -156,6 +156,40 @@ def _pr_merged_into_base(src: dict, diff_bytes: bytes | None,
         return None
 
 
+def _stored_still_applies(store, p, root, overrides, skip, kind) -> bool:
+    """True when the version this row uses applies to the gated tree with
+    at least one file still to change. Then a source that fails the same
+    gate is behind the stored copy, not broken on this box."""
+    from . import patchsource as _ps
+    scope = _patches.patch_scope(p)
+    target = "build" if _patches.scope_touches_dev(scope) else "runtime"
+    tv = _patches.version_target(p, target)
+    ver = store.get_version(p, tv) if tv else None
+    data = _ps._read_patch_file(store, ver) if ver else None
+    if not data:
+        return False
+    try:
+        res = _ps.validate(data, root, overrides=overrides,
+                           reverse=bool(p.get("reversal")),
+                           skip_patterns=skip, tree_kind=kind)
+    except Exception:                       # noqa: BLE001 - display verdict
+        return False
+    return bool(res.get("ok")) and any(
+        f.get("status") == "ok" for f in res.get("files") or [])
+
+
+def _source_behind_reason(p: dict, src: dict) -> str:
+    if src.get("kind") == "github_pr" and src.get("pr"):
+        what = "PR %s#%s" % (src.get("repo", "?"), src["pr"])
+        fix = "the PR needs a rebase"
+    else:
+        what = "the source"
+        fix = "the source needs a rebase"
+    mine = "bundled" if p.get("curated") else "stored"
+    return ("%s version is newer than %s - %s, try checking later "
+            "(%s version stays in use)" % (mine, what, fix, mine))
+
+
 def check_all(store, tree_root: str, dev_root=_DEV_ROOT_DEFAULT) -> dict:
     """Re-fetch every github_pr/url source — ENABLED AND DISABLED alike.
     A user who disabled a broken patch still wants to know when upstream
@@ -269,6 +303,20 @@ def check_all(store, tree_root: str, dev_root=_DEV_ROOT_DEFAULT) -> dict:
                                           "deleted after %d days unless you "
                                           "enable it"
                                           % _curated.PRUNE_AFTER_DAYS}
+                continue
+            if (result.get("stage") == "gate"
+                    and _stored_still_applies(store, p, root, overrides,
+                                              skip, kind)):
+                # SOURCE BEHIND (user report 2026-12-22, mistral-open-think):
+                # the catalog shipped a rebased copy, then pointed the entry
+                # at the upstream PR, whose branch still sits on an older
+                # base. The stored copy applies here and the PR diff does
+                # not, so this is not a fault on the box: the PR needs a
+                # rebase. Nothing changes; the next check retries.
+                reports[pid] = {"check": "source_behind",
+                                "reason": _source_behind_reason(p, src),
+                                "files": _ps._ui_files(result),
+                                "curated": bool(p.get("curated"))}
                 continue
             reports[pid] = {"check": "error", "reason": result.get("reason"),
                             "files": _ps._ui_files(result)}

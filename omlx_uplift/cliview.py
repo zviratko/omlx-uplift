@@ -142,6 +142,7 @@ _CHECK_WORDS = {
     "obsolete": ("UPSTREAMED", "36"),
     "obsolete_reversed": ("RESTORED", "33"),
     "delisted": ("RETIRED", "33"),
+    "source_behind": ("PR BEHIND", "33"),
     "error": ("ERROR", "31"),
 }
 
