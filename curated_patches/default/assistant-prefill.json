@@ -1,0 +1,9 @@
+{
+  "description": "New per-model and per-profile setting Assistant prefill (assistant_prefill): text the reply starts with on every chat request. The server appends it as a partial assistant message before templating, so the model continues it and the response holds only the continuation; a request that already ends on an assistant message keeps its own. Applies to /v1/chat/completions and /v1/messages. Empty = off. Field in the model settings window and the uplift model editor. For Mistral models that open [THINK] in the prefill it needs mistral-open-think. Upstream PR jundot/omlx#6858.",
+  "source": {
+    "kind": "github_pr",
+    "repo": "jundot/omlx",
+    "pr": 6858
+  },
+  "scope": "dev"
+}
