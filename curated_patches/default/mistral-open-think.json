@@ -1,7 +1,9 @@
 {
-  "description": "Mistral (tekken) models such as NemoChonk: a request whose partial assistant message opens [THINK] and carries more text (a thinking seed) was not seen as open thinking, because the turn scan had no Mistral marker and looked only at the last three prompt tokens. The model's own [/THINK] was then dropped and the seeded thinking and the answer both landed in content. The fix treats [/INST], [/TOOL_RESULTS] and [/SYSTEM_PROMPT] as turn boundaries and reads the native [THINK]/[/THINK] ids from the tokenizer. Upstream PR jundot/omlx#6764 (by 0xbrianh-dev), vendored here rebased onto main d4d67f6c because its live diff no longer applies there (test file context); the added lines are identical to the PR. Drop this copy and link the PR when it is rebased or merged.",
+  "description": "Mistral (tekken) models such as NemoChonk: a request whose partial assistant message opens  and carries more text (a thinking seed) was not seen as open thinking, because the turn scan had no Mistral marker and looked only at the last three prompt tokens. The model's own  was then dropped and the seeded thinking and the answer both landed in content. The fix treats ,  and  as turn boundaries and reads the native /  ids from the tokenizer. Upstream PR jundot/omlx#6764 (by 0xbrianh-dev). The vendored copy and PR produce byte-identical trees on main afdf706e9.",
   "source": {
-    "kind": "file"
+    "kind": "github_pr",
+    "repo": "jundot/omlx",
+    "pr": 6764
   },
   "scope": "dev"
 }
