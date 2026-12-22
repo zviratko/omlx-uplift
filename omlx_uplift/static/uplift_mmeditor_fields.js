@@ -1041,6 +1041,20 @@ function renderEditorFields(container) {
         ggGate.append(ggWrap);
         gsb.append(ggGate);
     }
+    if (!S.isDiffusion(m)) {
+        // assistant-prefill build patch: the reply starts with this text on
+        // every chat request. Verbatim (no trim). The row leaves when the
+        // live server's schema does not know the key (older keg).
+        const apWrap = seBind('textarea', 'assistant_prefill', {
+            label: C.tf('modal.model_settings.assistant_prefill', 'Assistant Prefill'),
+            hint: C.tf('modal.model_settings.assistant_prefill_hint',
+                'Text the reply starts with on every chat request. The model continues from it, and the response does not repeat it. Leave empty to turn it off.') });
+        apWrap.classList.add('se-wide');
+        g.append(apWrap);
+        Promise.resolve(MM_GLUE.modelSettingsFields()).then(fields => {
+            if (fields && !fields.has('assistant_prefill')) apWrap.remove();
+        }).catch(() => {});
+    }
 
     if (!S.isDiffusion(m))
             if (CORE.seValues.reasoning_parser !== undefined || m.reasoning_parsers) {

@@ -141,6 +141,8 @@ const SE_GEN_CLEAR = [
     ['max_tokens', null], ['min_p', null], ['presence_penalty', null],
     ['force_sampling', false], ['reasoning_parser', null],
     ['guided_grammar_enabled', false], ['guided_grammar', ''],
+    // assistant-prefill build patch: classic clears it right after the grammar
+    ['assistant_prefill', ''],
     ['ttl_seconds', null], ['enableIndexCache', false], ['index_cache_freq', 0],
     ['enable_thinking', false], ['enableThinkingBudget', false],
     ['thinking_budget_tokens', 0],

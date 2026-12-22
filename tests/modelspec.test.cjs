@@ -1059,6 +1059,22 @@ test('f18: prefill_helper pair round-trips so an Uplift save never clears it', (
         'prefill_helper_layers']));
     assert.strictEqual(kept.prefill_helper_node_id, 'node-7');
 });
+test('assistant_prefill round-trips verbatim and drops on a keg without it', () => {
+    const m = base();
+    const seed = '[THINK]Plan first.\n\nNew facts:\n';
+    const st = S.buildState(m, { assistant_prefill: seed });
+    assert.strictEqual(st.assistant_prefill, seed);
+    const p = S.buildPayload(st, m);
+    assert.strictEqual(p.assistant_prefill, seed, 'no trim: the newline is part of it');
+    assert.strictEqual(S.buildPayload(S.buildState(m, {}), m).assistant_prefill, null,
+        'empty clears the stored prefill');
+    const stripped = S.adaptToServerPayload(p, new Set(['a8_prefill_enabled']));
+    assert.ok(!('assistant_prefill' in stripped),
+        'extra=forbid on a keg without the build patch would 422 the save');
+    const kept = S.adaptToServerPayload(p, new Set(['assistant_prefill']));
+    assert.strictEqual(kept.assistant_prefill, seed);
+    assert.ok(S.TYPE_ONLY_KEYS.has('assistant_prefill'));
+});
 test('f18: prefill_helper is NOT reload material and IS type-strip material', () => {
     // routes.py applies it through engine.configure_prefill_helper() — "Applied
     // without reloading the model", so a RELOAD badge here would be a lie.

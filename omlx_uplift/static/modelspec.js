@@ -101,6 +101,7 @@
         // them like its neighbours.
         'gpu_power_limit_w', 'activation_fp16_enabled',
         'guided_grammar_enabled', 'guided_grammar',
+        'assistant_prefill',
         'max_tool_result_tokens', 'chat_template_kwargs', 'forced_ct_kwargs',
         'trust_remote_code', 'index_cache_freq', 'turboquant_kv_enabled',
         'turboquant_kv_scheme', 'turboquant_kv_bits', 'moe_expert_offload_enabled',
@@ -169,6 +170,7 @@
         if (on(s.thinking_budget_enabled)) out.push('thinking_budget_enabled');
         if (on(s.cache_reasoning_output)) out.push('cache_reasoning_output');
         if (on(s.guided_grammar_enabled) || s.guided_grammar) out.push('guided_grammar');
+        if (s.assistant_prefill) out.push('assistant_prefill');
         if (on(s.turboquant_kv_enabled)) out.push('turboquant_kv_enabled');
         if (on(s.mtp_enabled)) out.push('mtp_enabled');
         if (on(s.vlm_mtp_enabled)) out.push('vlm_mtp_enabled');
@@ -375,6 +377,7 @@
             activation_fp16_supported: !!(model && model.activation_fp16_supported === true),
             guided_grammar_enabled: s.guided_grammar_enabled || false,
             guided_grammar: s.guided_grammar || '',
+            assistant_prefill: s.assistant_prefill || '',
             enableToolResultLimit: !!s.max_tool_result_tokens,
             max_tool_result_tokens: s.max_tool_result_tokens || null,
             reasoning_parser: s.reasoning_parser || '',
@@ -674,6 +677,8 @@
             cache_reasoning_output: ms.cache_reasoning_output ?? null,
             guided_grammar_enabled: !!ms.guided_grammar_enabled,
             guided_grammar: ms.guided_grammar_enabled ? (ms.guided_grammar || null) : null,
+            // verbatim: leading/trailing whitespace is part of the prefill
+            assistant_prefill: ms.assistant_prefill || null,
             max_tool_result_tokens: ms.enableToolResultLimit ? (ms.max_tool_result_tokens || null) : 0,
             chat_template_kwargs: Object.keys(chatTemplateKwargs).length > 0 ? chatTemplateKwargs : null,
             forced_ct_kwargs: forcedCtKwargs.length > 0 ? forcedCtKwargs : null,
@@ -1313,7 +1318,10 @@
         // SYNC-1 fire 18 (upstream f6897ff #5065): a keg older than the tip has
         // no Prefill Accelerator fields, and its ModelSettingsRequest is
         // extra='forbid' — the pair must be dropped there, never sent as null.
-        'prefill_helper_node_id', 'prefill_helper_layers'];
+        'prefill_helper_node_id', 'prefill_helper_layers',
+        // assistant-prefill build patch (not upstream yet): a keg without it
+        // 422s the key, so drop it there.
+        'assistant_prefill'];
     function dropPostTipKeys(obj, fields) {
         if (!fields) return obj;
         let out = obj;
@@ -1355,7 +1363,7 @@
         'enable_thinking', 'cache_reasoning_output',
         'thinking_budget_enabled', 'thinking_budget_tokens',
         'reasoning_parser', 'guided_grammar_enabled', 'guided_grammar',
-        'max_tool_result_tokens',
+        'assistant_prefill', 'max_tool_result_tokens',
         // SYNC-1 run 34 (upstream 69abd86f #5562): the whole family rides
         // profiles and every request carries its own values (server
         // _specprefill_kwargs) — an alias differs on activation, drafter,
