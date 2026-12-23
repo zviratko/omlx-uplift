@@ -66,6 +66,30 @@ test('TAIL-1: fine windows stay live at POP-PIN cadence via incremental tails', 
         'a detected hole must trip tailBreak so the next fetch repairs with a full window');
 });
 
+test('GATED-TAIL: a full cache missing the requested key fetches the whole window', () => {
+    // (handoff 2026-12-23) Gated cards (Power Draw, Temperature) are
+    // fetched by probeGatedCards() AFTER the /latest round-trip, so on a
+    // full-screen board the other cards' keys already filled
+    // metricCache[w]. Tailing from maxTs then returned only points newer
+    // than now: the card started empty and accumulated one point per
+    // 5 s tick. after= is only valid when NOTHING the card asked for is
+    // missing from the cache.
+    const m = src.match(/const url = [\s\S]*?;\n/);
+    assert.ok(m, 'the series URL construction must be present');
+    const mk = new Function('API', 'key', 'w', 'tailOk', 'missing', 'cache',
+                            m[0] + ' return url;');
+    const cache = { maxTs: 1798016464.123 };
+    const full = mk('API', 'k', '15m', true, true, cache);
+    assert.ok(!full.includes('after='),
+        'cache full but the requested key missing -> NO after= (full window)');
+    const tail = mk('API', 'k', '15m', true, false, cache);
+    assert.ok(tail.includes('after=1798016464.123'),
+        'cache holds every requested key -> the tail still rides');
+    const cold = mk('API', 'k', '15m', false, true, cache);
+    assert.ok(!cold.includes('after='),
+        'no completed full fetch -> no after=');
+});
+
 test('freshness stamps at REQUEST issue, not at response', () => {
     const fetchSite = src.slice(src.indexOf('_fetching.set(sk, { t: Date.now(), seq });'),
                                 src.indexOf('_fetching.set(sk, { t: Date.now(), seq });') + 4500);   // TAIL-1: merge block grew the handler

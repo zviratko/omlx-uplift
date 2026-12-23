@@ -1571,7 +1571,7 @@ function metricFetch(id, force) {
     // tick after TTL elapses always sees the data as due.
     cache.at = Date.now();
     const url = `${API}/uplift/api/metrics/series?keys=${encodeURIComponent(key)}&window=${w}`
-              + (tailOk ? `&after=${cache.maxTs.toFixed(3)}` : '');
+              + (tailOk && !missing ? `&after=${cache.maxTs.toFixed(3)}` : '');
     CH_GLUE.fetchJson(url)
         .then(d => {
             cache.fails = 0;
