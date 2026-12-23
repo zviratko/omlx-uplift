@@ -11,7 +11,12 @@ fixed annoyance, changed behavior, new command), add one bullet under an
 `Unreleased` into a version section. Not a commit dump — skip refactors
 users never see.
 
-## Unreleased
+## [4.6] - 2026-12-23
+
+- The Splash card gains an exact cached states toggle and the model editor gains an additional aliases row, mirroring two new upstream settings.
+- Chart windows drop the 30-day timescale; the store keeps 7 days.
+
+*Verified against omlx up to v0.8.9.*
 
 ## [4.5] - 2026-12-22
 
