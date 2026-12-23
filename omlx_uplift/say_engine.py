@@ -515,12 +515,6 @@ def resolve(name: str, language=None) -> Optional[dict]:
     return None
 
 
-def say_name_of(model: str) -> str:
-    """'say:Zuzana' -> 'Zuzana' (the model marker stores the raw name)."""
-    return str(model or "")[len(SAY_PREFIX):] if str(model or "").startswith(
-        SAY_PREFIX) else ""
-
-
 # A tail like 'cs-CZ' / 'zh-Hans' / 'pt' is a language, not a voice name.
 # Voice names with spaces or dots (identifiers) never match; a genuine
 # three-letter voice name still wins, because resolve() runs first.

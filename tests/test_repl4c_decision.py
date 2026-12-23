@@ -563,16 +563,6 @@ def test_resolve_path_empty_pool_is_not_found(monkeypatch):
         de.resolve_path("whatever")
 
 
-def test_check_decision_model_seam_stays_native_only(monkeypatch):
-    """The legacy gate keeps its meaning (and its name) for callers that
-    want /v1/systemone specifically."""
-    _patch_pool(monkeypatch, dict(_POOL))
-    _stub_base(monkeypatch)
-    assert de._check_decision_model("alpha-dec") is None
-    with pytest.raises(de.BadInput, match="not a decision model"):
-        de._check_decision_model("qwen-chat")
-
-
 # ---- generic request shaping ------------------------------------------------
 
 def test_build_generic_request_shape():

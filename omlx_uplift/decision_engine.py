@@ -573,16 +573,6 @@ def resolve_path(model_id: str) -> str:
                    "and chat models via /v1/decisions)")
 
 
-def _check_decision_model(model_id: str) -> None:
-    """Legacy native-only seam (REPL-4c), kept alive: start() now routes
-    through resolve_path, this asserts the /v1/systemone path specifically
-    (and is the monkeypatch target of the U66 logging tests)."""
-    path = resolve_path(model_id)
-    if path != PATH_NATIVE:
-        raise BadInput(f"{model_id} is not a decision model "
-                       "(this bench scores /v1/systemone models)")
-
-
 def _lease(model_id: str):
     """The upstream lease seam, isolated for testing: returns an async CM
     yielding a leased DecisionEngine. Local stand-in classes above mean
