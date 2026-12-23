@@ -30,6 +30,33 @@ const html = fs.readFileSync(path.join(STATIC_DIR, 'index.html'), 'utf8');
 const feed = fs.readFileSync(path.join(STATIC_DIR, 'uplift_feed.js'), 'utf8');
 const rs = fs.readFileSync(path.join(STATIC_DIR, 'uplift_reqsearch.js'), 'utf8');
 
+test('live feed reuses one local clock for starts and ends across redraws', () => {
+    let clocks = 0;
+    class Clock extends Intl.DateTimeFormat {
+        constructor(...args) { super(...args); clocks++; }
+    }
+    const element = () => ({ children: [], append(...nodes) { this.children.push(...nodes); } });
+    const list = { ...element(), style: {}, closest: () => null,
+        set innerHTML(_) { this.children.length = 0; } };
+    const nodes = { reqfeed: list, 'reqfeed-sub': {},
+        'reqfeed-pop': { classList: { add() {} }, addEventListener() {} } };
+    const window = { UpliftCore: require('../omlx_uplift/static/core.js'),
+        UpliftDom: { $: id => nodes[id] },
+        Uplift: { state: { reqFeedRows: new Map() }, reqSearch: {} } };
+    // Run only the checked-in feed module, with no network or remote scripts.
+    require('node:vm').runInNewContext(feed, { window, Intl: { DateTimeFormat: Clock },
+        addEventListener() {}, document: { createElement: element, addEventListener() {} } });
+    const api = window.Uplift.feed;
+    api.upsertReq('a', { state: 'complete', startedAt: 100, endedAt: 112 });
+    assert.strictEqual(clocks, 0, 'closed popup needs no formatter');
+    api.openFeed();
+    api.renderReqFeed();
+    const born = list.children[0].children.find(n => n.className === 'req-start');
+    assert.strictEqual(born.textContent, new Date(100000).toLocaleTimeString('en-GB'));
+    assert.ok(born.title.endsWith(new Date(112000).toLocaleTimeString('en-GB')));
+    assert.strictEqual(clocks, 1);
+});
+
 test('popup wrapper carries no static modal-overlay class and sits outside #grid', () => {
     const pop = html.match(/<div id="reqfeed-pop"[^>]*>/);
     assert.ok(pop, '#reqfeed-pop exists');

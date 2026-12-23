@@ -185,6 +185,15 @@ function gateMilestones(hits) {
 
 /* ---------------- request lifecycle feed ---------------- */
 const MAX_REQFEED = 30;
+let feedClock;
+function feedTime(ms) {
+    const date = new Date(ms);
+    if (!Number.isFinite(date.getTime())) return '--:--:--';
+    if (!feedClock) feedClock = new Intl.DateTimeFormat('en-GB', {
+        hour: '2-digit', minute: '2-digit', second: '2-digit',
+    });
+    return feedClock.format(date);
+}
 const reqFeedRows = S.reqFeedRows;   // shared Map (uplift_state.js): live panel + reqsearch read it
 let sseSource = null;
 let lastFrameAt = 0;   // ACT-SLEEP-1: stamp of the last SSE frame received (any type)
@@ -310,10 +319,10 @@ function renderReqFeed() {
         const born = document.createElement('span');
         born.className = 'req-start';
         const bt = r.startedAt ? r.startedAt * 1000 : (r.reqTs || r.ts);
-        born.textContent = bt ? new Date(bt).toLocaleTimeString('en-GB') : '--:--:--';
+        born.textContent = bt ? feedTime(bt) : '--:--:--';
         born.title = r.endedAt
             ? C.tf('uplift.req.started_ended', 'started · ended') + ': '
-              + new Date(r.endedAt * 1000).toLocaleTimeString('en-GB')
+              + feedTime(r.endedAt * 1000)
             : C.tf('uplift.req.started', 'started');
         const name = document.createElement('span');
         name.className = 'model-name';
