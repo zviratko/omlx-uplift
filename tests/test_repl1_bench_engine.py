@@ -274,6 +274,19 @@ async def test_sse_replay_after_disconnect(fake_bench):
     assert terminal in ("upload_done", "upload_skipped")
 
 
+@pytest.mark.asyncio
+async def test_replay_preserves_engine_serialization_policy():
+    from omlx_uplift import bench_engine, decision_engine, embed_engine
+
+    run = types.SimpleNamespace(cond=asyncio.Condition(), terminal=True,
+                                events=[{"file": Path("result")}])
+    with pytest.raises(TypeError):
+        await anext(bench_engine.event_stream(run))
+    for stream in (bench_engine.event_stream(run, json_default=str),
+                   decision_engine.event_stream(run), embed_engine.event_stream(run)):
+        assert [chunk async for chunk in stream] == ['data: {"file": "result"}\n\n']
+
+
 def out_task(out, fake_bench):
     run = fake_bench.get_run(out["bench_id"])
     return run.task

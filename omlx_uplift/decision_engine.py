@@ -1068,25 +1068,6 @@ def reset_results() -> dict:
     return {"status": "reset"}
 
 
-async def event_stream(run: DecisionRun, *, keepalive_s: float = 60.0):
-    seen = 0
-    try:
-        while True:
-            async with run.cond:
-                while seen >= len(run.events) and not run.terminal:
-                    try:
-                        async with asyncio.timeout(keepalive_s):
-                            await run.cond.wait()
-                    except TimeoutError:
-                        break
-                new = list(run.events[seen:])
-                seen = len(run.events)
-                done = run.terminal
-            for ev in new:
-                yield f"data: {json.dumps(ev, default=str)}\n\n"
-            if not new and not done:
-                yield ": keepalive\n\n"
-            if done:
-                break
-    except asyncio.CancelledError:
-        pass
+def event_stream(run: DecisionRun, *, keepalive_s: float = 60.0):
+    from .bench_engine import event_stream as replay
+    return replay(run, keepalive_s=keepalive_s, json_default=str)
