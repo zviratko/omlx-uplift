@@ -26,10 +26,19 @@ from omlx_uplift import accuracy_engine, bench_queue as bq, context_engine
 KINDS = bq.KINDS
 
 # Engine exception classes are matched BY NAME (_is_retryable/_is_bad_input)
-# because every engine module owns its own — the fakes follow suit.
+# to support independent providers as well as shared bench errors.
 Conflict = type("Conflict", (Exception,), {})
 NotReady = type("NotReady", (Exception,), {})
 BadInput = type("BadInput", (Exception,), {})
+
+
+@pytest.mark.parametrize("name", ["Conflict", "NotFound", "BadInput"])
+def test_bench_errors_can_be_caught_across_engines(name):
+    from omlx_uplift import bench_engine, decision_engine, embed_engine
+
+    for module in (bq, decision_engine, embed_engine, accuracy_engine, context_engine):
+        with pytest.raises(getattr(bench_engine, name)):
+            raise getattr(module, name)("refused")
 
 
 class World:

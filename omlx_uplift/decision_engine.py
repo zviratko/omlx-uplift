@@ -91,7 +91,9 @@ import uuid
 from pathlib import Path
 from typing import Any, Optional
 
-from .atomicio import finite as _finite
+from .bench_errors import BadInput, Conflict, NotFound
+
+from .atomicio import finite as _finite, write_text_atomic
 from . import paths
 from .evals.systemone import loader, metrics
 
@@ -130,18 +132,6 @@ except ImportError:  # CI / older kegs: local stand-ins (never raised there)
 # items stream progress at pack granularity + this item stride (a 300-item
 # pack with no mid-progress reads as a hang; per-item events would spam)
 PROGRESS_STRIDE = 20
-
-
-class Conflict(Exception):
-    pass
-
-
-class NotFound(Exception):
-    pass
-
-
-class BadInput(Exception):
-    pass
 
 
 class NotRunning(Exception):
@@ -581,16 +571,6 @@ def resolve_path(model_id: str) -> str:
     raise BadInput(f"{model_id} (engine_type={et}) cannot be scored by the "
                    "decision bench (only decision models via /v1/systemone "
                    "and chat models via /v1/decisions)")
-
-
-def _check_decision_model(model_id: str) -> None:
-    """Legacy native-only seam (REPL-4c), kept alive: start() now routes
-    through resolve_path, this asserts the /v1/systemone path specifically
-    (and is the monkeypatch target of the U66 logging tests)."""
-    path = resolve_path(model_id)
-    if path != PATH_NATIVE:
-        raise BadInput(f"{model_id} is not a decision model "
-                       "(this bench scores /v1/systemone models)")
 
 
 def _lease(model_id: str):
@@ -1058,9 +1038,7 @@ def get_accumulated() -> list[dict]:
 
 
 def _save_accum() -> None:
-    f = _acc_file()
-    f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps(get_accumulated(), indent=1))
+    write_text_atomic(_acc_file(), json.dumps(get_accumulated(), indent=1))
 
 
 def results_payload() -> dict:
@@ -1080,25 +1058,6 @@ def reset_results() -> dict:
     return {"status": "reset"}
 
 
-async def event_stream(run: DecisionRun, *, keepalive_s: float = 60.0):
-    seen = 0
-    try:
-        while True:
-            async with run.cond:
-                while seen >= len(run.events) and not run.terminal:
-                    try:
-                        async with asyncio.timeout(keepalive_s):
-                            await run.cond.wait()
-                    except TimeoutError:
-                        break
-                new = list(run.events[seen:])
-                seen = len(run.events)
-                done = run.terminal
-            for ev in new:
-                yield f"data: {json.dumps(ev, default=str)}\n\n"
-            if not new and not done:
-                yield ": keepalive\n\n"
-            if done:
-                break
-    except asyncio.CancelledError:
-        pass
+def event_stream(run: DecisionRun, *, keepalive_s: float = 60.0):
+    from .bench_engine import event_stream as replay
+    return replay(run, keepalive_s=keepalive_s, json_default=str)

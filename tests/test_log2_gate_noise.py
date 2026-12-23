@@ -80,10 +80,21 @@ class TestQuietGateLog(unittest.TestCase):
 
     def test_check_all_uses_quiet(self):
         """The drift check must pass quiet=True (its failure is expected)."""
-        import inspect
+        from unittest.mock import patch
+        from omlx_uplift import patches
 
-        src = inspect.getsource(patchsource.check_all)
-        self.assertIn("quiet=True", src)
+        tree = self._fake_tree()
+        store = patches.PatchStore(tree)
+        manifest = patches.empty_manifest()
+        manifest["patches"].append({"id": "test", "source": {"kind": "url"},
+                                    "scope": "omlx", "versions": []})
+        store.save(manifest)
+        with patch.object(patchsource, "fetch_and_gate",
+                          return_value={"ok": False, "stage": "fetch"}) as gate:
+            report = patchsource.check_all(store, tree)
+        self.assertEqual(report["reports"]["test"]["check"], "error")
+        gate.assert_called_once()
+        self.assertIs(gate.call_args.kwargs.get("quiet"), True)
 
 
 def _rmtree(d):

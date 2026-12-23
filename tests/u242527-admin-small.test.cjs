@@ -21,7 +21,7 @@ test('UP-24: terminal task rows get REMOVE on every board kind', () => {
 });
 
 test('UP-25: session/all-time clear + cache purges wired with classic confirms', () => {
-    const u = S('uplift_usage.js');
+    const u = S('uplift_boot.js');
     for (const [mount, url] of [['usage-actions', 'stats/clear'],
         ['usage-actions', 'stats/clear-alltime'],
         ['cache-actions', 'ssd-cache/clear'], ['cache-actions', 'hot-cache/clear']]) {
@@ -31,8 +31,7 @@ test('UP-25: session/all-time clear + cache purges wired with classic confirms',
     assert.match(u, /'status\.clear_confirm'/);
     assert.match(u, /'status\.clear_ssd_cache_confirm'/);
     assert.match(u, /'status\.runtime_cache\.clear_memory_confirm'/);
-    assert.match(u, /window\.Uplift\._usageGlue\.pollStats\(\)/);
-    assert.match(S('uplift.js'), /get pollStats\(\) \{ return pollStats; \}/);
+    assert.match(u, /\.then\(\(\) => \{ try \{ pollStats\(\);/);
     const h = S('index.html');
     assert.match(h, /id="usage-actions"/);
     assert.match(h, /id="cache-actions"/);

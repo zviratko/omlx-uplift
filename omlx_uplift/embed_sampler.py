@@ -54,23 +54,18 @@ from __future__ import annotations
 import threading
 from typing import Optional
 
+from .sampler_common import RateSampler, lazy_sampler
+
 KEY_EMBEDDING_TOKENS = "embedding.tokens_s"
 EMBED_KEY_PREFIX = "embedding."
 
 
-class EmbedSampler:
+class EmbedSampler(RateSampler):
     """Accumulator: finished embedding batches in, per-tick tok/s out.
 
     ``note_batch`` runs on the MLX-executor thread(s); ``drain`` runs on
     the collector/fast-sampler threads. One lock, no I/O, O(1) per event.
     """
-
-    def __init__(self) -> None:
-        self._lock = threading.Lock()
-        # Monotonic total of credited tokens (every channel drains from
-        # this same total through its own baseline).
-        self._credited = 0.0
-        self._bases: dict[str, tuple[float, float]] = {}
 
     # ---- engine-thread events -------------------------------------------
 
@@ -98,30 +93,16 @@ class EmbedSampler:
         as decode_sampler.drain — the two paths cover different spans and
         can never steal from each other."""
         with self._lock:
-            base = self._bases.get(channel)
-            total = self._credited
-            if base is None:
-                self._bases[channel] = (now, total)
-                return {KEY_EMBEDDING_TOKENS: 0.0}
-            b_ts, b_total = base
-            dt = now - b_ts
-            if dt <= 0:
-                return {KEY_EMBEDDING_TOKENS: 0.0}
-            toks = total - b_total
-            self._bases[channel] = (now, total)
-        return {KEY_EMBEDDING_TOKENS: toks / dt}
+            _, rate, _ = self._rates(channel, now)
+        return {KEY_EMBEDDING_TOKENS: rate}
 
 
-_sampler: Optional[EmbedSampler] = None
-_sampler_lock = threading.Lock()
+_sampler: Optional[EmbedSampler] = None  # optional isolated instance for tests
+_default = lazy_sampler(EmbedSampler)
 
 
 def get_embed_sampler() -> EmbedSampler:
-    global _sampler
-    with _sampler_lock:
-        if _sampler is None:
-            _sampler = EmbedSampler()
-        return _sampler
+    return _sampler if _sampler is not None else _default()
 
 
 # ---- per-request pairing (thread-local) ---------------------------------

@@ -52,8 +52,7 @@ def set_enabled(store, patch_id: str, enabled: bool,
         return {"ok": False, "reason": f"unknown patch id: {patch_id}"}
     if enabled and not p.get("versions"):
         return {"ok": False, "reason": "no validated version — add a source first"}
-    target_v = p.get("desired_version") or max(
-        (v.get("v", 0) for v in p["versions"]), default=0)
+    target_v = _patches.desired_or_latest(p)
     desired = store.get_version(p, target_v) or {}
     approved_now: list[str] = []
     if enabled:
@@ -104,8 +103,7 @@ def approve(store, patch_id: str, mode: str = "once") -> dict:
         return {"ok": False, "reason": f"unknown patch id: {patch_id}"}
     if not p.get("versions"):
         return {"ok": False, "reason": "no validated version — add a source first"}
-    target_v = p.get("desired_version") or max(
-        (v.get("v", 0) for v in p["versions"]), default=0)
+    target_v = _patches.desired_or_latest(p)
     desired = store.get_version(p, target_v) or {}
     held = _safeguards.held((desired.get("safeguards") or {}).get("codes", []),
                             p.get("safeguard_always"), p.get("safeguard_once"),
@@ -156,8 +154,7 @@ def set_targets(store, patch_id: str, runtime: bool, dev: bool,
         return res
     new = (_patches.SCOPE_BOTH if (runtime and dev)
            else _patches.SCOPE_DEV if dev else _patches.SCOPE_OMLX)
-    target_v = p.get("desired_version") or max(
-        (v.get("v", 0) for v in p.get("versions", [])), default=0)
+    target_v = _patches.desired_or_latest(p)
     ver = store.get_version(p, target_v) if target_v else None
     if not p.get("enabled") or new != cur:
         if not ver:
@@ -368,7 +365,7 @@ def promote(store, patch_id: str, approve: str | None = None) -> dict:
     p = store.find(manifest, patch_id)
     if p is None:
         return {"ok": False, "reason": f"unknown patch id: {patch_id}"}
-    newest = max((v.get("v", 0) for v in p.get("versions", [])), default=0)
+    newest = _patches.newest_version(p)
     if not newest or newest == p.get("desired_version"):
         return {"ok": False, "reason": "no candidate to promote"}
     cand = store.get_version(p, newest) or {}
@@ -429,7 +426,7 @@ def update_patch(store, patch_id: str, tree_root: str,
     # ordering rule: stamps on a stale copy are silently discarded)
     manifest = store.load()
     p = store.find(manifest, patch_id)
-    newest = max((v.get("v", 0) for v in p.get("versions", [])), default=0)
+    newest = _patches.newest_version(p)
     res["newest_version"] = newest
     if not newest or newest == p.get("desired_version"):
         res["promoted"] = False
@@ -594,7 +591,7 @@ def _tombstone_build_copies(manifest, store, p) -> set:
 
 def _abs_patch_file(store, version: dict) -> str:
     pf = version.get("patch_file") or ""
-    return pf if os.path.isabs(pf) else os.path.join(store.base_dir, pf)
+    return os.path.join(store.base_dir, pf)
 
 
 def _live_patch_paths(manifest, store) -> set:
@@ -665,7 +662,7 @@ def remove_patch(store, patch_id: str, tree_root: str) -> dict:
         bd = (_patches.keg_record(v, keg) or {}).get("backup_dir")
         if not bd:
             continue
-        bd_full = bd if os.path.isabs(bd) else os.path.join(store.base_dir, bd)
+        bd_full = os.path.join(store.base_dir, bd)
         one = diffapply.restore_backup(bd_full, tree_root)
         for key in ("files",):
             restore_report[key] = restore_report[key] + one.get(key, [])
@@ -684,8 +681,7 @@ def remove_patch(store, patch_id: str, tree_root: str) -> dict:
             bd = rec.get("backup_dir")
             if not other_root or not bd or not os.path.isdir(other_root):
                 continue
-            bd_full = (bd if os.path.isabs(bd)
-                       else os.path.join(store.base_dir, bd))
+            bd_full = os.path.join(store.base_dir, bd)
             diffapply.restore_backup(bd_full, other_root)
             _sweep(v, bd)
             _patches.clear_keg_record(v, other_keg)
@@ -695,8 +691,7 @@ def remove_patch(store, patch_id: str, tree_root: str) -> dict:
         if v.get("kegs"):
             continue  # another tree still needs these backups
         for bd in swept.get(id(v), []):
-            bd_full = (bd if os.path.isabs(bd)
-                       else os.path.join(store.base_dir, bd))
+            bd_full = os.path.join(store.base_dir, bd)
             # sweep every keg's leaf under backups/<id>.v<N>/
             shutil.rmtree(os.path.dirname(bd_full), ignore_errors=True)
         # PAT-TABLE QA (2026-10-20): a disable+restart cycle restores and
@@ -714,7 +709,7 @@ def remove_patch(store, patch_id: str, tree_root: str) -> dict:
     for ver in p.get("versions", []):
         pf = ver.get("patch_file")
         if pf:
-            path = pf if os.path.isabs(pf) else os.path.join(store.base_dir, pf)
+            path = os.path.join(store.base_dir, pf)
             if path in keep:
                 continue
             try:

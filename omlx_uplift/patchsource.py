@@ -169,17 +169,7 @@ def dev_build_root() -> str | None:
     tiny and import-safe — DEV-2/DEV-5 read the full config from dev.json."""
     from . import devsrc
 
-    bases = []
-    env_base = os.environ.get("OMLX_BASE_PATH")
-    if env_base:
-        bases.append(os.path.join(env_base, "uplift"))
-    bases.append(os.path.expanduser(os.path.join("~", ".omlx", "uplift")))
-    # the standard coexistence layout: bootstrap may have run inside a
-    # shell that exported OMLX_BASE_PATH=~/.omlx-dev while the server does
-    # not (or vice versa) — that split is exactly what rejected adds
-    bases.append(os.path.join(os.path.expanduser(devsrc.RUNTIME_DEFAULTS["base_path"]),
-                              "uplift"))
-    for base in dict.fromkeys(bases):
+    for base in devsrc.candidate_bases(carrier=True):
         cfg = devsrc.load_config(base)
         cand = (devsrc.src_path(cfg) if cfg
                 else os.path.join(base, "dev-src"))
@@ -196,14 +186,7 @@ def _dev_cfg_for(root: str | None) -> dict | None:
 
     if not root:
         return None
-    bases = []
-    env_base = os.environ.get("OMLX_BASE_PATH")
-    if env_base:
-        bases.append(os.path.join(env_base, "uplift"))
-    bases.append(os.path.expanduser(os.path.join("~", ".omlx", "uplift")))
-    bases.append(os.path.join(os.path.expanduser(
-        devsrc.RUNTIME_DEFAULTS["base_path"]), "uplift"))
-    for base in dict.fromkeys(bases):
+    for base in devsrc.candidate_bases(carrier=True):
         cfg = devsrc.load_config(base)
         if cfg and os.path.realpath(devsrc.src_path(cfg)) == \
                 os.path.realpath(root):
@@ -222,9 +205,6 @@ def pristine_build_root(fetch: bool = True):
     Falls back to the dev-src carrier (with a WARNING naming why) when no
     worktree can be made, and yields None when omlx-dev is not set up -
     callers then refuse dev scope exactly as before."""
-    import shutil
-    import tempfile
-
     from . import devsrc
 
     carrier = dev_build_root()
@@ -237,33 +217,18 @@ def pristine_build_root(fetch: bool = True):
             devsrc.fetch_sync_ref(cfg)
         except Exception as exc:            # noqa: BLE001 - offline is fine
             _log.info("gate root: sync ref fetch skipped (%s)", exc)
-    tmp = tempfile.mkdtemp(prefix="uplift-gate-")
-    made = False
-    try:
+    with contextlib.ExitStack() as stack:
         try:
-            devsrc.detached_base_worktree(cfg, tmp)
-            made = True
+            root = stack.enter_context(devsrc.temporary_worktree(cfg, "uplift-gate-"))
         except Exception as exc:            # noqa: BLE001
             _log.warning("gate root: clean base worktree unavailable (%s) - "
                          "gating against %s, which carries the build's own "
                          "patch commits", exc, carrier)
-        yield tmp if made else carrier
-    finally:
-        if made:
-            # check=False never raises (a timeout comes back as rc 124)
-            devsrc._git(["worktree", "remove", "--force", tmp],
-                        cwd=devsrc.src_path(cfg), check=False)
-        shutil.rmtree(tmp, ignore_errors=True)
+            root = carrier
+        yield root
 
 
-def _read_patch_file(store, version: dict) -> bytes | None:
-    pf = version.get("patch_file") or ""
-    path = pf if os.path.isabs(pf) else os.path.join(store.base_dir, pf)
-    try:
-        with open(path, "rb") as fh:
-            return fh.read()
-    except OSError:
-        return None
+_read_patch_file = _patches.read_stored_diff
 
 
 def _prune_once(store, manifest) -> None:
@@ -322,14 +287,13 @@ def _tested_base(gate_root) -> str | None:
     None (not a repo, no commit yet, git missing — every failure mode
     reads as 'untagged', never as an error). Cheap: one rev-parse at
     store time, not on the gate hot path."""
-    import subprocess
+    from . import devsrc
 
     if not gate_root or not os.path.isdir(gate_root):
         return None
     try:
-        p = subprocess.run(["git", "-C", gate_root, "rev-parse", "HEAD"],
-                           capture_output=True, text=True, timeout=10)
-    except (OSError, subprocess.TimeoutExpired):
+        p = devsrc._git(["rev-parse", "HEAD"], cwd=gate_root, check=False, timeout=10)
+    except OSError:
         return None
     sha = (p.stdout or "").strip()
     return sha if p.returncode == 0 and re.fullmatch(r"[0-9a-f]{40}", sha) else None
@@ -408,7 +372,7 @@ def _pristine_overlay(store, patch, tree_root: str) -> dict | None:
         if not bd:
             continue
         seen = True
-        bd_full = bd if os.path.isabs(bd) else os.path.join(store.base_dir, bd)
+        bd_full = os.path.join(store.base_dir, bd)
         meta_path = os.path.join(bd_full, "meta.json")
         meta = diffapply._load_backup_meta(meta_path)
         for rel_key, info in meta.get("files", {}).items():

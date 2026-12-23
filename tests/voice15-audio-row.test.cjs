@@ -56,10 +56,10 @@ function loadIfActivity() {
     const fn = /function ifActivity\(g, m\) \{[\s\S]*?\n\}/.exec(uplift);
     assert.ok(maps && fbs && fn, 'IF_ACTIVITY_* + ifActivity exist in uplift.js');
     const C = {
-        tf: (key) => ({ 'uplift.audio.transcribing': 'Přepis',
+        tf: (key, fallback) => ({ 'uplift.audio.transcribing': 'Přepis',
                         'uplift.audio.realtime': 'Přepis realtime',
                         'uplift.audio.synthesizing': 'Syntéza řeči' }[key]
-                      || '??' + key),
+                      || fallback || '??' + key),
         fmtDuration: (n) => (n >= 60 ? Math.floor(n / 60) + 'm' : n + 's'),
     };
     const ctx = vm.createContext({ C });
@@ -89,6 +89,23 @@ test('V15: same detail groups ×N with the OLDEST elapsed', () => {
     ] });
     assert.strictEqual(g.act.textContent, 'Syntéza řeči ×2 · 4s');
 });
+
+test('batch progress counts inputs separately from requests and hides missing totals', () => {
+    const { ifActivity } = loadIfActivity();
+    const g = { act: el() };
+    const paint = activities => {
+        const raw = { active_models: { models: [{ id: 'm', activities }] } };
+        ifActivity(g, core.normalize(raw).models[0]);
+        return g.act.textContent;
+    };
+    const a = { kind: 'embedding', detail: 'Embedding', total_items: 64, completed_items: 32 };
+    assert.match(paint([a, { ...a, total_items: 16, completed_items: 0 }]), /×2 · Inputs: 32\/80/);
+    assert.match(paint([{ ...a, completed_items: undefined }]), /Inputs: 64/);
+    assert.doesNotMatch(paint([a, { ...a, total_items: null }]), /Inputs/);
+    assert.match(paint([{ kind: 'reranking', detail: 'Reranking', total_items: 8 }]), /Documents: 8/);
+    assert.match(paint([{ kind: 'decision', detail: 'Deciding', total_items: 4 }]), /Questions: 4/);
+});
+
 
 test('V15: realtime marks .live', () => {
     const { ifActivity } = loadIfActivity();

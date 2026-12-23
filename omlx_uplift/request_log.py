@@ -30,6 +30,8 @@ import time
 from collections import deque
 from typing import Any
 
+from . import request_context
+
 log = logging.getLogger("omlx_uplift.request_log")
 
 RING_LIMIT = 200          # finished rows kept for the feed
@@ -260,8 +262,6 @@ class RequestTracker:
         # ids finalized by the event hook (late birth events must not
         # resurrect them); bounded like _persisted in the collector.
         self._done_ids: set[str] = set()
-        # ids of rows whose state changed since the last drain (for SSE)
-        self._dirty_ids: set[str] = set()
         # rid -> consecutive sample-passes the row was absent from an
         # otherwise-OK snapshot (MISSES-GRACE; see sample())
         self._miss_counts: dict[str, int] = {}
@@ -393,18 +393,12 @@ class RequestTracker:
                     after = merged.get("output")
                     if after and after != before:
                         hint = loop_hint(after)
-                        if hint != prev.get("loop_hint"):
-                            self._dirty_ids.add(rid)   # chip appears via SSE
                         merged["loop_hint"] = hint
                 if not merged.get("loop_hint") and tok_tail:
                     # Streaming consumers drain the text collector — fall
                     # back to token-id repetition when text is unavailable.
                     hint = detect_repeat_tokens(tok_tail) >= LOOP_MIN_REPEATS
-                    if hint != prev.get("loop_hint"):
-                        self._dirty_ids.add(rid)
                     merged["loop_hint"] = hint
-                if merged.get("state") != prev.get("state"):
-                    self._dirty_ids.add(rid)
                 self._active[rid] = merged
             # departed rows -> complete. Only when the row's own model was
             # sampled OK this pass (a failed sample says nothing about
@@ -455,15 +449,12 @@ class RequestTracker:
                             done.update(_capture_payload(final))
                     except Exception:  # noqa: BLE001
                         log.debug("finalize payload capture failed", exc_info=True)
-                    self._done.append(done)
-                    self._done_ids.add(rid)
-                    self._dirty_ids.add(rid)
+                    self._record_done(done)
                     del self._active[rid]
             # stale active rows (engine vanished mid-flight)
             for rid in list(self._active):
                 if now - self._active[rid].get("ts", now) > ACTIVE_STALE_S:
                     row = self._active[rid]
-                    self._dirty_ids.add(rid)
                     self._miss_counts.pop(rid, None)
                     # ZOMBIE-1 (user 2026-10-10: 'I see requests in queued
                     # state after restart, historical ones, no activity'):
@@ -484,8 +475,7 @@ class RequestTracker:
                     done["_tick_final"] = True   # a guess, not an exact
                                                  # harvest — resurrectable
                                                  # if the request is back
-                    self._done.append(done)
-                    self._done_ids.add(rid)
+                    self._record_done(done)
                     del self._active[rid]
             self._sampled_at = now
 
@@ -495,7 +485,10 @@ class RequestTracker:
         with self._lock:
             rows = list(self._active.values()) + list(self._done)
         rows.sort(key=lambda r: r.get("ts", 0.0), reverse=True)
-        return rows[: max(1, min(limit, RING_LIMIT + len(self._active)))]
+        # Only lookup() for a single inspector may see client attribution.
+        selected = rows[:max(1, min(limit, RING_LIMIT + len(self._active)))]
+        return [{k: v for k, v in row.items() if k not in ("client_ip", "model_alias")}
+                if "client_ip" in row or "model_alias" in row else row for row in selected]
 
     def lookup(self, request_id: str) -> dict[str, Any] | None:
         """Row for one id from the ring buffer (active wins over done)."""
@@ -535,6 +528,7 @@ class RequestTracker:
                "started_at": now,
                "prompt_tokens": getattr(request, "num_prompt_tokens", 0) or 0}
         try:
+            row.update(request_context.current(model))
             row.update(_capture_payload(request))
         except Exception:  # noqa: BLE001 — capture must never reject a row
             log.debug("payload capture failed", exc_info=True)
@@ -543,8 +537,6 @@ class RequestTracker:
                 return
             prev = self._active.get(rid, {})
             merged = {**prev, **row}
-            if row["state"] != prev.get("state"):
-                self._dirty_ids.add(rid)
             self._active[rid] = merged
 
     def note_finalize(self, rid: str, model: str, snap: dict) -> None:
@@ -605,21 +597,15 @@ class RequestTracker:
                 dur = now - float(birth)
                 if dur > 0 and n_out:
                     row["tps"] = round(n_out / dur, 1)
-            self._done.append(row)
-            self._done_ids.add(rid)
+            self._record_done(row)
             self._miss_counts.pop(rid, None)
-            if len(self._done_ids) > 4 * RING_LIMIT:
-                # oldest first: evict against the done ring's contents
-                self._done_ids &= {r["id"] for r in self._done}
-            self._dirty_ids.add(rid)
 
-    def drain_dirty(self) -> list[dict[str, Any]]:
-        """State-changed rows since the last call (SSE deltas)."""
-        with self._lock:
-            ids, self._dirty_ids = self._dirty_ids, set()
-            pool = {r["id"]: r for r in self._active.values()}
-            pool.update({r["id"]: r for r in reversed(self._done)})
-        return [pool[i] for i in ids if i in pool]
+    def _record_done(self, row: dict) -> None:
+        """Bound late-event tracking for both sampled and hook completions under the lock."""
+        self._done.append(row)
+        self._done_ids.add(row["id"])
+        if len(self._done_ids) > 4 * RING_LIMIT:
+            self._done_ids.intersection_update(r["id"] for r in self._done)
 
     async def cancel(self, engine_pool: Any, request_id: str) -> bool:
         """Abort *request_id* on whichever engine holds it.
@@ -665,7 +651,6 @@ class RequestTracker:
                         row["state"] = "cancelling"
                         row["finish"] = "aborted"
                         row["ts"] = time.time()
-                        self._dirty_ids.add(request_id)
                 if async_core is not None and hasattr(async_core, "abort_request"):
                     ok = bool(await async_core.abort_request(request_id))
                 else:

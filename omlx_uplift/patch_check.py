@@ -108,7 +108,6 @@ def _pr_merged_into_base(src: dict, diff_bytes: bytes | None,
         return None
     tls = bool(src.get("insecure_tls"))
     try:
-        import subprocess
         api = _ps.fetch_bytes(
             f"https://api.github.com/repos/{ref[0]}/pulls/{ref[1]}", tls)
         if not api["ok"]:
@@ -132,21 +131,10 @@ def _pr_merged_into_base(src: dict, diff_bytes: bytes | None,
                 return True                   # true merge-commit flow, done
         if not diff_bytes:
             return None                       # nothing to content-gate with
-        import tempfile
-        wt = tempfile.mkdtemp(prefix="uplift-base-gate-")
-        os.rmdir(wt)                          # worktree add wants it absent
-        try:
-            add = devsrc._git(["worktree", "add", "--detach", "--force",
-                               wt, base], cwd=root, check=False)
-            if add.returncode != 0:
-                return None                   # objects not fetched yet
+        with devsrc.temporary_worktree(cfg, "uplift-base-gate-", ref=base) as wt:
             res = _ps.fetch_and_gate({"kind": "upload", "data": diff_bytes}, wt,
-                                 reverse=reverse, skip_patterns=None)
+                                     reverse=reverse, skip_patterns=None)
             return _gate_all_already(res) if res.get("ok") else False
-        finally:
-            devsrc._git(["worktree", "remove", "--force", wt], cwd=root,
-                        check=False)
-            subprocess.run(["rm", "-rf", wt], check=False)
     except Exception as exc:                         # noqa: BLE001 — fail soft
         # LOG-SILENT-1: fail-soft stays (None = inconclusive), but a
         # NameError or corrupt manifest used to read exactly like 'cannot
@@ -190,6 +178,196 @@ def _source_behind_reason(p: dict, src: dict) -> str:
             "(%s version stays in use)" % (mine, what, fix, mine))
 
 
+def _mark_obsolete(store, patch: dict) -> bool:
+    return store.set_state(patch, "obsolete",
+                           "upstream now contains the patch — consider removing")
+
+
+def _merged(store, p, version):
+    from . import patchsource as _ps
+    data = _ps._read_patch_file(store, version) if version else None
+    return _ps._pr_merged_into_base(p["source"], data, reverse=bool(p.get("reversal")))
+
+
+def _failed_check(store, p, result, gate, to_retire) -> dict:
+    from . import patchsource as _ps
+    root, overrides, skip, kind = gate
+    src = p["source"]
+    if (result.get("stage") == "gate"
+            and p.get("state") in ("applied", "update_available")):
+        # Merged then touched: the build target may already be upstream
+        # even when the newest candidate fails the forward gate.
+        target = _patches.version_target(p, "build")
+        version = store.get_version(p, target) if target else None
+        if _merged(store, p, version) is True and _mark_obsolete(store, p):
+            return {"check": "obsolete"}
+    if (result.get("stage") == "fetch" and result.get("status") == 404
+            and p.get("curated") and not p.get("curated_adopted")):
+        from . import curated
+        reason = "the catalog no longer serves this patch (HTTP 404)"
+        to_retire.append((p.get("id"), reason))
+        return {"check": "delisted", "reason": (
+            f"{reason} - disabled; deleted after {curated.PRUNE_AFTER_DAYS} "
+            "days unless you enable it")}
+    if (result.get("stage") == "gate"
+            and _stored_still_applies(store, p, root, overrides, skip, kind)):
+        return {"check": "source_behind", "reason": _source_behind_reason(p, src),
+                "files": _ps._ui_files(result), "curated": bool(p.get("curated"))}
+    return {"check": "error", "reason": result.get("reason"),
+            "files": _ps._ui_files(result)}
+
+
+def _upstreamed(store, manifest, p, latest, result, tree_root, dev_root,
+                tree_clean, base_lacks, drifted) -> bool:
+    from . import patchsource as _ps
+    scope = _patches.patch_scope(p)
+    if not _patches.scope_touches_dev(scope):
+        if drifted:
+            files = result["files"]
+            return tree_clean and bool(files) and all(f["status"] == "already" for f in files)
+        return tree_clean and _gate_all_already(result)
+    if p.get("state") != "applied":
+        return False
+    # Never count the carrier's own committed hunks as upstream proof.
+    if not drifted and dev_root is not _DEV_ROOT_DEFAULT and _gate_all_already(result):
+        return True
+    verdict = _merged(store, p, latest)
+    if drifted or verdict is not None or base_lacks or not _patches.scope_touches_keg(scope):
+        return verdict is True
+    # Inconclusive ancestry: trust a keg only if the overlay was stripped
+    # or the patch has never been mounted (keg ids churn on rebuild).
+    overlay = _ps._pristine_overlay(store, p, tree_root)
+    if overlay is None and _has_applied_record(p):
+        return False
+    keg = _ps.fetch_and_gate(p["source"], tree_root, overrides=overlay,
+                             reverse=bool(p.get("reversal")),
+                             skip_patterns=_patches.skip_patterns(manifest), quiet=True)
+    return keg.get("ok") and _gate_all_already(keg)
+
+
+def _candidate_report(store, p, version, *, stale: bool) -> dict:
+    """Apply the same adoption policy even when a stored candidate stopped drifting."""
+    from . import patchsource as _ps
+    v = version["v"]
+    codes = (version.get("safeguards") or {}).get("codes") or []
+    held = _safeguards.held(codes, p.get("safeguard_always"),
+                            p.get("safeguard_once"), version.get("content_sha256"))
+    owned = p.get("curated") and not p.get("curated_adopted")
+    promote = bool(p.get("enabled") and not held and (p.get("auto_update") or owned))
+    row = {"check": "update_available", "v": v, "promoted": promote,
+           "curated": bool(p.get("curated"))}
+    if stale:
+        row["adopted_stale"] = True
+    else:
+        store.set_state(p, "update_available", f"v{v} available from source")
+    if promote:
+        # Pins still win at apply time.
+        p["desired_version"] = v
+        store.set_state(p, "pending", f"v{v} auto-promoted — applies on {_ps.applies_phrase(p)}")
+    elif stale:
+        row["reason"] = f"v{v} is stored but not in use — press Promote"
+        store.set_state(p, "update_available", row["reason"])
+    elif held:
+        row["reason"] = f"v{v} stored, needs your approval ({', '.join(held)}) — press Approve"
+    elif not p.get("enabled"):
+        row["reason"] = f"v{v} stored — enable the patch to pick it up"
+    else:
+        row["reason"] = f"v{v} is stored but not in use — press Promote"
+    return row
+
+
+def _store_candidate(store, manifest, p, result, tree_root) -> dict:
+    from . import patchsource as _ps
+    src = p["source"]
+    if _patches.patch_scope(p) == _patches.SCOPE_BOTH and tree_root:
+        # a drifted 'both' candidate stores the SRC-gate report; the
+        # keg overlay has its own real hazard (custom_kernels/*.py
+        # wrapper landing next to stale compiled artifacts). Re-run
+        # the keg gate (cheap, already the pattern above) and adopt
+        # ITS problems — same merge _add_gate does at add time. When
+        # the keg re-gate cannot answer (fetch dead), keep the src
+        # report untouched: a lost hold is worse than an over-strict
+        # one (the pre-change behaviour).
+        keg_res = _ps.fetch_and_gate(
+            src, tree_root,
+            overrides=_ps._pristine_overlay(store, p, tree_root),
+            reverse=bool(p.get("reversal")),
+            skip_patterns=_patches.skip_patterns(manifest))
+        keg_sg = keg_res.get("safeguards")
+        if keg_sg is not None:
+            result["safeguards"] = {
+                "problems": keg_sg.get("problems", []),
+                "codes": keg_sg.get("codes", []),
+                "advisories": (result.get("safeguards") or {}).get("advisories", []),
+                "truncated": keg_sg.get("truncated", False)}
+    version = _ps._store_version(store, p, result)
+    return _candidate_report(store, p, version, stale=False)
+
+
+def _check_one(store, manifest, p, tree_root, dev_root, to_retire) -> dict:
+    from . import patchsource as _ps
+    if p.get("delisted"):
+        return {"check": "delisted", "reason": p.get("delisted_reason")
+                or "removed from the curated catalog"}
+    gate = _ps._gate_root_selection(store, manifest, p, tree_root, dev_root=dev_root)
+    root, overrides, skip, kind = gate
+    if not root:
+        dev = _patches.scope_touches_dev(_patches.patch_scope(p))
+        return {"check": "error", "reason": (
+            "dev-src checkout not found — cannot re-gate a dev patch" if dev
+            else "no omlx tree found — cannot re-gate a runtime patch")}
+    result = _ps.fetch_and_gate(p["source"], root, overrides=overrides,
+                                reverse=bool(p.get("reversal")), skip_patterns=skip,
+                                tree_kind=kind, quiet=True)
+    if not result["ok"]:
+        return _failed_check(store, p, result, gate, to_retire)
+    sha = result["content_sha256"]
+    newest = _patches.newest_version(p)
+    latest = store.get_version(p, newest) if newest else None
+    head = result.get("source_head_sha")
+    drifted = (latest is not None and (
+        (latest.get("content_sha256") != sha
+         and not _ps._same_route_noise_only(store, latest,
+                                        result.get("diff"))) or
+        (head and latest.get("source_head_sha") and
+         latest.get("source_head_sha") != head)))
+    base_lacks = (not p.get("reversal") and bool(result.get("files"))
+                  and any(f.get("status") == "ok"
+                          for f in result["files"]))
+    tree_clean = overrides is not None or not _has_applied_record(p)
+    if (drifted or p.get("state") == "applied") and _upstreamed(
+            store, manifest, p, latest, result, tree_root, dev_root,
+            tree_clean, base_lacks, drifted):
+        if _mark_obsolete(store, p):
+            return {"check": "obsolete"}
+        if drifted:
+            return {"check": "error", "reason": (
+                f"cannot mark patch obsolete from state {p.get('state')} — "
+                "stored version unchanged")}
+    if drifted:
+        return _store_candidate(store, manifest, p, result, tree_root)
+    if (p.get("state") == "obsolete"
+            and "upstream now contains"
+            in (p.get("state_detail") or "")
+            and base_lacks):
+        # SELF-HEAL of the false-obsolete class (2026-10-20): the
+        # re-gate proves the stored diff still APPLIES to the
+        # tree it was gated on — upstream cannot carry what it
+        # demonstrably lacks; the old verdict read a tree's own
+        # mounted hunks (stale keg-id strip). Walk the state back;
+        # 'enabled' was never touched, the next materialize or
+        # boot mount restores the code for real.
+        if store.set_state(
+                p, "applied",
+                "revalidated — upstream does NOT carry the patch "
+                "(former obsolete verdict read the tree's own "
+                "mounted hunks)"):
+            return {"check": "obsolete_reversed"}
+    if newest and newest != p.get("desired_version"):
+        return _candidate_report(store, p, latest, stale=True)
+    return {"check": "up_to_date"}
+
+
 def check_all(store, tree_root: str, dev_root=_DEV_ROOT_DEFAULT) -> dict:
     """Re-fetch every github_pr/url source — ENABLED AND DISABLED alike.
     A user who disabled a broken patch still wants to know when upstream
@@ -223,360 +401,12 @@ def check_all(store, tree_root: str, dev_root=_DEV_ROOT_DEFAULT) -> dict:
         pid = p.get("id")
         if src.get("kind") not in ("github_pr", "url"):
             continue
-        if p.get("delisted"):
-            # RETIRED (user report 2026-11-02): the catalog no longer
-            # publishes this source, so re-fetching it can only produce a 404
-            # that reads as a gate fault. curated.sync decided it once, with
-            # the listing as proof; say the same thing here and change
-            # nothing (the entry stays stored and disabled until the operator
-            # removes it).
-            reports[pid] = {"check": "delisted",
-                            "reason": p.get("delisted_reason")
-                            or "removed from the curated catalog"}
-            continue
-        root, overrides, skip, kind = _ps._gate_root_selection(
-            store, manifest, p, tree_root, dev_root=dev_root)
-        if not root:
-            scope = _patches.patch_scope(p)
-            reports[pid] = {
-                "check": "error",
-                "reason": ("dev-src checkout not found — cannot re-gate a "
-                           "dev patch") if _patches.scope_touches_dev(scope)
-                else "no omlx tree found — cannot re-gate a runtime patch"}
-            continue
-        result = _ps.fetch_and_gate(src, root, overrides=overrides,
-                                reverse=bool(p.get("reversal")),
-                                skip_patterns=skip, tree_kind=kind,
-                                quiet=True)
-        if not result["ok"]:
-            # A merged-then-touched PR fails the drift gate in EXACTLY
-            # this shape: its content landed in the base and later
-            # commits moved the context (path moves, trimmed hunks).
-            # Stopping here made the upstreamed probe — which lives on
-            # the not-drifted path below — unreachable for precisely
-            # that class (live case jundot/omlx#4320: 6/17 files failed
-            # on a base that ALREADY carried every line). Probe
-            # merged-ness before reporting the error; only an
-            # affirmative verdict changes state (fail-safe rule).
-            # An update_available row is ALSO a live row: its build
-            # target still rides the base, and the merged-then-touched
-            # shape is identical (live case 2026-12-14: an oq-mem row
-            # awaiting promotion printed 'source re-gate failed' minutes
-            # before materialize proved the same patch UPSTREAMED). Probe
-            # the version the BUILD uses, not the newest stored — in
-            # update_available the newest is the candidate that just
-            # failed, while the base carries the applied one.
-            if (result.get("stage") == "gate"
-                    and p.get("state") in ("applied", "update_available")):
-                tv0 = _patches.version_target(p, "build")
-                cur_v0 = store.get_version(p, tv0) if tv0 else None
-                diff_b0 = _ps._read_patch_file(store, cur_v0) if cur_v0 else None
-                merged = _ps._pr_merged_into_base(
-                    src, diff_b0, reverse=bool(p.get("reversal")))
-                if merged is True and store.set_state(
-                        p, "obsolete",
-                        "upstream now contains the patch — "
-                        "consider removing"):
-                    reports[pid] = {"check": "obsolete"}
-                    changed_any = True
-                    continue
-            if (result.get("stage") == "fetch"
-                    and result.get("status") == 404
-                    and p.get("curated") and not p.get("curated_adopted")):
-                # A catalog row whose own URL 404s is a patch the catalog
-                # retired (the sync lane is the normal decider; a box that
-                # only ever runs `patch check` must not read that as a gate
-                # fault). Queue the same verdict and the same rule: disabled,
-                # stored, removable by the operator only.
-                #
-                # ORDER IS LOAD-BEARING: retire() writes through set_enabled,
-                # which saves its own reload - and this function saves ITS
-                # manifest copy at the end of the loop. Doing it inline made
-                # that final save restore the pre-retirement row (enabled,
-                # un-stamped), i.e. the fix silently undid itself.
-                to_retire.append(
-                    (pid, "the catalog no longer serves this patch (HTTP 404)"))
-                from . import curated as _curated
-                reports[pid] = {"check": "delisted",
-                                "reason": "the catalog no longer serves this "
-                                          "patch (HTTP 404) - disabled; "
-                                          "deleted after %d days unless you "
-                                          "enable it"
-                                          % _curated.PRUNE_AFTER_DAYS}
-                continue
-            if (result.get("stage") == "gate"
-                    and _stored_still_applies(store, p, root, overrides,
-                                              skip, kind)):
-                # SOURCE BEHIND (user report 2026-12-22, mistral-open-think):
-                # the catalog shipped a rebased copy, then pointed the entry
-                # at the upstream PR, whose branch still sits on an older
-                # base. The stored copy applies here and the PR diff does
-                # not, so this is not a fault on the box: the PR needs a
-                # rebase. Nothing changes; the next check retries.
-                reports[pid] = {"check": "source_behind",
-                                "reason": _source_behind_reason(p, src),
-                                "files": _ps._ui_files(result),
-                                "curated": bool(p.get("curated"))}
-                continue
-            reports[pid] = {"check": "error", "reason": result.get("reason"),
-                            "files": _ps._ui_files(result)}
-            continue
-        sha = result["content_sha256"]
-        newest = max((v.get("v", 0) for v in p["versions"]), default=0)
-        latest = store.get_version(p, newest) if newest else None
-        head = result.get("source_head_sha")
-        drifted = (latest is not None and (
-            (latest.get("content_sha256") != sha
-             and not _ps._same_route_noise_only(store, latest,
-                                            result.get("diff"))) or
-            (head and latest.get("source_head_sha") and
-             latest.get("source_head_sha") != head)))
-        # FALSE-OBSOLETE guard (user report 2026-10-20, user machine + devbox):
-        # all-'already' read from a tree that still carries the PATCH'S
-        # OWN hunks is self-confirmation, never evidence of upstream. The
-        # pristine strip is keyed by the tree's content-hash keg id and
-        # that id churns on every rebuild/mount — when it no longer
-        # matches the applied records the strip silently degrades to
-        # None and the gate reads our own mounted code. Two witnesses:
-        # base_lacks — the stored diff still APPLIES to the tree the
-        # first gate ran on (for dev-scope that is the clean base
-        # worktree: content absent upstream cannot be 'upstreamed');
-        # tree_clean — the gate provably ran without this patch (strip
-        # found, or the patch never applied anywhere).
-        base_lacks = (not p.get("reversal") and bool(result.get("files"))
-                      and any(f.get("status") == "ok"
-                              for f in result["files"]))
-        tree_clean = overrides is not None or not _has_applied_record(p)
-        if not drifted:
-            # An upstream-MERGED PR stops drifting but also stops being
-            # needed: the code is in upstream now. Detect that here — the
-            # drifted path above already had an obsolete check; without it
-            # a merged PR stays state='applied' forever.
-            if p.get("state") == "applied":
-                scope = _patches.patch_scope(p)
-                if _patches.scope_touches_dev(scope):
-                    if dev_root is not _ps._DEV_ROOT_DEFAULT \
-                            and _gate_all_already(result):
-                        # the caller (dev build drift path) handed us a
-                        # PRISTINE base worktree — 'already' across it is
-                        # DECISIVE: upstream itself carries the content.
-                        # (The default root is the MATERIALIZED branch,
-                        # where 'already' reads uplift's own commits — the
-                        # very trap this whole block exists to avoid.)
-                        upstreamed = True
-                    else:
-                        # the dev gate ran against the uplift worktree which
-                        # carries uplift's OWN commits — 'already' there means
-                        # nothing; ask GitHub merged_at + content-gate the
-                        # stored diff against a clean base checkout instead
-                        newest0 = max((v.get("v", 0)
-                                       for v in p["versions"]), default=0)
-                        cur_v = (store.get_version(p, newest0)
-                                 if newest0 else None)
-                        diff_b = (_ps._read_patch_file(store, cur_v)
-                                  if cur_v else None)
-                        verdict = _ps._pr_merged_into_base(
-                            src, diff_b, reverse=bool(p.get("reversal")))
-                        if (verdict is None and not base_lacks
-                                and _patches.scope_touches_keg(scope)):
-                            # ancestry inconclusive: all-'already' across
-                            # the pruned KEG gate is a strong signal too —
-                            # but only when the gate provably ran WITHOUT
-                            # this patch's own hunks (working strip, or
-                            # never applied): a stale-id strip that found
-                            # nothing reads our mounted code back at us
-                            # (the exact shape that falsely retired three
-                            # patches 2026-10-20).
-                            _ov = _ps._pristine_overlay(store, p, tree_root)
-                            if _ov is None and _has_applied_record(p):
-                                upstreamed = False
-                            else:
-                                keg_res = _ps.fetch_and_gate(
-                                    src, tree_root,
-                                    overrides=_ov,
-                                    reverse=bool(p.get("reversal")),
-                                    skip_patterns=_patches.skip_patterns(
-                                        manifest),
-                                    quiet=True)
-                                upstreamed = (keg_res.get("ok")
-                                              and _gate_all_already(keg_res))
-                        else:
-                            upstreamed = verdict is True
-                else:
-                    # runtime gate against the real tree already ran
-                    # above — trust 'already' only from a tree that
-                    # provably lacks this patch (see tree_clean witness)
-                    upstreamed = _gate_all_already(result) if tree_clean \
-                        else False
-                if upstreamed and store.set_state(
-                        p, "obsolete",
-                        "upstream now contains the patch — consider removing"):
-                    reports[pid] = {"check": "obsolete"}
-                    changed_any = True
-                    continue
-            elif (p.get("state") == "obsolete"
-                    and "upstream now contains"
-                    in (p.get("state_detail") or "")
-                    and base_lacks):
-                # SELF-HEAL of the false-obsolete class (2026-10-20): the
-                # re-gate proves the stored diff still APPLIES to the
-                # tree it was gated on — upstream cannot carry what it
-                # demonstrably lacks; the old verdict read a tree's own
-                # mounted hunks (stale keg-id strip). Walk the state back;
-                # 'enabled' was never touched, the next materialize or
-                # boot mount restores the code for real.
-                if store.set_state(
-                        p, "applied",
-                        "revalidated — upstream does NOT carry the patch "
-                        "(former obsolete verdict read the tree's own "
-                        "mounted hunks)"):
-                    p.pop("dev_absent", None)  # stale note from the build
-                    reports[pid] = {"check": "obsolete_reversed"}
-                    changed_any = True
-                    continue
-            # ADOPTION GAP (user-machine report 2026-10-29): a candidate can already
-            # be stored and un-adopted when this line is reached — it drifted
-            # while the patch was disabled, or AUTO UPDATE was switched on
-            # afterwards, or a safeguard hold blocked promote() and no later
-            # fetch drifted again. Promotion otherwise rides the DRIFT EDGE
-            # alone, so the newest stored version never lands while the source
-            # sits still: desired_version 1 with versions [1, 2], auto_update
-            # true, and this loop answering 'up_to_date' forever. Adopt under
-            # the same rule the drifted path uses, or name the waiting
-            # candidate — silence is what made this invisible for a day.
-            newest_u = max((v.get("v", 0) for v in p.get("versions", [])),
-                           default=0)
-            if newest_u and newest_u != p.get("desired_version"):
-                cand = store.get_version(p, newest_u) or {}
-                codes = (cand.get("safeguards") or {}).get("codes") or []
-                adopt = bool(p.get("enabled")) and (
-                    bool(p.get("auto_update"))
-                    or (p.get("curated") and not p.get("curated_adopted")))
-                if adopt and not _safeguards.held(
-                        codes, p.get("safeguard_always"),
-                        p.get("safeguard_once"), cand.get("content_sha256")):
-                    p["desired_version"] = newest_u
-                    store.set_state(p, "pending",
-                                    "v%s auto-promoted — applies on %s"
-                                    % (newest_u, _ps.applies_phrase(p)))
-                    reports[pid] = {"check": "update_available", "v": newest_u,
-                                    "promoted": True, "adopted_stale": True,
-                                    "curated": bool(p.get("curated"))}
-                    changed_any = True
-                    continue
-                # not adopting, but not staying quiet either: the card keys
-                # its chip on the STATE, and a Build that landed the older
-                # version had already written 'applied' over the candidate —
-                # which is how a stored v2 went invisible behind an APPLIED
-                # row (user-machine: 'it has auto-update enabled', showing v1)
-                store.set_state(p, "update_available",
-                                "v%s is stored but not in use — press Promote"
-                                % newest_u)
-                reports[pid] = {"check": "update_available", "v": newest_u,
-                                "promoted": False, "adopted_stale": True,
-                                "curated": bool(p.get("curated")),
-                                "reason": "v%s is stored but not in use — "
-                                          "press Promote" % newest_u}
-                changed_any = True
-                continue
-            reports[pid] = {"check": "up_to_date"}
-            continue
-        obsolete = [f for f in result["files"] if f["status"] == "already"]
-        if obsolete and len(obsolete) == len(result["files"]) \
-                and not _patches.scope_touches_dev(_patches.patch_scope(p)) \
-                and tree_clean:
-            store.set_state(p, "obsolete",
-                            "upstream now contains the patch — consider removing")
-            reports[pid] = {"check": "obsolete"}
+        row = _check_one(store, manifest, p, tree_root, dev_root, to_retire)
+        reports[pid] = row
+        if row["check"] in ("obsolete", "obsolete_reversed", "update_available"):
             changed_any = True
-            continue
-        if p.get("state") == "applied" and _patches.scope_touches_dev(
-                _patches.patch_scope(p)):
-            # drifted dev/both patch: the dev-tree gate above says nothing
-            # (the checkout carries uplift's OWN commits), so a merged PR
-            # whose head merely MOVED would land a useless update_available
-            # candidate instead of the honest obsolete verdict. Ask GitHub.
-            newest1 = max((v.get("v", 0) for v in p["versions"]), default=0)
-            cur_v1 = store.get_version(p, newest1) if newest1 else None
-            diff_b1 = _ps._read_patch_file(store, cur_v1) if cur_v1 else None
-            if _ps._pr_merged_into_base(src, diff_b1,
-                                    reverse=bool(p.get("reversal"))) is True:
-                store.set_state(
-                    p, "obsolete",
-                    "upstream now contains the patch — consider removing")
-                reports[pid] = {"check": "obsolete"}
-                changed_any = True
-                continue
-        # (BE-3 step 5: the old unreachable `if not result["ok"]` guard
-        # lived here — result.ok was already required right after the
-        # first gate in this loop, and nothing reassigned `result` since.)
-        # BE-3 step 2 behavior fix: drift candidates now carry the SAME
-        # schema as add_patch (safeguards/root_note were silently dropped).
-        if _patches.patch_scope(p) == _patches.SCOPE_BOTH and tree_root:
-            # a drifted 'both' candidate stores the SRC-gate report; the
-            # keg overlay has its own real hazard (custom_kernels/*.py
-            # wrapper landing next to stale compiled artifacts). Re-run
-            # the keg gate (cheap, already the pattern above) and adopt
-            # ITS problems — same merge _add_gate does at add time. When
-            # the keg re-gate cannot answer (fetch dead), keep the src
-            # report untouched: a lost hold is worse than an over-strict
-            # one (the pre-change behaviour).
-            keg_res = _ps.fetch_and_gate(
-                src, tree_root,
-                overrides=_ps._pristine_overlay(store, p, tree_root),
-                reverse=bool(p.get("reversal")),
-                skip_patterns=_patches.skip_patterns(manifest))
-            keg_sg = keg_res.get("safeguards")
-            if keg_sg is not None:
-                result["safeguards"] = {
-                    "problems": keg_sg.get("problems", []),
-                    "codes": keg_sg.get("codes", []),
-                    "advisories": (result.get("safeguards") or {}).get("advisories", []),
-                    "truncated": keg_sg.get("truncated", False)}
-        version = _ps._store_version(store, p, result)
-        v = version["v"]
-        store.set_state(p, "update_available", f"v{v} available from source")
-        promoted = False
-        codes = (version.get("safeguards") or {}).get("codes") or []
-        held_now = _safeguards.held(codes, p.get("safeguard_always"),
-                                    p.get("safeguard_once"), sha)
-        if (p.get("enabled") and not held_now
-                and (p.get("auto_update")
-                     or (p.get("curated") and not p.get("curated_adopted")))):
-            # PAT-TABLE: per-patch AUTO UPDATE rides the same rule the
-            # curated catalog tracks (validated candidate with no NEW
-            # safeguard hold is adopted without a Promote click — the
-            # operator's standing yes lives in the manifest, so CLI and
-            # boot honour it too). A surface PINNED in Manage keeps its
-            # pin: the promote moves desired_version, the pin wins at
-            # apply time — auto update can never walk over a remembered
-            # choice. User policy 2026-10-09: a BUNDLED (catalog-owned,
-            # not adopted) patch tracks its catalog version — the catalog
-            # selected the patch and its upgrade, the human decision was
-            # made at publish time.
-            p["desired_version"] = v
-            store.set_state(p, "pending",
-                            f"v{v} auto-promoted — applies on "
-                            f"{_ps.applies_phrase(p)}")
-            promoted = True
-        reports[pid] = {"check": "update_available", "v": v,
-                        "promoted": promoted, "curated": bool(p.get("curated"))}
-        if not promoted:
-            # P1 transparency (stress harness 2026-10-31): a candidate that
-            # is stored but NOT adopted must always say why and what to
-            # press — the bare 'update available (v2)' toast over an unchanged
-            # card read as an error to the operator.
-            if held_now:
-                reports[pid]["reason"] = (
-                    f"v{v} stored, needs your approval "
-                    f"({', '.join(held_now)}) — press Approve")
-            elif not p.get("enabled"):
-                reports[pid]["reason"] = (
-                    f"v{v} stored — enable the patch to pick it up")
-            else:
-                reports[pid]["reason"] = (
-                    f"v{v} is stored but not in use — press Promote")
-        changed_any = True
+    # retire() reloads and saves independently. Saving our manifest after
+    # retirement would silently undo the disable and its catalog stamp.
     if changed_any:
         store.save(manifest)
     if to_retire:
@@ -865,4 +695,3 @@ def build_residue_pool(store, enabled: list[dict]) -> list[dict]:
                             "alternate_version": p.get("id"),
                             "wanted_version": key[1]})
     return out
-

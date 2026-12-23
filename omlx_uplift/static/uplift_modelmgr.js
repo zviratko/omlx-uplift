@@ -1,12 +1,5 @@
-/* Uplift MODEL MANAGER — facade (SPLIT-2 2026-10-01). The page was split
-   user-gated into: uplift_inspector.js (RL-2 modal), uplift_mmchips.js
-   (row chips/alias tree/DELETE ops), uplift_mmtemplates.js (templates
-   box + filter listeners), uplift_mmtable.js (table, sort, flags,
-   confirm dialog) and uplift_mmeditor.js (settings editor, profiles,
-   templates editing, divergence). This file only assembles the stable
-   window.Uplift.modelmgr surface consumed by uplift.js/boot/helper/feed/
-   reqsearch. Load order (index.html): ...inspector, mmchips,
-   mmtemplates, mmtable, modelmgr(facade), ... */
+/* Model manager facade. runSecondary loads chips and templates before
+   the table and facade. The editor and inspector load on first use. */
 (function () {
 'use strict';
 const S = window.Uplift.state;
@@ -35,7 +28,7 @@ window.Uplift.modelmgr = {
             .then(() => E().openEditor(...a));
     },
     closeEditor: (...a) => E() && E().closeEditor(...a),
-    openInspector: (...a) => window.Uplift.inspector.open(...a),
+    openInspector: (...a) => window.Uplift._reqGlue.openInspector(...a),
     get adminModels() { return S.adminModels; },
     get seModel() { return E() ? E().seModel : null; },
     confirmDialog: (...a) => T().confirmDialog(...a),

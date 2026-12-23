@@ -478,7 +478,15 @@ const GS_MODEL_UNLOAD_FLATS = new Set([
     'initial_cache_blocks',
 ]);
 
-return { GS_MAP, GS_PAYLOAD_SKIP, INTEG_PREFIXED,
+function gsDisplay(v) {
+    if (v === null || v === undefined || v === '') return '(unset)';
+    return String(Array.isArray(v) ? v.join(',') : v);
+}
+/* fields whose values are secrets: diff chips and the CHANGES list say
+   CHANGED instead of printing the value (API key stays masked everywhere) */
+const SECRET_KEYS = new Set(['api_key', 'cloud_token', 'hf_token']);
+
+return { GS_MAP, GS_PAYLOAD_SKIP, INTEG_PREFIXED, gsDisplay, SECRET_KEYS,
          isLoopbackBindHost, requiredFieldsError, GS_REQUIRED_FLATS,
          // UP-41 pure machine (cache limits, memory guard, host preset,
          // section deep-links) + UP-26 (launch commands, update nudge)

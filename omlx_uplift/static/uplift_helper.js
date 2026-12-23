@@ -1,12 +1,5 @@
-/* Uplift HELPER MODELS page + stored-settings prune dialog (PH2-1 stage
-   9c extraction from uplift.js): helper/markitdown listing with the
-   integration editors (CLI assistants, web search + test), device info,
-   and the orphan/profile prune flow merged into Models. Plain script;
-   loads AFTER uplift_state.js + uplift_modelmgr.js, BEFORE uplift.js,
-   which late-binds shared helpers via window.Uplift._helperGlue (GW_LIVE
-   mutable -> getter). MM (modelmgr export) is a stable module object —
-   openInspector/adminModels resolve directly. Exports
-   window.Uplift.helper {renderHelperModels}; applyTab consumes it. */
+/* Helper models, integration editors and stored-settings prune dialog.
+   Loaded on Models/Helper entry after the model manager facade. */
 (function () {
 'use strict';
 const C = window.UpliftCore;
@@ -1115,60 +1108,6 @@ function renderTransformersCard(box, integ, status) {
     poll();
 }
 
-/* UP-26(3): new-omlx-release nudge. Classic checks GET
-   /admin/api/update-check at boot + hourly (dashboard.js:1163 checkForUpdate,
-   1177 startUpdateCheckTimer) and badges the version link in _navbar.html
-   (green dot + navbar.update_available tooltip + release_url href).
-   Uplift's own build chip (#logo-build, uplift_boot.js) reports THIS
-   deployment's build and stays untouched — the upstream release feed is a
-   deliberately separate signal (card: do not conflate with the dev-keg
-   auto-rebuild flag). Rendered next to the header status chips; hidden on
-   any error (older server without the route, network, no update). */
-function upUpdateCheck() {
-    const anchor = document.getElementById('chip-uptime');
-    const host = anchor && anchor.parentElement;
-    if (!host) return;   // no header chips (frame/embed): nothing to badge
-    let chip = document.getElementById('up-update-chip');
-    if (!chip) {
-        chip = document.createElement('a');
-        chip.id = 'up-update-chip';
-        chip.className = 'chip up-update-chip';
-        chip.target = '_blank';
-        chip.rel = 'noopener noreferrer';
-        chip.hidden = true;
-        // PERF-1: the profile dropdown owns the slot right of uptime
-        const after = document.getElementById('dd-perf') || anchor;
-        after.insertAdjacentElement('afterend', chip);
-    }
-    HG.fetchJson(`${API}/admin/api/update-check`).then(d => {
-        // classic fetches with no referrer and silently ignores failures
-        // (dashboard.js:1172); updateNudge maps the payload honestly
-        const n = window.UpliftGSpec.updateNudge(d);
-        if (!n) { chip.hidden = true; return; }
-        const txt = C.tf('navbar.update_available',
-            'Update available: v{version}').replace('{version}', n.version);
-        chip.textContent = txt;
-        chip.title = txt + ' \u2014 ' + n.url;
-        chip.href = n.url;
-        chip.hidden = false;
-    }).catch(() => { chip.hidden = true; });
-}
-/* Lane gate (owner 2026-11-22): a dev-lane board builds omlx from our
-   uplift-dev branch - a vanilla release feed is not actionable there, and
-   checking for one is noise. uplift_boot.js arms this ONLY after
-   /admin/api/identity says the board is not DEV; uplift's own commits ride
-   the nightly sync, not a header chip. */
-let upArmed = false;
-function upUpdateArm(devLane) {
-    if (upArmed || devLane) return;
-    upArmed = true;
-    try {
-        upUpdateCheck();
-        setInterval(upUpdateCheck, 3600000);   // classic's hourly recheck
-    } catch (_) { /* nudge is decoration; never break boot */ }
-}
-
-
 window.Uplift = window.Uplift || {};
-window.Uplift.helper = { renderHelperModels, INTEG_PREFIXED, upUpdateArm };
+window.Uplift.helper = { renderHelperModels, INTEG_PREFIXED };
 })();

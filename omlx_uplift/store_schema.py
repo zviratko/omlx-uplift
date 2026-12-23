@@ -136,7 +136,7 @@ class _StoreWritesMixin:
                 "CREATE INDEX IF NOT EXISTS ix_samples_ts_key "
                 "ON samples(ts, key, instance)")
             # ROLLUP-1 (user 2026-10-21): 1-minute rollup table so long
-            # windows (24h, 7d, 30d) scan 12x fewer rows than raw 5 s
+            # windows (24h, 7d) scan 12x fewer rows than raw 5 s
             # samples. Maintained in-transaction via an AFTER INSERT
             # trigger on `samples` (zero extra Python round-trips or
             # commits; raw INSERTs in tests stay in sync too). instance

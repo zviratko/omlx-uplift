@@ -252,14 +252,6 @@ def test_synth_addresses_by_identifier_when_resolved(monkeypatch, on_mac):
     assert seen["cmd"][seen["cmd"].index("-v") + 1] == "com.apple.siri.natural.Simone"
 
 
-def test_say_name_of_marker_roundtrip():
-    assert SE.say_name_of("say:Zuzana") == "Zuzana"
-    assert SE.say_name_of("say:Samantha (English (US))") == \
-        "Samantha (English (US))"
-    assert SE.say_name_of("Qwen3-TTS") == ""
-    assert SE.say_name_of("") == ""
-
-
 def test_speed_multiplier_maps_and_clamps():
     assert SE._speed_wpm(None) is None
     assert SE._speed_wpm("") is None

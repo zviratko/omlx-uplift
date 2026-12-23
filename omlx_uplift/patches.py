@@ -102,6 +102,15 @@ def patch_pins(patch: dict) -> dict:
     return out
 
 
+def newest_version(patch: dict) -> int:
+    return max((v.get("v", 0) for v in patch.get("versions") or []), default=0)
+
+
+def desired_or_latest(patch: dict) -> int:
+    """For enable/approval and conflict checks only; never override a target pin."""
+    return patch.get("desired_version") or newest_version(patch)
+
+
 def version_target(patch: dict, target: str):
     """The stored version THIS surface must carry: its pin when pinned,
     else desired_version. Every apply/materialize path resolves its version
@@ -425,8 +434,8 @@ class PatchStore:
             return True
         if new_state not in TRANSITIONS.get(cur, frozenset()):
             _log.warning("set_state %s: illegal transition %r -> %r "
-                         "(ignored; caller reported %r anyway)",
-                         patch.get("id"), cur, new_state, new_state)
+                         "(ignored; state unchanged)",
+                         patch.get("id"), cur, new_state)
             return False
         patch["state"] = new_state
         patch["state_detail"] = detail
@@ -634,7 +643,7 @@ def prune_versions(manifest: dict, store: PatchStore) -> list[str]:
             if v.get("v") not in kept_set:
                 pf = v.get("patch_file")
                 if pf:
-                    path = pf if os.path.isabs(pf) else os.path.join(store.base_dir, pf)
+                    path = os.path.join(store.base_dir, pf)
                     try:
                         os.remove(path)
                         removed.append(path)
@@ -644,12 +653,22 @@ def prune_versions(manifest: dict, store: PatchStore) -> list[str]:
                 if bd:
                     import shutil
 
-                    path = bd if os.path.isabs(bd) else os.path.join(store.base_dir, bd)
+                    path = os.path.join(store.base_dir, bd)
                     # the version is applied on NO tree: sweep every keg's
                     # backup leaf under backups/<id>.v<N>/
                     shutil.rmtree(os.path.dirname(path), ignore_errors=True)
         patch["versions"] = sorted(kept_set.values(), key=lambda v: v.get("v", 0))
     return removed
+
+
+def read_stored_diff(store, version: dict) -> bytes | None:
+    """Read a manifest diff. An absolute path replaces the base in os.path.join."""
+    path = os.path.join(store.base_dir, version.get("patch_file") or "")
+    try:
+        with open(path, "rb") as fh:
+            return fh.read()
+    except OSError:
+        return None
 
 
 def rel(path: str, base_dir: str) -> str:

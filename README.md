@@ -10,7 +10,7 @@ Uplift sits alongside oMLX and gives you a live status board, voice chat, voice 
 
 ## What you get on top of oMLX
 
-- **Live status board.** Watch running requests, tokens per second, memory, cache hits, power, and temperature in real time. Charts keep 30 days of history: drag to zoom into a range, click any title to open a graph full size, and arrange the cards however you like. A menu next to the uptime can run oMLX as a macOS background task: slower, cooler and quieter, and it leaves the GPU to other apps (it does not save battery).
+- **Live status board.** Watch running requests, tokens per second, memory, cache hits, power, and temperature in real time. Charts keep 7 days of history by default: drag to zoom into a range, click any title to open a graph full size, and arrange the cards however you like. A menu next to the uptime can run oMLX as a macOS background task: slower, cooler and quieter, and it leaves the GPU to other apps (it does not save battery).
 - **Chat with voice.** Listen to replies read aloud as they stream, and talk back using push-to-talk or hands-free mode with a local speech model. You can also attach files, search and pin conversations, branch from any earlier answer, and inspect context usage on every reply.
 - **Presets and profiles.** Save your full chat setup (prompt, sampling, thinking, web search, and voice) as a reusable preset. Create multiple profiles for one model (like `creative` and `precise`) and call each profile as its own model name from any API client.
 - **Voices.** Clone a voice from a short audio clip or use built-in macOS system voices. Any client that supports the OpenAI audio API can call them, for example `Qwen3-TTS:Jake`.
@@ -66,6 +66,7 @@ Then open **http://127.0.0.1:8001/uplift/** and create your key as in option 1. 
 
 ### Good to know
 
+- **Request privacy:** Administrators can see the client IP reported by the HTTP server and the model alias used in the request inspector when available. Behind a proxy the address may be the proxy's. Uplift keeps these two labels in memory for active and recently finished requests, not in stored history. It does not read credentials to identify clients.
 - **After `brew upgrade omlx`** (regular oMLX): run `omlx-uplift install` again and `brew services restart omlx`. Each Homebrew upgrade installs a fresh oMLX package (a Homebrew "keg") with its own Python, so you need to reconnect Uplift. In the dev lane, `dev install` handles both for you.
 - **Updating the dev build:** run `omlx-uplift dev upgrade --restart`. It rebuilds only when upstream or your patches changed, reconnects Uplift, and restarts the service if it rebuilt or if omlx-uplift itself was updated since the service started.
 - **Power and temperature charts** need [macmon](https://github.com/vladkens/macmon) (`brew install macmon`). Without it, Uplift hides those charts.

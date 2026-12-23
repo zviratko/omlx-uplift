@@ -34,6 +34,8 @@ import json
 import logging
 from typing import Any, AsyncIterator
 
+from .bench_errors import BadInput, Conflict, NotFound
+
 logger = logging.getLogger("omlx_uplift.bench")
 
 
@@ -257,18 +259,6 @@ async def _finalize_restore(restore, what: str = "cache") -> None:
             return
     if not task.cancelled() and task.exception() is not None:
         logger.warning(f"uplift bench {what} restore failed: {task.exception()}")
-
-
-class Conflict(Exception):
-    pass
-
-
-class NotFound(Exception):
-    pass
-
-
-class BadInput(Exception):
-    pass
 
 
 class NotRunning(Exception):
@@ -539,7 +529,8 @@ def results_payload(run) -> dict:
     }
 
 
-async def event_stream(run, *, keepalive_s: float = 60.0) -> AsyncIterator[str]:
+async def event_stream(run, *, keepalive_s: float = 60.0,
+                       json_default=None) -> AsyncIterator[str]:
     """Replay-then-attach SSE generator reading only the classic run
     object's documented fields — the delivery model pinned upstream by
     test_benchmark_sse_replay.py (terminal events: upload_done /
@@ -561,7 +552,7 @@ async def event_stream(run, *, keepalive_s: float = 60.0) -> AsyncIterator[str]:
                 seen = len(run.events)
                 done = run.terminal
             for ev in new:
-                yield f"data: {json.dumps(ev)}\n\n"
+                yield f"data: {json.dumps(ev, default=json_default)}\n\n"
             if not new and not done:
                 yield ": keepalive\n\n"
             if done:

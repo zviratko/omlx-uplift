@@ -46,9 +46,10 @@ classic session average the small card and the tile legitimately show.
 from __future__ import annotations
 
 import logging
-import threading
 import time
 from typing import Any, Optional
+
+from .sampler_common import RateSampler, lazy_sampler, sweep_rows
 
 from .busy_clock import BusyClock
 
@@ -77,7 +78,7 @@ ROW_STALE_S = 300.0
 MAX_TRACKED = 4096
 
 
-class DecodeSampler:
+class DecodeSampler(RateSampler):
     """Accumulator: per-request decode counters in, per-tick tok/s out.
 
     ``sample_running()`` runs on the collector thread; ``note_end()`` runs
@@ -85,16 +86,11 @@ class DecodeSampler:
     """
 
     def __init__(self) -> None:
-        self._lock = threading.Lock()
+        super().__init__()
         # rid -> (credited_tokens, last_seen) — credited_tokens is what the
         # series has ALREADY been fed for this request, so neither the tick
         # walk nor the departure flush can count a token twice.
         self._rows: dict[str, tuple[int, float]] = {}
-        # FAST-1: monotonic total of credited tokens; every reporting
-        # channel keeps its own (drain_ts, total_at_drain) baseline, so a
-        # 2 Hz display drain cannot rob the 5 s persisting drain of tokens.
-        self._credited = 0.0
-        self._bases: dict[str, tuple[float, float]] = {}
         # BUSY-1: decode busy time on the MONOTONIC clock (busy_clock.py)
         self._busy = BusyClock()
 
@@ -256,47 +252,17 @@ class DecodeSampler:
         only, no new stored series)."""
         mono = time.monotonic() if mono is None else mono
         with self._lock:
-            out_busy = channel == "fast"
-            base = self._bases.get(channel)
-            total = self._credited
-            if base is None:
-                self._bases[channel] = (now, total)
-                if out_busy:
-                    self._busy.drain(channel, mono)          # baseline
-                return ({KEY_GENERATION_TOKENS: 0.0, KEY_GENERATION_BUSY: 0.0}
-                        if out_busy else {KEY_GENERATION_TOKENS: 0.0})
-            b_ts, b_total = base
-            dt = now - b_ts
-            if dt <= 0:
-                return ({KEY_GENERATION_TOKENS: 0.0, KEY_GENERATION_BUSY: 0.0}
-                        if out_busy else {KEY_GENERATION_TOKENS: 0.0})
-            toks = total - b_total
-            self._bases[channel] = (now, total)
-            busy = None
-            if out_busy:
-                # busy seconds credited since the last fast drain, per second
-                # of the same wall span as the tokens (late knowledge lands
-                # here, so a window can read above 1 - see busy_clock.py)
-                busy = (self._busy.drain(channel, mono) or 0.0) / dt
-            if channel == "tick":
-                # housekeeping: rows that never reached note_end expire
-                cutoff = now - ROW_STALE_S
-                for k in [k for k, v in self._rows.items() if v[1] < cutoff]:
-                    self._rows.pop(k, None)
-                if len(self._rows) > MAX_TRACKED:
-                    for k in sorted(self._rows,
-                                    key=lambda r: self._rows[r][1]
-                                    )[:len(self._rows) - MAX_TRACKED]:
-                        self._rows.pop(k, None)
+            out, dt = self._busy_rates(now, channel, mono, KEY_GENERATION_TOKENS,
+                                       KEY_GENERATION_BUSY)
+            if channel == "tick" and dt is not None and dt > 0:
+                sweep_rows(self._rows, cutoff=now - ROW_STALE_S,
+                           limit=MAX_TRACKED, stamp=1)
                 # BUSY-1: closed intervals only matter for the last windows;
                 # open ones whose request vanished without note_end expire
                 # with the row sweep
                 for k in [k for k in self._busy.open_keys() if k not in self._rows]:
                     self._busy.drop(k)
                 self._busy.prune(mono)
-        out = {KEY_GENERATION_TOKENS: toks / dt}
-        if busy is not None:
-            out[KEY_GENERATION_BUSY] = max(0.0, busy)
         return out
 
     def _close_open(self, rid, gen_start, mono) -> None:
@@ -310,13 +276,10 @@ class DecodeSampler:
                 st = None
         self._busy.close(rid, time.monotonic() if mono is None else mono, start=st)
 
-_sampler: Optional[DecodeSampler] = None
-_sampler_lock = threading.Lock()
+
+_sampler: Optional[DecodeSampler] = None  # optional isolated instance for tests
+_default = lazy_sampler(DecodeSampler)
 
 
 def get_decode_sampler() -> DecodeSampler:
-    global _sampler
-    with _sampler_lock:
-        if _sampler is None:
-            _sampler = DecodeSampler()
-        return _sampler
+    return _sampler if _sampler is not None else _default()

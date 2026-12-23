@@ -295,7 +295,7 @@ class MetricsStore(_StoreWritesMixin, _StoreReadsMixin):
         return self._get_rconn()
 
     def _instance_id(self) -> str:
-        return server_instance_id()
+        return self._own_instance
 
     def _probe_distinct_tags(self, conn) -> list[str]:
         return _distinct_tags(conn)

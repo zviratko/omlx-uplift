@@ -6,9 +6,6 @@ import copy
 import hashlib
 import os
 import re
-import shutil
-import subprocess
-import tempfile
 import threading
 from collections import OrderedDict
 
@@ -141,14 +138,7 @@ def _alternate_versions(store, pid: str, wanted_v: int, base_sha: str,
     return out[:MAX_ALTERNATES]
 
 
-def _read_stored_diff(store, version: dict) -> bytes | None:
-    pf = version.get("patch_file") or ""
-    path = pf if os.path.isabs(pf) else os.path.join(store.base_dir, pf)
-    try:
-        with open(path, "rb") as fh:
-            return fh.read()
-    except OSError:
-        return None
+_read_stored_diff = _patches.read_stored_diff
 
 
 class _PatchSkip(Exception):
@@ -231,19 +221,10 @@ def _pass_collision_suffix(patches_to_apply, idx) -> str:
     mine = paths(cur)
     if not mine:
         return ""
-    hits = []
-    for prior in patches_to_apply[:idx]:
-        shared = sorted(mine & paths(prior))
-        if shared:
-            hits.append((prior.get("id", "?"), prior.get("version", 0),
-                         shared))
-    if not hits:
-        return ""
-    who = ", ".join(f"'{pid}' v{v} ({', '.join(files[:2])})"
-                    for pid, v, files in hits[:2])
-    return (f" — collides with {who}, applied earlier in this build; "
-            "keep only one enabled or give this patch a lower Apply "
-            "priority in Manage")
+    from .patch_conflicts import conflict_hint
+    peers = ((f"'{prior.get('id', '?')}' v{prior.get('version', 0)}", [paths(prior)])
+             for prior in patches_to_apply[:idx])
+    return conflict_hint(mine, peers, build=True)
 
 
 def materialize(patches_to_apply: list[dict], cfg: dict,
@@ -325,13 +306,13 @@ def materialize(patches_to_apply: list[dict], cfg: dict,
                                 "skipped": "already-present",
                                 "files": nfiles})
                 continue
-            env = dict(os.environ, GIT_AUTHOR_DATE="946684800 +0000",
-                       GIT_COMMITTER_DATE="946684800 +0000")
-            proc = subprocess.run(
-                ["git", "-c", "user.name=omlx-uplift", "-c",
+            proc = _ds._git(
+                ["-c", "user.name=omlx-uplift", "-c",
                  "user.email=uplift@localhost", "commit", "-q",
                  "-m", _ds._commit_message(pid, v)],
-                cwd=path, capture_output=True, text=True, env=env)
+                cwd=path, check=False,
+                env_extra={"GIT_AUTHOR_DATE": "946684800 +0000",
+                           "GIT_COMMITTER_DATE": "946684800 +0000"})
             if proc.returncode != 0:
                 raise _ds.DevsrcError(f"git commit failed: "
                                   f"{proc.stderr.strip() or proc.stdout}")
@@ -457,20 +438,17 @@ def expected_tip_cache_clear() -> None:
 def _expected_tip_run(patches_to_apply: list[dict], cfg: dict) -> dict:
     from . import devsrc as _ds
     path = _ds.src_path(cfg)
-    tmp = tempfile.mkdtemp(prefix="uplift-devsrc-exp-")
-    exp_branch = f"{_ds.DEV_BRANCH_DEFAULT}-exp-{os.path.basename(tmp)}"
+    exp_branch = None
     try:
-        _ds._git(["worktree", "add", "--detach", "-q", tmp], cwd=path)
-        # distinct branch name + worktree path per invocation: the real
-        # branch may be checked out in the main clone and concurrent
-        # status polls must not collide on a shared temp branch name
-        cfg2 = dict(cfg, src_path=tmp, formula_branch=exp_branch)
-        r = _ds.materialize(patches_to_apply, cfg2)
-        return r
+        with _ds.temporary_worktree(cfg, "uplift-devsrc-exp-", ref="HEAD") as tmp:
+            # Each concurrent poll needs its own branch. Delete it only
+            # after detaching the worktree that had it checked out.
+            exp_branch = f"{_ds.DEV_BRANCH_DEFAULT}-exp-{os.path.basename(tmp)}"
+            cfg2 = dict(cfg, src_path=tmp, formula_branch=exp_branch)
+            return _ds.materialize(patches_to_apply, cfg2)
     finally:
-        _ds._git(["worktree", "remove", "--force", tmp], cwd=path, check=False)
-        _ds._git(["branch", "-D", exp_branch], cwd=path, check=False)
-        shutil.rmtree(tmp, ignore_errors=True)
+        if exp_branch:
+            _ds._git(["branch", "-D", exp_branch], cwd=path, check=False)
 
 
 # ---------------------------------------------------------------------------
@@ -895,4 +873,3 @@ def _added_lines(filepatch: dict) -> set[str]:
             if op == "+":
                 lines.add(text.strip())
     return lines
-

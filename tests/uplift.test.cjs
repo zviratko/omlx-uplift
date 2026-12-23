@@ -5,6 +5,63 @@ const assert = require('node:assert');
 const C = require('../omlx_uplift/static/core.js');
 const { allStaticJs } = require('./static-src.cjs');
 
+test('tf interpolates fallback text before the catalog arrives', () => {
+    const vars = { url: 'localhost', msg: '$& {url}', duration: '10 s' };
+    assert.strictEqual(C.tf('uplift.chip.uptime', 'up {duration}', vars), 'up 10 s');
+    assert.strictEqual(C.tf('uplift.banner.api_unreachable', 'Cannot reach API at {url}: {msg}', vars),
+        'Cannot reach API at localhost: $& {url}');
+});
+
+test('interval options reflect the current layout on boot and reset', () => {
+    // Only run the checked-in option builders with a local select stub.
+    const src = allStaticJs();
+    const options = { children: [], append(o) { this.children.push(o); },
+        set innerHTML(_) { this.children.length = 0; } };
+    const ctx = { C, layout: {}, $: id => id === 'opt-interval' && options,
+        document: { createElement: () => ({}) } };
+    const builders = src.match(/^function fill(?:Interval)?Select\([^]*?^\}/gm);
+    assert.strictEqual(builders.length, 2);
+    require('node:vm').runInNewContext(builders.join('\n'), ctx);
+    for (const ms of [C.LAYOUT_INTERVALS[0], C.LAYOUT_INTERVALS.at(-1)]) {
+        ctx.layout.intervalMs = ms;
+        ctx.fillIntervalSelect();
+        assert.deepStrictEqual(options.children.map(o => o.value), C.LAYOUT_INTERVALS);
+        assert.deepStrictEqual(options.children.filter(o => o.selected).map(o => o.textContent), [`${ms / 1000} s`]);
+    }
+});
+
+for (const tab of ['bench', 'chat']) {
+    test(`${tab} loads its core only after all shared parts resolve`, async () => {
+        const parts = tab === 'bench' ? C.BENCH_PARTS : C.CHAT_PARTS;
+        assert.ok(parts?.length, 'shared part manifest');
+        const calls = [];
+        let release;
+        const pending = new Promise(resolve => { release = resolve; });
+        const ctx = { C, window: { Uplift: { speechio: {}, voices: {} } },
+            EMBED_PAGE_IDS: { [tab]: { demo: 'embed' } }, nativeSurfaceOn: () => true,
+            pageCards: [{ dataset: { id: 'embed' }, style: {}, classList: { contains: () => false } },
+                { dataset: { tab }, style: {}, classList: { contains: () => true } }],
+            D: { loadScript(file) {
+                calls.push(file);
+                if (file === parts.at(-1)) return pending;
+                if (file === `./uplift_${tab}.js`) {
+                    ctx[tab === 'bench' ? 'UpliftNativeBench' : 'UpliftNativeChat'] = {
+                        mount() { calls.push('mount'); }, showSub() {},
+                    };
+                }
+            } } };
+        // Run only the shipped embed loader, never the scripts it requests.
+        const loader = allStaticJs().match(/^function showEmbedPage\([^]*?^\}/m)[0];
+        require('node:vm').runInNewContext(loader, ctx);
+        ctx.showEmbedPage(tab, 'demo');
+        await new Promise(setImmediate);
+        assert.deepStrictEqual(calls, [...parts]);
+        release();
+        await new Promise(setImmediate);
+        assert.deepStrictEqual(calls, [...parts, `./uplift_${tab}.js`, 'mount']);
+    });
+}
+
 const snap = o => C.normalize(o);
 const raw = extra => Object.assign({
     avg_generation_tps: 50, avg_prefill_tps: 3000, total_requests: 10,

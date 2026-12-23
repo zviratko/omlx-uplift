@@ -126,8 +126,43 @@ test('pinnedXRange anchors on the newest DRAWN point, not the clock', () => {
         'window keeps its width; only the edge moves');
 });
 
+test('metricUnionCols reuses alignment only for the same window, revision, live samples and cutoff', () => {
+    // Run only the checked-in chart function, with a controllable wall clock.
+    let now = 12000;
+    const fn = src.match(/function metricUnionCols[\s\S]*?\n\}/)[0];
+    const union = require('node:vm').runInNewContext(`(${fn})`, {
+        metricServes: d => d.series, Date: { now: () => now },
+    });
+    const entry = {}, def = { series: [{key:'a'}, {key:'b'}] };
+    const data = { a: [{ts:2,v:1},{ts:8,v:2}], b: [{ts:9,v:3}] };
+    const draw = (win = 8000, ver = 1, live = {}) => union(def, data, win, entry, ver, live);
+    const first = draw();
+    first[1] = [99]; // smoothing/stacking replaces outer slots
+    assert.strictEqual(draw()[0], first[0]);
+    assert.deepStrictEqual([...draw()[1]], [1,2,null]);
+    assert.deepStrictEqual([...draw(5000)[0]], [8000,9000]);
+    data.a[1].v = 4;
+    assert.deepStrictEqual([...draw(5000,2)[1]], [4,null]);
+    const live = {a:{ts:[6000,10000],v:[5,6]}};
+    const liveDraw = () => draw(5000,2,live);
+    const x = liveDraw()[0];
+    assert.deepStrictEqual([...x], [6000,9000,10000]);
+    assert.strictEqual(liveDraw()[0], x);
+    live.a.ts.shift(); live.a.ts.push(15000); live.a.v.splice(0,2,6,7);
+    assert.deepStrictEqual([...liveDraw()[1]], [null,6,7]);
+    now = 15000; // clock catches up: cutoff moves from 7s to 10s
+    assert.deepStrictEqual([...liveDraw()[0]], [10000,15000]);
+    live.a.v[0] = 8;
+    assert.deepStrictEqual([...liveDraw()[1]], [8,7]);
+    assert.deepStrictEqual([...draw(5000,2)[0]], [8000,9000]);
+    def.series.reverse();
+    draw(5000,2);
+    def.series.pop();
+    assert.strictEqual(draw(5000,2).length, 2);
+});
+
 test('metricUnionCols cutoff anchors on data and filters non-destructively', () => {
-    const m = src.match(/function metricUnionCols\(def, data, winMs\) \{[\s\S]*?\n\}/);
+    const m = src.match(/function metricUnionCols\(def, data, winMs, entry, ver, live\) \{[\s\S]*?\n\}/);
     assert.ok(m, 'metricUnionCols present');
     const body = m[0];
     assert.match(body, /Math\.min\(newest \* 1000, Date\.now\(\)\)/,

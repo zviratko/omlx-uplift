@@ -1,0 +1,9 @@
+{
+  "description": "/v1/embeddings applies a model's instruction when a request sends input_type (query / search_query, document / passage / search_document) or prompt_name (a named prompt from config_sentence_transformers.json, unknown name = 400). Source of the instruction: new per-model settings Query Instruction / Document Instruction, else the model's own query / document prompt. Text inputs get it as a prefix; Qwen3-VL-Embedding gets it as the item instruction. Requests without these fields are unchanged. Needed for instruction-trained embedders such as harrier-oss-v1 (set its Query Instruction). Upstream PR jundot/omlx#6957.",
+  "source": {
+    "kind": "github_pr",
+    "repo": "jundot/omlx",
+    "pr": 6957
+  },
+  "scope": "dev"
+}

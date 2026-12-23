@@ -38,7 +38,7 @@ from pathlib import Path
 from fastapi import Depends, HTTPException, Request, Response
 
 from .. import tts_cache
-from .base import api_router, require_admin
+from .base import api_router, read_json_object, require_admin
 from ..atomicio import write_text_atomic
 from ..paths import server_base_dir
 
@@ -390,12 +390,8 @@ async def chat_history_get(conv_id: str, is_admin: bool = Depends(require_admin)
 @api_router.post("/chat/history")
 async def chat_history_save(request: Request,
                             is_admin: bool = Depends(require_admin)):
-    try:
-        body = await request.json()
-    except ValueError:
-        raise HTTPException(status_code=400, detail="invalid JSON body")
-    if not isinstance(body, dict):
-        raise HTTPException(status_code=400, detail="invalid JSON body")
+    body = await read_json_object(request, allow_null=False,
+                                  object_detail="invalid JSON body")
     cid = str(body.get("id") or "").strip()
     if not cid or len(cid) > 64:
         raise HTTPException(status_code=400, detail="conversation id required")

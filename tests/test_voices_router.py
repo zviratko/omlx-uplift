@@ -283,6 +283,15 @@ def test_std_passthrough_without_voice(std_client, fake_speech):
     assert fake_speech["ref_text"] == "sample transcript"
 
 
+@pytest.mark.parametrize("raw", [b"{", b"[]", b"null"])
+def test_std_invalid_json_uses_openai_body(std_client, raw):
+    client, _ = std_client
+    response = client.post("/uplift/v1/audio/speech", content=raw,
+                           headers={"content-type": "application/json"})
+    assert response.status_code == 400
+    assert response.json()["error"]["type"] == "invalid_request_error"
+
+
 def test_std_errors_use_openai_bodies(std_client, fake_speech):
     client, _ = std_client
     r = client.post("/uplift/v1/audio/speech", data={"voice": "Jake"})

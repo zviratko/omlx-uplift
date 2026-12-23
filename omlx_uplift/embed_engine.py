@@ -44,6 +44,8 @@ from collections import deque
 from pathlib import Path
 from typing import Any, AsyncIterator, Optional
 
+from .bench_errors import BadInput, Conflict, NotFound
+
 from .atomicio import finite as _finite
 from . import paths
 
@@ -69,18 +71,6 @@ EMBED_TASKS: dict[str, dict[str, Any]] = {
     "HUMECore17InstructionReranking": {"kind": "rerank", "group": "rerank", "sizes": 160, "cs": False},
     "HUMENews21InstructionReranking": {"kind": "rerank", "group": "rerank", "sizes": 248, "cs": False},
 }
-
-
-class Conflict(Exception):
-    pass
-
-
-class NotFound(Exception):
-    pass
-
-
-class BadInput(Exception):
-    pass
 
 
 class NotRunning(Exception):
@@ -556,26 +546,7 @@ def reset_results() -> dict:
     return {"status": "reset"}
 
 
-async def event_stream(run: EmbedRun, *, keepalive_s: float = 60.0
+def event_stream(run: EmbedRun, *, keepalive_s: float = 60.0
                        ) -> AsyncIterator[str]:
-    seen = 0
-    try:
-        while True:
-            async with run.cond:
-                while seen >= len(run.events) and not run.terminal:
-                    try:
-                        async with asyncio.timeout(keepalive_s):
-                            await run.cond.wait()
-                    except TimeoutError:
-                        break
-                new = list(run.events[seen:])
-                seen = len(run.events)
-                done = run.terminal
-            for ev in new:
-                yield f"data: {json.dumps(ev, default=str)}\n\n"
-            if not new and not done:
-                yield ": keepalive\n\n"
-            if done:
-                break
-    except asyncio.CancelledError:
-        pass
+    from .bench_engine import event_stream as replay
+    return replay(run, keepalive_s=keepalive_s, json_default=str)

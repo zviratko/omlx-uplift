@@ -371,15 +371,16 @@ def _tap_lags(tap_root: str, rev: str | None) -> bool:
     a git checkout): never refuse a build on a question we cannot answer."""
     if not rev:
         return False
-    git = ["git", "-C", tap_root]
+    from . import devsrc as _ds
     try:
-        if subprocess.run(git + ["rev-parse", "--git-dir"],
-                          capture_output=True, timeout=30).returncode:
+        if _ds._git(["rev-parse", "--git-dir"], cwd=tap_root, check=False,
+                    timeout=30, text=False).returncode:
             return False
-        return subprocess.run(git + ["merge-base", "--is-ancestor", rev,
-                                     "HEAD"],
-                              capture_output=True, timeout=30).returncode != 0
-    except (OSError, subprocess.TimeoutExpired):
+        result = _ds._git(["merge-base", "--is-ancestor", rev, "HEAD"],
+                          cwd=tap_root, check=False, timeout=30, text=False)
+        # A missing commit means lag, but a timeout proves nothing.
+        return result.returncode not in (0, 124)
+    except OSError:
         return False
 
 
@@ -487,4 +488,3 @@ def _build_patches_from_commits(commits: list[dict], patchsource) -> list[dict]:
             continue
         out.append({"id": c["id"], "version": c.get("v"), "diff_bytes": data})
     return out
-

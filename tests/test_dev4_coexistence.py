@@ -176,7 +176,7 @@ class ReconfigureCLI(unittest.TestCase):
 
         devsrc.save_config = fake_save
         devsrc.dev_json_path = lambda base_dir=None: os.path.join(
-            base_dir or self.tmp, "dev.json")
+            self.tmp, "dev.json")
         self.addCleanup(setattr, devsrc, "save_config", self._orig_save)
         self.addCleanup(setattr, devsrc, "dev_json_path", self._orig_path)
         devsrc.vanilla_port = lambda: 8000

@@ -23,13 +23,11 @@ _log = logging.getLogger("omlx_uplift.cli")
 PTH_NAME = _brewutil.PTH_NAME
 _resolve_site_packages = _brewutil.resolve_site_packages
 _brew_formula_python = _brewutil.brew_formula_python
-_brew_omlx_python = _brewutil.brew_omlx_python
 _pth_content = _brewutil.pth_content
 _default_target_python = _brewutil.default_target_python
 _mount_into_dev_keg = _brewutil.mount_into_dev_keg
 _receipt_used_options = _brewutil.receipt_used_options
 _brew_build_cmd = _brewutil.brew_build_cmd
-_formula_keg_exists = _brewutil.formula_keg_exists
 
 
 
@@ -123,7 +121,6 @@ __all__ = [
     "_auto_bootstrap_for_install",
     "_brew_build_cmd",
     "_brew_formula_python",
-    "_brew_omlx_python",
     "_coexistence_warnings",
     "_color_enabled",
     "_default_target_python",
@@ -132,7 +129,6 @@ __all__ = [
     "_dev_next_steps",
     "_dev_patch_table",
     "_dev_restart",
-    "_formula_keg_exists",
     "_install_default_target",
     "_keg_tail",
     "_kill_switch",

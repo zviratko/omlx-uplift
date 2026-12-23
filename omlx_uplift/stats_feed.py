@@ -243,238 +243,126 @@ def _pool_live_shape(pool):
         return None
 
 
-def _refresh_activities(stats):
-    """VOICE-15: keep engine activities live on the FAST tier.
+def _generating_row(rid, req, now, live_rate):
+    generated = getattr(req, "num_output_tokens", 0)
+    started = getattr(req, "generation_started_at", None)
+    last = getattr(req, "last_activity_at", None)
+    elapsed = max(0.0, now - started) if started else None
+    # Use the same recent window as classic when the installed server has it.
+    rate = (live_rate(getattr(req, "decode_marks", ()), generated, last, started, now)
+            if live_rate else (generated / elapsed if elapsed else 0.0))
+    return {"request_id": rid, "elapsed_seconds": elapsed,
+            "generated_tokens": generated, "tokens_per_second": rate,
+            "last_activity_age_seconds": max(0.0, now - last) if last else None,
+            "prompt_tokens": getattr(req, "num_prompt_tokens", 0),
+            "max_tokens": getattr(req, "max_tokens", None)}
 
-    Vanilla already tracks every non-scheduler operation — transcribing,
-    realtime sessions, speech synthesis, audio processing, embedding,
-    reranking, deciding — through ``BaseEngine._begin_activity`` and
-    exposes it via ``get_activity_snapshot()``. The slow half of this feed
-    carries it, but the slow rebuild runs at most once per SLOW_EVERY_S
-    and audio work completes in seconds — a transcription could go from
-    Idle to Idle without the row ever lighting up. This refreshes the
-    activity lists straight off the pool every fast tick.
 
-    Cheap by construction: ``pool._entries`` walk + per-engine lock + a
-    couple of small dicts — NOT ``engine_pool.get_status()`` (that is the
-    multi-second cluster/path walk the duty split exists to avoid).
-    Rows that changed are replaced with fresh dicts (the feed caches the
-    slow composite and reuses it between full rebuilds — never mutate).
-    ``active_requests`` is delta-adjusted so scheduler counts on batched
-    rows stay intact. Any failure returns the payload unchanged."""
+def _scheduler_fields(entry, mid, tracker, now, live_rate):
+    """Read only volatile fields. Never call the pool's full get_status here."""
+    from .corewalk import async_core_for, output_collectors_for, scheduler_for
+
+    snapshot = getattr(scheduler_for(entry), "snapshot_for_admin", None)
+    external = getattr(entry.engine, "get_live_requests", None)
+    if not callable(snapshot) and not callable(external) and async_core_for(entry) is None:
+        return {}
+    prefill = [dict(p) for p in (tracker.get_model_progress(mid) or [])] if tracker else []
+    prefill_ids = {p.get("request_id") for p in prefill}
+    waiting = []
+    running = {}
+    if callable(snapshot):
+        snap = snapshot() or {}
+        running = snap.get("running_by_id") or {}
+        active = set(running) | prefill_ids
+        for pos, req in enumerate(snap.get("waiting") or [], 1):
+            arrival = getattr(req, "arrival_time", now) or now
+            waiting.append({"request_id": req.request_id, "queue_position": pos,
+                            "elapsed_seconds": max(0.0, now - arrival),
+                            "prompt_tokens": getattr(req, "num_prompt_tokens", 0)})
+    else:
+        active = set(output_collectors_for(entry))
+    waiting_ids = {w["request_id"] for w in waiting}
+    generating = [_generating_row(rid, running.get(rid), now, live_rate)
+                  for rid in sorted(active - prefill_ids - waiting_ids)]
+    count = len(active)
+    if callable(external):
+        live = external() or {}
+        # Splash owns its own prefill list, as in the admin builder.
+        prefill = list(live.get("prefilling") or [])
+        extra = live.get("generating") or []
+        generating.extend(extra)
+        count += len(prefill) + len(extra)
+    return {"prefilling": prefill, "generating": generating, "waiting": waiting,
+            "active_requests": count, "waiting_requests": len(waiting)}
+
+
+def _live_model_row(row, entry, tracker, now, live_rate):
+    """Refresh both sources independently. A failed probe keeps its cached half."""
     try:
-        from omlx.admin import routes as admin_routes
-
-        get_pool = getattr(admin_routes, "_get_engine_pool", None)
-        pool = get_pool() if callable(get_pool) else None
-        if pool is None or not isinstance(stats, dict):
-            return stats
-        am = stats.get("active_models")
-        if not isinstance(am, dict) or not isinstance(am.get("models"), list):
-            return stats
-        entries = getattr(pool, "_entries", {})
-
-        def shape(acts):
-            return [(a.get("request_id"),
-                     round(float(a.get("elapsed_seconds") or 0), 1))
-                    for a in acts]
-
-        models = am["models"]
-        out = None
-        total_delta = 0
-        for idx, row in enumerate(models):
-            entry = entries.get(str(row.get("id") or ""))
-            engine = getattr(entry, "engine", None) if entry else None
-            snap = getattr(engine, "get_activity_snapshot", None)
-            if not callable(snap):
-                continue
-            try:
-                fresh = (snap() or {}).get("activities") or []
-            except Exception:
-                continue
-            old = row.get("activities") or []
-            if shape(fresh) == shape(old):
-                continue
-            total_delta += len(fresh) - len(old)
-            m2 = dict(row)
-            m2["activities"] = [dict(a) for a in fresh]
-            m2["active_requests"] = max(
-                0, int(row.get("active_requests") or 0) + len(fresh) - len(old))
-            if out is None:
-                out = list(models)
-            out[idx] = m2
-        if out is None:
-            return stats
-        am2 = dict(am)
-        am2["models"] = out
-        am2["total_active_requests"] = max(
-            0, int(am.get("total_active_requests") or 0) + total_delta)
-        s2 = dict(stats)
-        s2["active_models"] = am2
-        return s2
+        fields = _scheduler_fields(entry, str(row["id"]), tracker, now, live_rate)
     except Exception:
-        log.debug("activity refresh failed", exc_info=True)
-        return stats
-
-
-def _lists_sig(row):
-    """Cheap identity of a row's live-list content (ACT-SLEEP-2): ids and
-    the counters the card prints. Equal signature = nothing the client
-    would notice changed; skip the copy."""
-    def g(row, key, *fields):
-        return tuple(tuple(it.get(f) for f in fields)
-                     for it in (row.get(key) or []))
-    return (g(row, "prefilling", "request_id"),
-            g(row, "waiting", "request_id", "queue_position",
-              "elapsed_seconds", "prompt_tokens"),
-            g(row, "generating", "request_id", "generated_tokens",
-              "prompt_tokens"),
-            int(row.get("active_requests") or 0),
-            int(row.get("waiting_requests") or 0))
+        log.debug("scheduler snapshot unavailable", exc_info=True)
+        fields = {}
+    old = row.get("activities") or []
+    count = len(old)
+    snapshot = getattr(entry.engine, "get_activity_snapshot", None)
+    if callable(snapshot):
+        try:
+            snap = snapshot() or {}
+            fresh = [dict(a) for a in (snap.get("activities") or [])]
+            count = int(snap.get("active_requests", len(fresh)))
+            if fresh != old:
+                fields["activities"] = fresh
+        except Exception:
+            log.debug("activity snapshot unavailable", exc_info=True)
+    if "active_requests" in fields:
+        fields["active_requests"] += count
+    elif count != len(old):
+        fields["active_requests"] = max(0, int(row.get("active_requests") or 0) + count - len(old))
+    if all(row.get(k) == v for k, v in fields.items()):
+        return row
+    return {**row, **fields}
 
 
 def _refresh_live_lists(stats):
-    """ACT-SLEEP-2 (user report 2026-10-19): the scheduler half of each
-    model row — queued/prefilling/generating arrays + their counts — used
-    to move ONLY with the 15 s slow rebuild. Consequences measured live: a
-    finished request kept rendering 'Generating' for up to ~15 s (the card
-    row resurrects itself from the stale list as long as the snapshot
-    carries it), and a model load/unload was invisible for the same window
-    (membership half: loading rows never entered the cached composite at
-    all — the membership case is fixed by the shape-forced FULL build, see
-    StatsFeed.tick). This refreshes the scheduler lists on EVERY tick from
-    the same cheap per-engine seams the vanilla route uses
-    (``sched.snapshot_for_admin()``, the output-collector dict, the shared
-    prefill tracker, and Splash-style ``get_live_requests``) — NOT
-    ``engine_pool.get_status()`` (the multi-second walk LOOP-SAFE exists
-    to avoid).
+    """One cheap pass over the slow admin snapshot, with copy-on-change rows.
 
-    Rows this function must not touch, left exactly as the slow build made
-    them: entries gone / engine not up yet / is_loading (the full-build
-    trigger owns those transitions), and cluster rows (their live view is
-    rank-zero telemetry the slow half synthesizes). Per-row failures skip
-    the row, never clear it — an exception must not erase live rows.
-    Runs BEFORE _refresh_activities; the activity delta then lands on top
-    of the scheduler-side counts computed here."""
+    Cluster telemetry, membership and loading transitions belong to the full
+    build. Scheduler timestamps use the same monotonic clock as omlx.request.
+    """
+    pool = _get_admin_pool()
+    am = stats.get("active_models") if isinstance(stats, dict) else None
+    if pool is None or not isinstance(am, dict) or not isinstance(am.get("models"), list):
+        return stats
     try:
-        pool = _get_admin_pool()
-        if pool is None or not isinstance(stats, dict):
-            return stats
-        am = stats.get("active_models")
-        if not isinstance(am, dict) or not isinstance(am.get("models"), list):
-            return stats
-        try:
-            from omlx.prefill_progress import get_prefill_tracker
-            tracker = get_prefill_tracker()
-        except Exception:
-            tracker = None
-        entries = getattr(pool, "_entries", {})
-        # CLOCK: the scheduler stamps arrival_time / generation_started_at /
-        # last_activity_at with time.monotonic() (omlx/request.py — vanilla
-        # routes use the same clock here). Wall time would subtract epoch
-        # from boot-time and paint ~56-year "waits" (user report 2026-10-19).
+        from omlx.prefill_progress import get_prefill_tracker
+        tracker = get_prefill_tracker()
+    except Exception:
+        tracker = None
+    try:
+        from omlx.admin.routes import live_decode_rate
+    except ImportError:
+        live_decode_rate = None
+    try:
         now = time.monotonic()
-        models = am["models"]
         out = None
-        for idx, row in enumerate(models):
-            mid = str(row.get("id") or "")
-            entry = entries.get(mid)
-            engine = getattr(entry, "engine", None) if entry else None
-            if engine is None or getattr(entry, "is_loading", False) \
-                    or row.get("cluster"):
+        for idx, row in enumerate(am["models"]):
+            entry = pool._entries.get(str(row.get("id") or ""))
+            if (getattr(entry, "engine", None) is None or getattr(entry, "is_loading", False)
+                    or row.get("cluster")):
                 continue
-            try:
-                # ---- vanilla parity (admin/routes.py _build_active_models_data)
-                async_core = getattr(engine, "_engine", None)
-                core = getattr(async_core, "engine", None) \
-                    if async_core is not None else None
-                sched = (getattr(core, "scheduler", None) if core is not None
-                         else getattr(engine, "scheduler", None))
-                collector_ids = set()
-                if core is not None:
-                    try:
-                        collector_ids = set(
-                            (getattr(core, "_output_collectors", {}) or {}).keys())
-                    except RuntimeError:      # executor mutates while we read
-                        collector_ids = set()
-                prefilling = []
-                if tracker is not None:
-                    try:
-                        prefilling = list(tracker.get_model_progress(mid) or [])
-                    except Exception:
-                        prefilling = []
-                prefilling_ids = {p.get("request_id") for p in prefilling}
-                running_by_id: dict = {}
-                waiting: list = []
-                if sched is not None and hasattr(sched, "snapshot_for_admin"):
-                    snap = sched.snapshot_for_admin() or {}
-                    running_by_id = snap.get("running_by_id") or {}
-                    waiting_queue = snap.get("waiting") or []
-                    waiting = [
-                        {"request_id": req.request_id,
-                         "queue_position": pos,
-                         "elapsed_seconds": max(
-                             0.0, now - (getattr(req, "arrival_time", now) or now)),
-                         "prompt_tokens": getattr(req, "num_prompt_tokens", 0)}
-                        for pos, req in enumerate(waiting_queue, start=1)]
-                    waiting_ids = {req.request_id for req in waiting_queue}
-                    active_ids = set(running_by_id) | prefilling_ids
-                else:
-                    waiting_ids = {w["request_id"] for w in waiting}
-                    active_ids = collector_ids - waiting_ids
-                active_requests = len(active_ids)
-                generating = []
-                for rid in sorted(active_ids - prefilling_ids - waiting_ids):
-                    req = running_by_id.get(rid)
-                    generated = getattr(req, "num_output_tokens", 0) if req else 0
-                    started = getattr(req, "generation_started_at", None) if req else None
-                    last_act = getattr(req, "last_activity_at", None) if req else None
-                    elapsed = max(0.0, now - started) if started else None
-                    generating.append({
-                        "request_id": rid,
-                        "elapsed_seconds": elapsed,
-                        "generated_tokens": generated,
-                        "tokens_per_second": (generated / elapsed
-                                              if elapsed else 0.0),
-                        "last_activity_age_seconds": (
-                            max(0.0, now - last_act) if last_act else None),
-                        "prompt_tokens": getattr(req, "num_prompt_tokens", 0) if req else 0,
-                        "max_tokens": getattr(req, "max_tokens", None) if req else None,
-                    })
-                get_live_requests = getattr(engine, "get_live_requests", None)
-                if callable(get_live_requests):
-                    live = get_live_requests() or {}
-                    lp, lg = live.get("prefilling") or [], live.get("generating") or []
-                    prefilling = prefilling + list(lp)
-                    generating = generating + list(lg)
-                    active_requests += len(lp) + len(lg)
-                # the cached activity half: _refresh_activities deltas on top
-                cached_acts = row.get("activities") or []
-                m2 = dict(row)
-                m2["prefilling"] = [dict(p) for p in prefilling]
-                m2["generating"] = generating
-                m2["waiting"] = waiting
-                m2["active_requests"] = active_requests + len(cached_acts)
-                m2["waiting_requests"] = len(waiting)
-            except Exception:
-                continue                       # keep this row's cached lists
-            if _lists_sig(m2) == _lists_sig(row):
+            updated = _live_model_row(row, entry, tracker, now, live_decode_rate)
+            if updated is row:
                 continue
             if out is None:
-                out = list(models)
-            out[idx] = m2
+                out = list(am["models"])
+            out[idx] = updated
         if out is None:
             return stats
-        am2 = dict(am)
-        am2["models"] = out
-        # route semantics: the totals are the sum of the per-model halves
-        am2["total_active_requests"] = sum(
-            int(r.get("active_requests") or 0) for r in out)
-        am2["total_waiting_requests"] = sum(
-            int(r.get("waiting_requests") or 0) for r in out)
-        s2 = dict(stats)
-        s2["active_models"] = am2
-        return s2
+        active = {**am, "models": out}
+        for key in ("active_requests", "waiting_requests"):
+            active["total_" + key] = sum(int(r.get(key) or 0) for r in out)
+        return {**stats, "active_models": active}
     except Exception:
         log.debug("live-list refresh failed", exc_info=True)
         return stats
@@ -739,6 +627,7 @@ class StatsFeed:
     async def _run(self) -> None:
         rest_floor = min(LOOP_REST_S, self._tick)   # tests drive small ticks
         next_due = time.monotonic() + self._tick
+        not_before = 0.0
         wake = asyncio.Event()
         self._wake = wake
         while True:
@@ -755,7 +644,13 @@ class StatsFeed:
                     timeout=max(rest_floor, next_due - time.monotonic()))
             except asyncio.TimeoutError:
                 pass
+            # An already-set Event bypasses wait_for's timeout. Coalesce the
+            # burst until the previous build has had its minimum rest.
+            remaining = not_before - time.monotonic()
+            if remaining > 0:
+                await asyncio.sleep(remaining)
             wake.clear()
+            next_due = time.monotonic() + self._tick
             try:
                 await asyncio.to_thread(self.tick)
             except Exception:      # never die on a bad tick — Collector rule
@@ -771,9 +666,10 @@ class StatsFeed:
                     self._task = None
                     self._task_loop = None
                 return
-            next_due += self._tick
-            if next_due < time.monotonic():       # overran: skip ahead
-                next_due = time.monotonic() + self._tick
+            finished = time.monotonic()
+            not_before = finished + rest_floor
+            if next_due < finished:
+                next_due = finished + self._tick
 
     # -- one tick / one read -----------------------------------------------
 
@@ -836,15 +732,7 @@ class StatsFeed:
             if fast is not None:
                 stats = {**(self._slow or {}), **fast}
         if stats is not None:
-            # VOICE-15 + ACT-SLEEP-2: audio/embedding-class work AND
-            # scheduler-side live rows move at request speed — vanilla's
-            # activity lists ride BOTH tiers so a 3-second transcription is
-            # visible WHILE it runs, a finished generation stops claiming
-            # 'generating' on the next tick, and neither waits for a
-            # 15-second slow rebuild. Scheduler lists first; the activity
-            # delta lands on top of the counts computed there.
             stats = _refresh_live_lists(stats)
-            stats = _refresh_activities(stats)
         alltime = self._attempt(alltime_b, "alltime")
 
         with self._lock:

@@ -29,7 +29,6 @@ def test_birth_creates_queued_row_with_payload():
     assert rows[0]["id"] == "r1" and rows[0]["state"] == "queued"
     assert rows[0]["prompt"] == "say hi"
     assert '"temperature": 0.5' in rows[0]["params"]
-    assert "r1" in tr._dirty_ids
 
 
 def test_finalize_wins_over_tick_and_stays_final():

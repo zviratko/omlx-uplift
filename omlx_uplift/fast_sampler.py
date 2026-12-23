@@ -43,6 +43,8 @@ import threading
 import time
 from typing import Optional
 
+from .sampler_common import lazy_sampler
+
 log = logging.getLogger("omlx_uplift.fast_sampler")
 
 FAST_TICK_S = 0.5
@@ -263,13 +265,6 @@ class FastSampler:
                     "keys": len(self._rings), "errors": self._errors}
 
 
-_sampler: Optional[FastSampler] = None
-_sampler_lock = threading.Lock()
-
-
+@lazy_sampler
 def get_fast_sampler() -> FastSampler:
-    global _sampler
-    with _sampler_lock:
-        if _sampler is None:
-            _sampler = FastSampler()
-        return _sampler
+    return FastSampler()

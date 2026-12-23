@@ -13,6 +13,7 @@ no Homebrew, no network needed by tests. Never fetch a URL not in config.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import os
@@ -41,6 +42,19 @@ def dev_json_path(base_dir: str | None = None) -> str:
     return os.path.join(base, "dev.json")
 
 
+def candidate_bases(*, carrier: bool = False) -> list[str]:
+    """Preserve distinct legacy carrier and shared-store config searches."""
+    env = os.environ.get("OMLX_BASE_PATH")
+    canonical = os.path.expanduser("~/.omlx/uplift")
+    coexist = os.path.join(os.path.expanduser(RUNTIME_DEFAULTS["base_path"]), "uplift")
+    if carrier:
+        bases = [os.path.join(env, "uplift")] if env else []
+        bases.extend((canonical, coexist))
+    else:
+        bases = [os.path.dirname(dev_json_path()), canonical if env else coexist]
+    return list(dict.fromkeys(bases))
+
+
 def load_config(base_dir: str | None = None) -> dict | None:
     """dev.json contents, or None when absent/unreadable (never raises).
 
@@ -49,25 +63,9 @@ def load_config(base_dir: str | None = None) -> dict | None:
     layout (~/.omlx-dev/uplift): bootstrap may have run in a shell whose
     OMLX_BASE_PATH differed from this process's — dev.json must still be
     found (user-machine split, 2026-09-24)."""
-    if base_dir is not None:
+    for base in [base_dir] if base_dir is not None else candidate_bases():
         try:
-            with open(dev_json_path(base_dir), "r", encoding="utf-8") as fh:
-                data = json.load(fh)
-            return data if isinstance(data, dict) else None
-        except (OSError, ValueError):
-            return None
-    bases = [None]  # default: _patches.default_base_dir() (env-aware)
-    env_base = os.environ.get("OMLX_BASE_PATH")
-    if env_base:
-        # a bare shell run wrote it under the canonical dir
-        bases.append(os.path.expanduser(os.path.join("~", ".omlx", "uplift")))
-    else:
-        # a bootstrap inside the dev env wrote it under the dev base
-        bases.append(os.path.join(
-            os.path.expanduser(RUNTIME_DEFAULTS["base_path"]), "uplift"))
-    for b in bases:
-        try:
-            with open(dev_json_path(b), "r", encoding="utf-8") as fh:
+            with open(dev_json_path(base), "r", encoding="utf-8") as fh:
                 data = json.load(fh)
             if isinstance(data, dict):
                 return data
@@ -110,19 +108,21 @@ GIT_TIMEOUT_S = 900.0
 
 def _git(args: list[str], cwd: str | None = None,
         check: bool = True,
-        timeout: float | None = None) -> subprocess.CompletedProcess:
-    env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_ASKPASS="echo")
+        timeout: float | None = None, *, text: bool = True,
+        env_extra: dict | None = None) -> subprocess.CompletedProcess:
+    env = dict(os.environ | (env_extra or {}), GIT_TERMINAL_PROMPT="0", GIT_ASKPASS="echo")
     tmo = timeout if timeout is not None else GIT_TIMEOUT_S
     try:
         proc = subprocess.run(["git"] + args, cwd=cwd,
-                              capture_output=True, text=True,
+                              capture_output=True, text=text,
                               timeout=tmo, env=env)
     except subprocess.TimeoutExpired as exc:
         detail = f"git {' '.join(args)} timed out after {tmo:.0f}s"
         if check:
             raise DevsrcError(detail) from exc
         return subprocess.CompletedProcess(["git"] + args, returncode=124,
-                                           stdout="", stderr=detail)
+                                           stdout="" if text else b"",
+                                           stderr=detail if text else detail.encode())
     if check and proc.returncode != 0:
         raise DevsrcError(
             f"git {' '.join(args)} failed ({proc.returncode}): "
@@ -433,8 +433,35 @@ def detached_base_worktree(cfg: dict, target: str) -> str:
     if not base:
         remote, ref = _sync_parts(cfg)
         base = f"refs/remotes/{remote}/{ref}"
-    _git(["worktree", "add", "--detach", "-q", target, base], cwd=path)
+    return _add_worktree(path, target, base)
+
+
+def _add_worktree(path: str, target: str, ref: str) -> str:
+    proc = _git(["worktree", "add", "--detach", "-q", target, ref], cwd=path)
+    if proc.returncode:
+        raise DevsrcError(f"worktree add failed at {ref}")
     return target
+
+
+def _remove_worktree(path: str, target: str) -> None:
+    _git(["worktree", "remove", "--force", target], cwd=path, check=False)
+
+
+@contextlib.contextmanager
+def temporary_worktree(cfg: dict, prefix: str, *, ref: str | None = None):
+    """Use the pinned build base unless a probe needs a specific revision.
+
+    The directory belongs to this scope even if checkout fails. A rebase
+    instead owns its persistent path across conflict and --continue.
+    """
+    path = src_path(cfg)
+    with tempfile.TemporaryDirectory(prefix=prefix, ignore_cleanup_errors=True) as tmp:
+        wt = (detached_base_worktree(cfg, tmp) if ref is None
+              else _add_worktree(path, tmp, ref))
+        try:
+            yield wt
+        finally:
+            _remove_worktree(path, tmp)
 
 
 def apply_one(path: str, pid: str, v: int, diff_bytes: bytes) -> None:

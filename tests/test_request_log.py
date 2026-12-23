@@ -235,19 +235,30 @@ async def test_cancel_after_vanish_finalizes_as_error():
     assert done["c2"]["state"] == "error"
 
 
-def test_drin_dirty_reports_each_transition_once():
+def test_completed_ids_stay_bounded_without_feed_consumers(monkeypatch):
+    from omlx_uplift import request_log
+
+    monkeypatch.setattr(request_log, "RING_LIMIT", 2)
+    tracker = RequestTracker()
+    for i in range(20):
+        tracker.note_finalize(str(i), "m", {"has_output": True, "output_text": "ok"})
+    assert {r["id"] for r in tracker.list_rows()} == {"18", "19"}
+    for ids in vars(tracker).values():
+        if isinstance(ids, set):
+            assert len(ids) <= 4 * request_log.RING_LIMIT
+
+
+def test_feed_snapshots_are_non_destructive():
     sched = FakeScheduler(waiting=[_req("d1")])
     t = RequestTracker()
     pool = _pool({"m1": sched})
     t.sample(pool)
-    d1 = t.drain_dirty()
-    assert [r["id"] for r in d1] == ["d1"]
-    assert t.drain_dirty() == []          # no change -> nothing dirty
+    assert t.list_rows()[0]["state"] == "queued"
     sched.waiting = []
     sched.running = {"d1": _req("d1", gen_at=time.monotonic())}
     t.sample(pool)
-    d2 = t.drain_dirty()
-    assert d2[0]["state"] == "generating"
+    for _ in range(2):
+        assert t.list_rows()[0]["state"] == "generating"
 
 
 def test_singleton_returns_same_instance():
