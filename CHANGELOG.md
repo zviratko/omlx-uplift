@@ -11,12 +11,17 @@ fixed annoyance, changed behavior, new command), add one bullet under an
 `Unreleased` into a version section. Not a commit dump — skip refactors
 users never see.
 
+## Unreleased
+
 ## [4.6] - 2026-12-23
 
-- The Splash card gains an exact cached states toggle and the model editor gains an additional aliases row, mirroring two new upstream settings.
-- Chart windows drop the 30-day timescale; the store keeps 7 days.
+- The Activity card shows the client IP beside each live request when available. Open Inspect to see the model alias used.
+- The Activity card shows embedding progress, document counts for reranking and question counts for decision models.
+- The dashboard loads secondary pages when you open them.
 
 *Verified against omlx up to v0.8.9.*
+
+*Curated catalog: embedding-input-type joined the default tier.*
 
 ## [4.5] - 2026-12-22
 
