@@ -91,7 +91,7 @@ import uuid
 from pathlib import Path
 from typing import Any, Optional
 
-from .atomicio import finite as _finite
+from .atomicio import finite as _finite, write_text_atomic
 from . import paths
 from .evals.systemone import loader, metrics
 
@@ -1058,9 +1058,7 @@ def get_accumulated() -> list[dict]:
 
 
 def _save_accum() -> None:
-    f = _acc_file()
-    f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps(get_accumulated(), indent=1))
+    write_text_atomic(_acc_file(), json.dumps(get_accumulated(), indent=1))
 
 
 def results_payload() -> dict:

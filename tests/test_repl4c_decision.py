@@ -20,6 +20,26 @@ PACKS = ("arc-choice", "bbq-choice", "tqa-choice")
 
 # ---- loader integrity -------------------------------------------------------
 
+def test_accumulated_results_survive_failed_replace(tmp_path, monkeypatch):
+    from omlx_uplift import atomicio
+
+    path = tmp_path / "accumulated.json"
+    path.write_text('[{"score": 1}]')
+    monkeypatch.setattr(de, "_acc_file", lambda: path)
+    monkeypatch.setattr(de, "_accum", [{"score": 2}])
+
+    def interrupt(src, dst):
+        raise OSError("interrupted save")
+
+    with monkeypatch.context() as mp:
+        mp.setattr(atomicio.os, "replace", interrupt)
+        with pytest.raises(OSError, match="interrupted save"):
+            de._save_accum()
+    assert json.loads(path.read_text()) == [{"score": 1}]
+    de._save_accum()
+    assert json.loads(path.read_text()) == [{"score": 2}]
+
+
 def test_manifest_lists_three_packs():
     summ = loader.packs_summary()
     assert set(summ) == set(PACKS)
