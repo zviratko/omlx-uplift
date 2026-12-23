@@ -133,7 +133,9 @@ async function initReqSearch() {
 async function runReqSearch(page) {
     await initReqSearch();
     syncReqModelOptions();
-    if (page === undefined) { reqPage = 0; page = 0; }
+    /* The SEARCH button and chips call this bare, so the click EVENT lands
+       in `page` — only a real number pages, anything else restarts at 0. */
+    if (typeof page !== 'number' || !Number.isFinite(page)) { reqPage = 0; page = 0; }
     const q = ($('req-q').value || '').trim();
     const model = $('req-model').value || '';
     const from = Date.now() / 1000 - (reqWin || reqRetainDays * 86400);
