@@ -397,6 +397,21 @@ def test_store_series_binned(tmp_path):
         s.close()
 
 
+def test_all_writers_keep_the_store_identity(tmp_path, monkeypatch):
+    from omlx_uplift import store as st
+
+    s = st.MetricsStore(path=tmp_path / "m.sqlite3")
+    try:
+        monkeypatch.setattr(st, "server_instance_id", lambda: "other")
+        s.write_sample("hot.single", 1)
+        s.write_samples({"hot.batch": 2})
+        s.write_tick({"hot.tick": 3}, [])
+        keys = s.keys_with_prefix("hot.", 3600, instance=st.VISIBLE_INSTANCES)
+        assert sorted(keys) == ["hot.batch", "hot.single", "hot.tick"]
+    finally:
+        s.close()
+
+
 def test_keys_with_prefix_filters_window_instance_and_underscores(tmp_path):
     from omlx_uplift import store as st
 
