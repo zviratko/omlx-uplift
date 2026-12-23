@@ -2769,8 +2769,14 @@ function ifActivity(g, m) {
     const byDetail = new Map();
     for (const a of acts) {
         const d = a.detail || a.kind;
-        const cur = byDetail.get(d) || { n: 0, elapsed: null };
+        const cur = byDetail.get(d) || { n: 0, elapsed: null, kind: a.kind, total: 0, done: 0 };
         cur.n += 1;
+        // Never show a partial sum as the whole batch. Older engines omit progress.
+        if (cur.total != null && cur.kind === a.kind && a.total > 0) cur.total += a.total;
+        else cur.total = null;
+        if (cur.done != null && Number.isSafeInteger(a.completed)
+                && a.completed >= 0 && a.completed <= a.total) cur.done += a.completed;
+        else cur.done = null;
         if (a.elapsed != null && (cur.elapsed == null || a.elapsed > cur.elapsed))
             cur.elapsed = a.elapsed;
         byDetail.set(d, cur);
@@ -2780,6 +2786,12 @@ function ifActivity(g, m) {
         const key = IF_ACTIVITY_LABELS[d];
         let s = key ? C.tf(key, IF_ACTIVITY_FALLBACK[key] || d) : d;
         if (cur.n > 1) s += ' \u00d7' + cur.n;
+        if (cur.total != null) {
+            const label = cur.kind === 'embedding' ? C.tf('uplift.activity.inputs', 'Inputs')
+                : cur.kind === 'reranking' ? C.tf('uplift.activity.documents', 'Documents')
+                : cur.kind === 'decision' ? C.tf('uplift.activity.questions', 'Questions') : '';
+            if (label) s += ` · ${label}: ${cur.done == null ? '' : cur.done + '/'}${cur.total}`;
+        }
         if (cur.elapsed != null) s += ' \u00b7 ' + C.fmtDuration(Math.round(cur.elapsed));
         parts.push(s);
     }

@@ -93,7 +93,9 @@ function normalize(raw) {
             activities: (Array.isArray(m.activities) ? m.activities : [])
                 .map(a => ({ kind: String((a && a.kind) || ''),
                              detail: String((a && a.detail) || ''),
-                             elapsed: num(a && a.elapsed_seconds) }))
+                             elapsed: num(a && a.elapsed_seconds),
+                             ...(a && Number.isSafeInteger(a.total_items) && a.total_items > 0
+                                 ? { total: a.total_items, completed: a.completed_items } : {}) }))
                 .filter(a => a.kind || a.detail),
             // Live per-request rows: kept raw-ish (guarded) for the request panel
             // and the client-side percentile tracker.
