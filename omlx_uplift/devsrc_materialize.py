@@ -141,14 +141,7 @@ def _alternate_versions(store, pid: str, wanted_v: int, base_sha: str,
     return out[:MAX_ALTERNATES]
 
 
-def _read_stored_diff(store, version: dict) -> bytes | None:
-    pf = version.get("patch_file") or ""
-    path = pf if os.path.isabs(pf) else os.path.join(store.base_dir, pf)
-    try:
-        with open(path, "rb") as fh:
-            return fh.read()
-    except OSError:
-        return None
+_read_stored_diff = _patches.read_stored_diff
 
 
 class _PatchSkip(Exception):
@@ -895,4 +888,3 @@ def _added_lines(filepatch: dict) -> set[str]:
             if op == "+":
                 lines.add(text.strip())
     return lines
-

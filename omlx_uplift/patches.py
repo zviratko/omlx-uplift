@@ -634,7 +634,7 @@ def prune_versions(manifest: dict, store: PatchStore) -> list[str]:
             if v.get("v") not in kept_set:
                 pf = v.get("patch_file")
                 if pf:
-                    path = pf if os.path.isabs(pf) else os.path.join(store.base_dir, pf)
+                    path = os.path.join(store.base_dir, pf)
                     try:
                         os.remove(path)
                         removed.append(path)
@@ -644,12 +644,22 @@ def prune_versions(manifest: dict, store: PatchStore) -> list[str]:
                 if bd:
                     import shutil
 
-                    path = bd if os.path.isabs(bd) else os.path.join(store.base_dir, bd)
+                    path = os.path.join(store.base_dir, bd)
                     # the version is applied on NO tree: sweep every keg's
                     # backup leaf under backups/<id>.v<N>/
                     shutil.rmtree(os.path.dirname(path), ignore_errors=True)
         patch["versions"] = sorted(kept_set.values(), key=lambda v: v.get("v", 0))
     return removed
+
+
+def read_stored_diff(store, version: dict) -> bytes | None:
+    """Read a manifest diff. An absolute path replaces the base in os.path.join."""
+    path = os.path.join(store.base_dir, version.get("patch_file") or "")
+    try:
+        with open(path, "rb") as fh:
+            return fh.read()
+    except OSError:
+        return None
 
 
 def rel(path: str, base_dir: str) -> str:

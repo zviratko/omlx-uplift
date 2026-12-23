@@ -24,6 +24,21 @@ FIX = os.path.join(HERE, "fixtures")
 PR3764 = open(os.path.join(FIX, "pr3764.diff"), "rb").read()
 
 
+def test_stored_diff_paths(tmp_path):
+    store = patches.PatchStore(str(tmp_path / "store"))
+    local = tmp_path / "store" / "local.diff"
+    local.parent.mkdir(exist_ok=True)
+    local.write_bytes(b"local")
+    external = tmp_path / "other.diff"
+    external.write_bytes(b"other")
+    for reader in (patches.read_stored_diff, patchsource._read_patch_file,
+                   devsrc._read_stored_diff):
+        assert reader(store, {"patch_file": local.name}) == b"local"
+        assert reader(store, {"patch_file": str(external)}) == b"other"
+        assert reader(store, {"patch_file": "missing"}) is None
+        assert reader(store, {}) is None
+
+
 class _Handler(BaseHTTPRequestHandler):
     routes = {}  # path -> (status, body) set per test
 

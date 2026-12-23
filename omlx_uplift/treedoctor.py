@@ -150,8 +150,7 @@ def expected_drift(store, tree_root: str, keg: str | None) -> set[str]:
             if not bd:
                 continue
             # same rule as patchsync._abs (kept local: import order)
-            full = bd if os.path.isabs(bd) else os.path.join(
-                store.base_dir, bd)
+            full = os.path.join(store.base_dir, bd)
             meta = os.path.join(full, "meta.json")
             try:
                 with open(meta) as fh:

@@ -256,14 +256,7 @@ def pristine_build_root(fetch: bool = True):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-def _read_patch_file(store, version: dict) -> bytes | None:
-    pf = version.get("patch_file") or ""
-    path = pf if os.path.isabs(pf) else os.path.join(store.base_dir, pf)
-    try:
-        with open(path, "rb") as fh:
-            return fh.read()
-    except OSError:
-        return None
+_read_patch_file = _patches.read_stored_diff
 
 
 def _prune_once(store, manifest) -> None:
@@ -408,7 +401,7 @@ def _pristine_overlay(store, patch, tree_root: str) -> dict | None:
         if not bd:
             continue
         seen = True
-        bd_full = bd if os.path.isabs(bd) else os.path.join(store.base_dir, bd)
+        bd_full = os.path.join(store.base_dir, bd)
         meta_path = os.path.join(bd_full, "meta.json")
         meta = diffapply._load_backup_meta(meta_path)
         for rel_key, info in meta.get("files", {}).items():

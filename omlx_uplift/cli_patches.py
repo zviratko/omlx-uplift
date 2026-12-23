@@ -89,7 +89,7 @@ def patch_preview(store, tree_root: str, keg: str | None) -> list[dict]:
         pf = ver.get("patch_file")
         data = None
         if pf:
-            path = pf if os.path.isabs(pf) else os.path.join(store.base_dir, pf)
+            path = os.path.join(store.base_dir, pf)
             try:
                 with open(path, "rb") as fh:
                     data = fh.read()
@@ -890,4 +890,3 @@ def _missing_target_note(missing, treeless=False, base_dir=None) -> None:
     else:
         print("note: target '%s' has no resolvable tree - showing the "
               "installs that do exist" % what, file=sys.stderr)
-

@@ -54,8 +54,7 @@ def _read(path: str) -> bytes | None:
 
 
 def _abs(store, rel_or_abs: str) -> str:
-    return (rel_or_abs if os.path.isabs(rel_or_abs)
-            else os.path.join(store.base_dir, rel_or_abs))
+    return os.path.join(store.base_dir, rel_or_abs)
 
 
 def _files_match(tree_root: str, applied_files: list) -> bool:

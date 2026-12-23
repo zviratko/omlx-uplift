@@ -594,7 +594,7 @@ def _tombstone_build_copies(manifest, store, p) -> set:
 
 def _abs_patch_file(store, version: dict) -> str:
     pf = version.get("patch_file") or ""
-    return pf if os.path.isabs(pf) else os.path.join(store.base_dir, pf)
+    return os.path.join(store.base_dir, pf)
 
 
 def _live_patch_paths(manifest, store) -> set:
@@ -665,7 +665,7 @@ def remove_patch(store, patch_id: str, tree_root: str) -> dict:
         bd = (_patches.keg_record(v, keg) or {}).get("backup_dir")
         if not bd:
             continue
-        bd_full = bd if os.path.isabs(bd) else os.path.join(store.base_dir, bd)
+        bd_full = os.path.join(store.base_dir, bd)
         one = diffapply.restore_backup(bd_full, tree_root)
         for key in ("files",):
             restore_report[key] = restore_report[key] + one.get(key, [])
@@ -684,8 +684,7 @@ def remove_patch(store, patch_id: str, tree_root: str) -> dict:
             bd = rec.get("backup_dir")
             if not other_root or not bd or not os.path.isdir(other_root):
                 continue
-            bd_full = (bd if os.path.isabs(bd)
-                       else os.path.join(store.base_dir, bd))
+            bd_full = os.path.join(store.base_dir, bd)
             diffapply.restore_backup(bd_full, other_root)
             _sweep(v, bd)
             _patches.clear_keg_record(v, other_keg)
@@ -695,8 +694,7 @@ def remove_patch(store, patch_id: str, tree_root: str) -> dict:
         if v.get("kegs"):
             continue  # another tree still needs these backups
         for bd in swept.get(id(v), []):
-            bd_full = (bd if os.path.isabs(bd)
-                       else os.path.join(store.base_dir, bd))
+            bd_full = os.path.join(store.base_dir, bd)
             # sweep every keg's leaf under backups/<id>.v<N>/
             shutil.rmtree(os.path.dirname(bd_full), ignore_errors=True)
         # PAT-TABLE QA (2026-10-20): a disable+restart cycle restores and
@@ -714,7 +712,7 @@ def remove_patch(store, patch_id: str, tree_root: str) -> dict:
     for ver in p.get("versions", []):
         pf = ver.get("patch_file")
         if pf:
-            path = pf if os.path.isabs(pf) else os.path.join(store.base_dir, pf)
+            path = os.path.join(store.base_dir, pf)
             if path in keep:
                 continue
             try:
