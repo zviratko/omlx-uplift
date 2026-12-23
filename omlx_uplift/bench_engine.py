@@ -34,6 +34,8 @@ import json
 import logging
 from typing import Any, AsyncIterator
 
+from .bench_errors import BadInput, Conflict, NotFound
+
 logger = logging.getLogger("omlx_uplift.bench")
 
 
@@ -257,18 +259,6 @@ async def _finalize_restore(restore, what: str = "cache") -> None:
             return
     if not task.cancelled() and task.exception() is not None:
         logger.warning(f"uplift bench {what} restore failed: {task.exception()}")
-
-
-class Conflict(Exception):
-    pass
-
-
-class NotFound(Exception):
-    pass
-
-
-class BadInput(Exception):
-    pass
 
 
 class NotRunning(Exception):

@@ -44,6 +44,8 @@ from collections import deque
 from pathlib import Path
 from typing import Any, AsyncIterator, Optional
 
+from .bench_errors import BadInput, Conflict, NotFound
+
 from .atomicio import finite as _finite
 from . import paths
 
@@ -69,18 +71,6 @@ EMBED_TASKS: dict[str, dict[str, Any]] = {
     "HUMECore17InstructionReranking": {"kind": "rerank", "group": "rerank", "sizes": 160, "cs": False},
     "HUMENews21InstructionReranking": {"kind": "rerank", "group": "rerank", "sizes": 248, "cs": False},
 }
-
-
-class Conflict(Exception):
-    pass
-
-
-class NotFound(Exception):
-    pass
-
-
-class BadInput(Exception):
-    pass
 
 
 class NotRunning(Exception):

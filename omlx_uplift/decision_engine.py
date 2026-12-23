@@ -91,6 +91,8 @@ import uuid
 from pathlib import Path
 from typing import Any, Optional
 
+from .bench_errors import BadInput, Conflict, NotFound
+
 from .atomicio import finite as _finite, write_text_atomic
 from . import paths
 from .evals.systemone import loader, metrics
@@ -130,18 +132,6 @@ except ImportError:  # CI / older kegs: local stand-ins (never raised there)
 # items stream progress at pack granularity + this item stride (a 300-item
 # pack with no mid-progress reads as a hang; per-item events would spam)
 PROGRESS_STRIDE = 20
-
-
-class Conflict(Exception):
-    pass
-
-
-class NotFound(Exception):
-    pass
-
-
-class BadInput(Exception):
-    pass
 
 
 class NotRunning(Exception):

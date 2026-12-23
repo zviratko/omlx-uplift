@@ -44,6 +44,8 @@ import time
 import uuid
 from typing import Any, Callable, Optional
 
+from .bench_errors import BadInput, Conflict, NotFound
+
 logger = logging.getLogger("uplift.bench_queue")
 
 # The queueable bench kinds (ANE tuning is deliberately NOT one of them).
@@ -68,20 +70,8 @@ MAX_KEEP_TERMINAL = 25
 _NEEDS_POOL = frozenset({"embed", "throughput", "context", "accuracy"})
 
 
-class Conflict(Exception):
-    """The engine slot is taken — the queue's own retry signal."""
-
-
 class NotReady(Exception):
     """A dependency is not up yet (pool, env) — retry, do not fail."""
-
-
-class NotFound(Exception):
-    """Unknown qid (or, at dispatch, an unknown model)."""
-
-
-class BadInput(Exception):
-    """Body can never be valid: fail the entry, never retry it."""
 
 
 # ---------------------------------------------------------------------------
