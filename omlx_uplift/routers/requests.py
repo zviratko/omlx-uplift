@@ -325,14 +325,14 @@ async def request_detail(
 @api_router.get("/requests-search")
 async def search_requests(
     q: str = "", model: str = "", frm: float | None = None,
-    to: float | None = None, limit: int = 50,
+    to: float | None = None, limit: int = 50, offset: int = 0,
     is_admin: bool = Depends(require_admin),
 ):
-    """GET /uplift/api/requests-search?q=&model=&from=&to=&limit=50.
+    """GET /uplift/api/requests-search?q=&model=&from=&to=&limit=50&offset=0.
 
     `frm`/`to` are epoch seconds (query param name avoids the python
-    keyword). Returns {results, mode: 'fts'|'like'|'scan', q} — one SQL
-    query per search, excerpt built server-side.
+    keyword). Returns {results, mode: 'fts'|'like'|'scan', total, offset,
+    limit, q} — one SQL query per page, excerpt built server-side.
     """
     import asyncio
 
@@ -340,7 +340,7 @@ async def search_requests(
 
     return await asyncio.to_thread(
         get_store().search_requests, q=q, model=model,
-        ts_from=frm, ts_to=to, limit=limit)
+        ts_from=frm, ts_to=to, limit=limit, offset=offset)
 
 
 @api_router.get("/requests-models")

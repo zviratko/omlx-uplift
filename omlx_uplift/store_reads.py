@@ -426,15 +426,17 @@ class _StoreReadsMixin:
     def search_requests(self, q: str = "", model: str = "",
                         ts_from: float | None = None,
                         ts_to: float | None = None,
-                        limit: int = 50) -> dict:
+                        limit: int = 50, offset: int = 0) -> dict:
         """Server-side search over the stored `requests` table.
 
-        Returns {results: [{row fields..., excerpt}], mode: 'fts'|'like'}.
+        Returns {results, mode: 'fts'|'like', total, offset, limit, q}.
         One query, no N+1: hits come back with a ~200-char excerpt built
         server-side. FTS5 when available (MATCH + snippet()); LIKE with
         escaped wildcards otherwise. Empty q = pure timespan/model scan.
-        """
+        `offset` pages through the result set (PAG-1: the list used to
+        render every hit at once and overflow the modal)."""
         limit = max(1, min(int(limit or 50), 200))
+        offset = max(0, int(offset or 0))
         where, args = [], []
         if ts_from is not None:
             where.append("r.ts_start >= ?"); args.append(float(ts_from))
@@ -469,13 +471,19 @@ class _StoreReadsMixin:
                                snippet(request_fts, 1, '[', ']', '...', 24) AS ex
                         FROM request_fts f JOIN requests r ON r.id = f.id
                         WHERE request_fts MATCH ? {_and(where)}
-                        ORDER BY r.ts_start DESC LIMIT ?""",
-                    [match_expr] + args + [limit])
+                        ORDER BY r.ts_start DESC LIMIT ? OFFSET ?""",
+                    [match_expr] + args + [limit, offset])
                 results = []
                 for row in cur.fetchall():
                     d = dict(zip(cols + ["excerpt"], row))
                     results.append(d)
-                return {"results": results, "mode": "fts", "q": q}
+                total = conn.execute(
+                    f"""SELECT COUNT(*)
+                        FROM request_fts f JOIN requests r ON r.id = f.id
+                        WHERE request_fts MATCH ? {_and(where)}""",
+                    [match_expr] + args).fetchone()[0]
+                return {"results": results, "mode": "fts", "q": q,
+                        "total": total, "offset": offset, "limit": limit}
             except sqlite3.OperationalError:
                 # MATCH syntax/index hiccup: answer THIS query with
                 # LIKE; do not flip _has_fts (a probe error would
@@ -496,11 +504,15 @@ class _StoreReadsMixin:
         cur = conn.execute(
             f"""SELECT {sel}, r.prompt, r.output
                 FROM requests r {_where_clause(where)}
-                ORDER BY r.ts_start DESC LIMIT ?""",
-            args + [limit])
+                ORDER BY r.ts_start DESC LIMIT ? OFFSET ?""",
+            args + [limit, offset])
         results = []
         for row in cur.fetchall():
             d = dict(zip(cols + ["_prompt", "_output"], row))
             d["excerpt"] = _excerpt(d.pop("_prompt"), d.pop("_output"), q)
             results.append(d)
-        return {"results": results, "mode": mode, "q": q}
+        total = conn.execute(
+            f"SELECT COUNT(*) FROM requests r {_where_clause(where)}",
+            args).fetchone()[0]
+        return {"results": results, "mode": mode, "q": q,
+                "total": total, "offset": offset, "limit": limit}

@@ -26,6 +26,11 @@ const RQ_GLUE = {
     get reqFeedRows() { return window.Uplift._reqGlue.reqFeedRows; },
 };
 let reqWin = null;                       // null = retention window default
+/* PAG-1 (user 2026-12-23): the search list rendered every hit at once
+   (limit 50) and overflowed the modal. Now pages of REQ_PAGE with a
+   server-side offset; the pager lives under the search bar. */
+const REQ_PAGE = 20;
+let reqPage = 0;
 /* U14 (user): the chip selection died with every page load. Browser layout
    prefs live in localStorage (project rule); remember the seconds, restore
    the chip at boot. Query TEXT is deliberately not persisted (stale queries
@@ -125,9 +130,10 @@ async function initReqSearch() {
     $('req-model').onchange = () => searchOn && runReqSearch();
 }
 
-async function runReqSearch() {
+async function runReqSearch(page) {
     await initReqSearch();
     syncReqModelOptions();
+    if (page === undefined) { reqPage = 0; page = 0; }
     const q = ($('req-q').value || '').trim();
     const model = $('req-model').value || '';
     const from = Date.now() / 1000 - (reqWin || reqRetainDays * 86400);
@@ -136,12 +142,13 @@ async function runReqSearch() {
     let d;
     try {
         d = await D.fetchJson(`${API}/uplift/api/requests-search?` + new URLSearchParams(
-            { q, model, frm: from, limit: 50 }));
+            { q, model, frm: from, limit: REQ_PAGE, offset: page * REQ_PAGE }));
     } catch (err) {
         note.style.display = ''; note.style.flex = '0 0 100%';
         note.textContent = C.tf('uplift.req.load_failed', 'Load failed: {msg}', { msg: D.errText(err) });
         return;
     }
+    reqPage = page;
     const list = $('reqfeed');
     // U14: renderReqFeed pins an inline max-height for live fit; search
     // results reuse the same element, and the stale pin CLIPPED every hit
@@ -151,6 +158,8 @@ async function runReqSearch() {
     list.innerHTML = '';
     const lb0 = $('req-live-btn'); if (lb0) lb0.style.display = '';
     const hits = d.results || [];
+    const total = d.total !== undefined ? d.total : hits.length;
+    const pages = Math.max(1, Math.ceil(total / REQ_PAGE));
     note.style.display = '';
     if (!hits.length) {
         // Scope label: `${secs/3600|0}h` floored sub-hour windows to "0h"
@@ -160,9 +169,10 @@ async function runReqSearch() {
         const scopeLbl = chip ? chip.textContent : `${reqWin / 3600}h`;
         note.textContent = C.tf('uplift.req.no_matches', 'No matches in {scope}',
             { scope: `${scopeLbl} · ${model || C.tf('uplift.req.all_models', 'all models')}` });
+        renderReqPager(null);
         return;
     }
-    note.textContent = C.tf('uplift.req.hits', '{n} match(es) · {mode}', { n: hits.length, mode: d.mode })
+    note.textContent = C.tf('uplift.req.hits', '{n} match(es) · {mode}', { n: total, mode: d.mode })
         + (q ? '' : ` · ${C.tf('uplift.req.retention_note', 'history capped at {days} d retention', { days: reqRetainDays })}`);
     for (const h of hits) {
         const row = document.createElement('div'); row.className = 'model-row';
@@ -184,6 +194,30 @@ async function runReqSearch() {
         row.style.cursor = 'pointer';
         list.append(row);
     }
+    renderReqPager(pages > 1 ? { page, pages } : null);
+}
+
+/* PAG-1: pager under the search bar. Hidden when there is a single page. */
+function renderReqPager(state) {
+    const bar = $('req-pager'); if (!bar) return;
+    bar.innerHTML = '';
+    if (!state) { bar.style.display = 'none'; return; }
+    bar.style.display = '';
+    const prev = document.createElement('button');
+    prev.type = 'button'; prev.className = 'se-btn act';
+    prev.textContent = C.t('uplift.req.prev');
+    prev.disabled = state.page <= 0;
+    prev.onclick = () => runReqSearch(state.page - 1);
+    const next = document.createElement('button');
+    next.type = 'button'; next.className = 'se-btn act';
+    next.textContent = C.t('uplift.req.next');
+    next.disabled = state.page >= state.pages - 1;
+    next.onclick = () => runReqSearch(state.page + 1);
+    const lbl = document.createElement('span');
+    lbl.className = 'se-hint';
+    lbl.textContent = C.tf('uplift.req.page', 'page {page} of {pages}',
+        { page: state.page + 1, pages: state.pages });
+    bar.append(prev, lbl, next);
 }
 
 function backToLiveFeed() {

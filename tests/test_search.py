@@ -94,6 +94,23 @@ def test_scan_mode_and_model_filter(store):
     assert [h["id"] for h in r["results"]] == ["m1"]
 
 
+def test_pagination_offset_and_total(store):
+    """PAG-1: the search list pages instead of dumping every hit."""
+    for i in range(25):
+        store.upsert_request(_row(f"p{i:02d}", prompt="alpha", age_s=1000 - i))
+    r = store.search_requests(q="alpha", limit=20, offset=0)
+    assert r["total"] == 25 and r["limit"] == 20 and r["offset"] == 0
+    assert [h["id"] for h in r["results"]] == [f"p{i:02d}" for i in range(24, 4, -1)]
+    r2 = store.search_requests(q="alpha", limit=20, offset=20)
+    assert [h["id"] for h in r2["results"]] == ["p04", "p03", "p02", "p01", "p00"]
+    assert r2["total"] == 25
+    # FTS path pages too
+    store._has_fts = True
+    r3 = store.search_requests(q="alpha", limit=10, offset=10)
+    assert r3["mode"] == "fts" and r3["total"] == 25
+    assert len(r3["results"]) == 10
+
+
 def test_purge_removes_fts_rows(store):
     store.upsert_request(_row("p1", prompt="temporary phrase", age_s=3 * 86400))
     assert store.search_requests(q="temporary phrase")["results"]
