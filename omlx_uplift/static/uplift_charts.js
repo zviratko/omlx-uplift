@@ -839,7 +839,7 @@ function fmtSpan(sec) {
          : sec >= 120 ? `${Math.round(sec / 60)}m` : `${Math.round(sec)}s`;
 }
 function windowParam(sec) {
-    return sec >= 2592000 ? '30d' : sec >= 604800 ? '7d' : sec >= 86400 ? '24h'
+    return sec >= 604800 ? '7d' : sec >= 86400 ? '24h'
          : sec >= 21600 ? '6h' : sec >= 3600 ? '1h' : sec >= 900 ? '15m'
          : sec >= 300 ? '5m' : '1m';
 }
@@ -1440,7 +1440,7 @@ function metricXAxis(win, col) {
     // space that pushed the y=0 line to card mid-height. Hide the axis
     // entirely — the band collapses, the 0-line sits at the bottom with the
     // 6px plot padding keeping the label off the card edge. Timespans are
-    // already selected by the 1m..30d buttons above each chart. (2026-09-26)
+    // already selected by the 1m..7d buttons above each chart. (2026-09-26)
     return { show: false, stroke: col.dim, width: 1, rotate: 0, font: axisFont(col),
              values: (s, t) => t.map(ts => fmt.format(ts)) };
 }

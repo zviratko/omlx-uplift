@@ -635,12 +635,14 @@ test('setLocale(): bad args reset to en/{}; getLocale reflects last call', () =>
 });
 
 // ---- metric cards: per-card windows + catalogue ----
-test('layout: 7d/30d windows accepted, junk rejected', () => {
+test('layout: 7d window accepted, 30d and junk rejected', () => {
     assert.ok(C.LAYOUT_WINDOWS.includes(604800));
-    assert.ok(C.LAYOUT_WINDOWS.includes(2592000));
+    assert.ok(!C.LAYOUT_WINDOWS.includes(2592000));
     const store = { _d: {}, getItem(k) { return this._d[k] ?? null; }, setItem(k, v) { this._d[k] = v; } };
+    store.setItem(C.LAYOUT_KEY, JSON.stringify({ chartWindowSec: 604800 }));
+    assert.strictEqual(C.loadLayout(store).chartWindowSec, 604800);
     store.setItem(C.LAYOUT_KEY, JSON.stringify({ chartWindowSec: 2592000 }));
-    assert.strictEqual(C.loadLayout(store).chartWindowSec, 2592000);
+    assert.strictEqual(C.loadLayout(store).chartWindowSec, C.LAYOUT_DEFAULTS.chartWindowSec);
     store.setItem(C.LAYOUT_KEY, JSON.stringify({ chartWindowSec: 12345 }));
     assert.strictEqual(C.loadLayout(store).chartWindowSec, C.LAYOUT_DEFAULTS.chartWindowSec);
 });

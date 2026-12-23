@@ -208,7 +208,7 @@ function mean(values) {
    F-020). */
 const LAYOUT_KEY = 'omlx-uplift-layout-v2';
 const LAYOUT_DEFAULTS = { chartWindowSec: 300, intervalMs: 1000, logsHideDebug: true, liveFeed: true, percentile: 'p95', tpsSmooth: 3, collapsed: {}, metricWin: {} };
-const LAYOUT_WINDOWS = [60, 300, 900, 3600, 21600, 86400, 604800, 2592000];
+const LAYOUT_WINDOWS = [60, 300, 900, 3600, 21600, 86400, 604800];
 const LAYOUT_INTERVALS = [500, 1000, 2000, 5000];
 const LAYOUT_PERCENTILES = ['p50', 'p90', 'p95', 'p99'];
 /* Throughput smoothing levels (centered-mean window in SAMPLES, live 2 Hz
@@ -219,7 +219,7 @@ const LAYOUT_SMOOTHES = [1, 3, 5, 9];
    met-<key with . _ -> ->). `key` is what the collector persists
    (metrics.sqlite3); `fmt` picks the value formatter; `hourly` marks keys
    whose pre-uplift history can be derived from vanilla's hourly rollups
-   (so 30d windows are not blank before uplift's install day).
+   (so 7d windows are not blank before uplift's install day).
    engines.loaded stays collected but is NOT a card: it counted every
    catalog entry (20) whether resident or not — see collector fix; it was
    removed from the board per user 2026-09-18. */
