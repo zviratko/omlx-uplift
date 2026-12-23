@@ -1040,6 +1040,10 @@ main.grid-stack > .grid-stack-item > .grid-stack-item-content > .card-frame.fill
     display: flex; flex-direction: column; min-height: 0;
 }
 .reqfeed-modal .card-pad { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+/* PAG-1 follow-up: .card-frame sits between the modal and .card-pad and is
+   the modal's real flex item; without min-height:0 its min-content height
+   blocks the shrink chain and the list paints past the modal bottom. */
+.reqfeed-modal > .card-frame { flex: 1 1 auto; min-height: 0; }
 .reqfeed-modal .card-body { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
 .reqfeed-modal #reqfeed { flex: 1 1 auto; min-height: 0; max-height: none !important; }
 .reqfeed-modal h2 {
