@@ -628,14 +628,6 @@ const SURFACE_EMBED_IDS = new Set(
 function nativeSurfaceOn(tab, sub) {
     return surfaceMode(tab, sub) === 'native';
 }
-/* SPLIT-3: native chat part files, loaded before the core uplift_chat.js.
-   Same list as CHAT_FILES in tests/static-src.cjs (a node test pins both). */
-const CHAT_PARTS = ['./uplift_chat_attach.js', './uplift_chat_voice.js', './uplift_chat_actions.js',
-                    './uplift_chat_stt.js'];
-/* SPLIT-3: native bench part files (one per bench panel), loaded before the
-   core uplift_bench.js. Same list as BENCH_FILES in tests/static-src.cjs. */
-const BENCH_PARTS = ['./uplift_bench_tp.js', './uplift_bench_ctx.js', './uplift_bench_ane.js',
-                     './uplift_bench_acc.js', './uplift_bench_mteb.js', './uplift_bench_dec.js'];
 function showEmbedPage(tab, sub) {
     const card = pageCards.find(c => c.dataset.id === EMBED_PAGE_IDS[tab]?.[sub]);
     if (!card) return;
@@ -656,7 +648,7 @@ function showEmbedPage(tab, sub) {
                 if (typeof UpliftNativeBench !== 'undefined') runBench();
                 // SPLIT-3: the bench parts register on UpliftBenchParts
                 // first; the core (uplift_bench.js) calls them at load.
-                else Promise.all(BENCH_PARTS.map(f => D.loadScript(f)))
+                else Promise.all(C.BENCH_PARTS.map(f => D.loadScript(f)))
                     .then(() => (typeof UpliftNativeBench !== 'undefined'
                         ? null : D.loadScript('./uplift_bench.js'))).then(runBench);
             } else {
@@ -667,7 +659,7 @@ function showEmbedPage(tab, sub) {
                     window.Uplift.voices ? Promise.resolve() : D.loadScript('./uplift_voices.js'),
                     // SPLIT-3: the chat parts register on UpliftChatParts
                     // first; the core (uplift_chat.js) calls them at load.
-                    ...CHAT_PARTS.map(f => D.loadScript(f)),
+                    ...C.CHAT_PARTS.map(f => D.loadScript(f)),
                 ]).then(() => (typeof UpliftNativeChat !== 'undefined'
                     ? null : D.loadScript('./uplift_chat.js'))).then(runChat);
             }
@@ -2241,7 +2233,10 @@ function fillSelect(sel, options, value) {
         sel.append(o);
     }
 }
-fillSelect($('opt-interval'), C.LAYOUT_INTERVALS.map(ms => [ms, `${ms / 1000} s`]), layout.intervalMs);
+function fillIntervalSelect() {
+    fillSelect($('opt-interval'), C.LAYOUT_INTERVALS.map(ms => [ms, `${ms / 1000} s`]), layout.intervalMs);
+}
+fillIntervalSelect();
 $('opt-interval').onchange = e => { layout.intervalMs = Number(e.target.value); C.saveLayout(localStorage, layout); restartPolling(); };
 $('opt-hide-debug').checked = layout.logsHideDebug;
 $('opt-hide-debug').onchange = e => { layout.logsHideDebug = e.target.checked; C.saveLayout(localStorage, layout); };
@@ -2302,7 +2297,7 @@ $('btn-layout-reset').onclick = () => {
     if (dashGrid) applyUpliftLayout(upLayout);
     renderTray();
     CH.renderCardTsRows(true); CH.drawAllMetricCharts();
-    fillSelect($('opt-interval'), C.LAYOUT_INTERVALS.map(ms => [ms, `${ms / 1000} s`]), layout.intervalMs);
+    fillIntervalSelect();
     $('opt-hide-debug').checked = layout.logsHideDebug;
     CH.markHistoryDirty();
     restartPolling();
@@ -2537,7 +2532,7 @@ function render(s) {
     // (session-scope /admin/api/stats never carries it — see ticket verdict).
     // STATS-SSE: the stream's 'sa' field paints the same node (paintAlltimeSub).
     paintAlltimeSub();
-    $('chip-uptime').textContent = C.tf('uplift.chip.uptime', 'up {duration}').replace('{duration}', C.fmtDuration(s.uptime));
+    $('chip-uptime').textContent = C.tf('uplift.chip.uptime', 'up {duration}', { duration: C.fmtDuration(s.uptime) });
     // Exact current counts (owner 2026-12-15); the old 12-snapshot mean
     // took ~24 s to show one new request.
     $('v-active2').textContent = s.active !== null ? String(s.active) : '—';
@@ -3382,8 +3377,8 @@ async function pollStats() {
     } catch (err) {
         if (++failCount >= 2) {
             document.body.classList.add('stale');
-            $('banner-text').textContent = C.tf('uplift.banner.api_unreachable', 'Cannot reach API at {url}: {msg}')
-                .replace('{url}', API || location.origin).replace('{msg}', D.errText(err));
+            $('banner-text').textContent = C.tf('uplift.banner.api_unreachable', 'Cannot reach API at {url}: {msg}',
+                { url: API || location.origin, msg: D.errText(err) });
             $('banner').classList.add('show');
         }
     } finally { statsBusy = false; }

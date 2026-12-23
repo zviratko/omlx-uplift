@@ -703,20 +703,13 @@ function setLocale(lang, strings) {
 }
 function getLocale() { return _locale; }
 function t(key, vars) {
-    let s = _locale.strings[key];
-    if (typeof s !== 'string') return key;
-    if (vars) {
-        s = s.replace(/\{(\w+)\}/g, (m, k) =>
-            vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : m);
-    }
-    return s;
+    return tf(key, key, vars);
 }
-/* tf: t() with an English fallback instead of the raw key — for labels
-   that live inline in JS. Missing key -> the literal you passed. */
+/* Substitute variables in both catalog strings and pre-load fallbacks. */
 function tf(key, fallback, vars) {
     let s = _locale.strings[key];
-    if (typeof s !== 'string') return fallback;
-    if (vars) {
+    if (typeof s !== 'string') s = fallback;
+    if (vars && typeof s === 'string') {
         s = s.replace(/\{(\w+)\}/g, (m, k) =>
             vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : m);
     }
@@ -823,7 +816,14 @@ function errorText(body) {
     return '';
 }
 
+/* Native surfaces register every part before the core script mounts. */
+const CHAT_PARTS = ['./uplift_chat_attach.js', './uplift_chat_voice.js', './uplift_chat_actions.js',
+                    './uplift_chat_stt.js'];
+const BENCH_PARTS = ['./uplift_bench_tp.js', './uplift_bench_ctx.js', './uplift_bench_ane.js',
+                     './uplift_bench_acc.js', './uplift_bench_mteb.js', './uplift_bench_dec.js'];
+
 return { num, r, normalize, modelState, appendSample, pruneOlderThan, eventsBetween, milestonesBetween,
+         CHAT_PARTS, BENCH_PARTS,
          MILESTONE_LADDER, nextMilestone, milestoneFloorOf,
          createRequestTracker, percentile, mean, mergeHistory, movingAverage, smoothKey,
          setLocale, getLocale, t, tf,

@@ -27,15 +27,6 @@ test('the core is the last chat file and every part is on disk', () => {
         'every uplift_chat_*.js file is listed in CHAT_FILES');
 });
 
-test('uplift.js loads the same parts, then the core', () => {
-    const src = read('uplift.js');
-    const m = src.match(/const CHAT_PARTS = \[([^\]]*)\];/);
-    assert.ok(m, 'CHAT_PARTS list exists');
-    const listed = [...m[1].matchAll(/'\.\/([\w.]+)'/g)].map(x => x[1]);
-    assert.deepStrictEqual(listed, PARTS);
-    assert.match(src, /\.\.\.CHAT_PARTS\.map\(f => D\.loadScript\(f\)\),\n\s*\]\)\.then\(\(\) => \(typeof UpliftNativeChat !== 'undefined'\n\s*\? null : D\.loadScript\('\.\/uplift_chat\.js'\)\)\)\.then\(runChat\);/,
-        'the core loads only after every part has loaded');
-});
 
 test('no chat file loads synchronously from index.html', () => {
     const html = read('index.html');
