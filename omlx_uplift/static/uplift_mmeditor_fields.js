@@ -137,6 +137,67 @@ function renderEditorFields(container) {
         return p;
     };
     const aliasRow = () => seBind('text', 'model_alias', { label: 'Model Alias' });
+    // SYNC-1 run 76 (upstream aa74b3ff #6796): classic's modal gained an
+    // "Additional Aliases" list right after the Model Alias row. Excluded
+    // from profiles like model_alias, always sent, trimmed, empties dropped.
+    const aliasesRow = () => {
+        const label = document.createElement('label');
+        label.className = 'se-row';
+        label.dataset.key = 'additional_aliases';
+        const name = document.createElement('span');
+        name.textContent = C.tf('modal.model_settings.additional_aliases',
+            'Additional Aliases');
+        const box = document.createElement('span');
+        box.className = 'se-slot se-aliases';
+        const list = () => CORE.seValues.additional_aliases
+            || (CORE.seValues.additional_aliases = []);
+        const markDirty = () => {
+            const t = seTab(); if (!t) return;
+            const orig = (t.origVals || CORE.seOrig).additional_aliases || [];
+            if (JSON.stringify(list()) !== JSON.stringify(orig))
+                t.dirty.add('additional_aliases');
+            else t.dirty.delete('additional_aliases');
+        };
+        const rebuild = () => {
+            box.textContent = '';
+            list().forEach((_, idx) => {
+                const item = document.createElement('span');
+                item.className = 'se-alias-item';
+                const inp = document.createElement('input');
+                inp.type = 'text';
+                inp.value = list()[idx] || '';
+                inp.addEventListener('input', () => {
+                    list()[idx] = inp.value;
+                    markDirty(); seUpdateSaveBtn();
+                });
+                const rm = document.createElement('button');
+                rm.className = 'se-btn'; rm.textContent = '×';
+                rm.title = C.tf('modal.model_settings.remove_alias', 'Remove')
+                    + ' ' + (idx + 1);
+                rm.addEventListener('click', () => {
+                    list().splice(idx, 1);
+                    rebuild(); markDirty(); seUpdateSaveBtn();
+                });
+                item.append(inp, rm);
+                box.append(item);
+            });
+            const add = document.createElement('button');
+            add.className = 'se-btn';
+            add.textContent = C.tf('modal.model_settings.add_alias', 'Add alias');
+            add.addEventListener('click', () => {
+                list().push('');
+                rebuild(); markDirty(); seUpdateSaveBtn();
+            });
+            box.append(add);
+        };
+        rebuild();
+        const hint = document.createElement('small');
+        hint.className = 'se-hint';
+        hint.textContent = C.tf('modal.model_settings.additional_aliases_hint',
+            'Extra names clients can use in API requests. Exposed profiles use the main alias.');
+        label.append(name, box, hint);
+        return label;
+    };
     const typeRow = () => seBind('select', 'model_type_override', {
         label: 'Model Type',
         // the override IS the type gate: re-shape the form live (classic's
@@ -180,7 +241,10 @@ function renderEditorFields(container) {
            keys carry no translations, like every other section here). */
         section('Basic Settings');
         g = grid();
-        if (seIsBaseTab() || !seTab().template) g.append(aliasRow());
+        if (seIsBaseTab() || !seTab().template) {
+            g.append(aliasRow());
+            g.append(aliasesRow());
+        }
         if (!gguf) g.append(typeRow());   // UP-18 (3): GGUF hides Model Type
         if (CORE.seValues.reasoning_parser !== undefined || m.reasoning_parsers) {
             const seen = new Set();
@@ -268,8 +332,10 @@ function renderEditorFields(container) {
     /* ---- basic: identity + thinking switch + TTL (classic ms-basic) ---- */
     section('Basic Settings');
     g = grid();
-    if (seIsBaseTab() || !seTab().template)
+    if (seIsBaseTab() || !seTab().template) {
         g.append(aliasRow());
+        g.append(aliasesRow());
+    }
     if (!gguf) g.append(typeRow());   // UP-18 (3): GGUF hides Model Type
     /* Classic renders the thinking switch for EVERY non-diffusion LLM/VLM
        (_modal_model_settings.html, ms_llm_non_diffusion) and lets the model's

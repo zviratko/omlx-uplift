@@ -814,12 +814,13 @@ function seCaptureTab() {
     for (const k of Object.keys(seValues)) {
         if (seValues[k] === undefined) delete t.workVals[k];
     }
-    // overrides = keys whose value differs from base. R10-6: ctKwargEntries
-    // and model_alias are UI/internal fields, never real profile settings —
-    // persisting them corrupts the kwargs editor after a tab switch.
+    // overrides = keys whose value differs from base. R10-6: ctKwargEntries,
+    // model_alias and additional_aliases are UI/internal fields, never real
+    // profile settings — persisting them corrupts the kwargs editor after a
+    // tab switch.
     const ov = {};
     for (const [k, v] of Object.entries(t.workVals)) {
-        if (k === 'ctKwargEntries' || k === 'model_alias') continue;
+        if (k === 'ctKwargEntries' || k === 'model_alias' || k === 'additional_aliases') continue;
         if (JSON.stringify(v) !== JSON.stringify(seBaseVals[k])) ov[k] = v;
     }
     // keep overrides that were captured but reverted-to-inherit out
@@ -1347,7 +1348,7 @@ function seProfileSettingsFrom(vals) {
     // sandbox and must find this helper in scope.
     const ov = {};
     for (const [k, v] of Object.entries(vals || {})) {
-        if (k === 'ctKwargEntries' || k === 'model_alias') continue;
+        if (k === 'ctKwargEntries' || k === 'model_alias' || k === 'additional_aliases') continue;
         if (v === undefined) continue;
         if (JSON.stringify(v) !== JSON.stringify(seBaseVals[k])) ov[k] = v;
     }

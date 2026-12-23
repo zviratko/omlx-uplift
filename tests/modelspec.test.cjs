@@ -25,6 +25,8 @@ const DEAD_DFLASH_KEYS = [
 test('buildState: sane defaults for a plain LLM', () => {
     const st = S.buildState(base(), {});
     assert.strictEqual(st.model_alias, '');
+    // SYNC-1 run 76 (upstream aa74b3ff #6796): alias list defaults empty
+    assert.deepStrictEqual(st.additional_aliases, []);
     assert.strictEqual(st.temperature, null);
     assert.strictEqual(st.moe_expert_offload_enabled, false);
     assert.deepStrictEqual(st.ctKwargEntries, []);
@@ -176,6 +178,8 @@ test('buildPayload: skip_vision_encoder sent only when the DTO flags support', (
 test('buildPayload: full key set, null for unset numerics', () => {
     const p = S.buildPayload(S.buildState(base(), {}), base());
     assert.strictEqual(p.model_alias, null);
+    // SYNC-1 run 76 (upstream aa74b3ff #6796): always sent, empty list
+    assert.deepStrictEqual(p.additional_aliases, []);
     assert.strictEqual(p.temperature, null);
     assert.strictEqual(p.max_tokens, null);
     assert.strictEqual(p.index_cache_freq, 0);           // 0 = disabled convention
@@ -278,6 +282,12 @@ test('buildPayload: alias blank -> null', () => {
     st.model_alias = '   ';
     const p = S.buildPayload(st, base());
     assert.strictEqual(p.model_alias, null);
+});
+test('buildPayload: additional aliases trim and drop empties', () => {
+    const st = S.buildState(base(), { additional_aliases: [' alpha ', '', 'beta'] });
+    assert.deepStrictEqual(st.additional_aliases, [' alpha ', '', 'beta']);
+    const p = S.buildPayload(st, base());
+    assert.deepStrictEqual(p.additional_aliases, ['alpha', 'beta']);
 });
 test('buildPayload: ct kwargs coerce + forced list tracks force', () => {
     const st = S.buildState(base(), {

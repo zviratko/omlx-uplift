@@ -314,7 +314,7 @@ function seApplyIntoActiveTab(rawSettings, sourceLabel) {
     const ovSnap = !seIsBaseTab() && SE_INHERIT_KEYS.size ? seOvSnap(t) : null;
     let n = 0;
     for (const [k, v] of Object.entries(st)) {
-        if (k === 'ctKwargEntries' || k === 'model_alias' || v === undefined) continue;
+        if (k === 'ctKwargEntries' || k === 'model_alias' || k === 'additional_aliases' || v === undefined) continue;
         const origV = (t.id !== 'base' && SE_INHERIT_KEYS.has(k)) ? ovSnap[k] : base[k];
         const changed = JSON.stringify(origV) !== JSON.stringify(v);
         if (changed) { t.dirty.add(k); n++; } else t.dirty.delete(k);

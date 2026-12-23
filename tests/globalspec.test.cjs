@@ -336,6 +336,34 @@ test('run 55: splash strict_thinking fallbacks match classic', { skip: !HAS_CLAS
         'strict_thinking_hint fallback drifted from classic');
 });
 
+/* ---- SYNC-1 run 76: splash exact cached states (upstream 9084e6d2 #6911)
+   Classic's Splash card gained the switch after strict thinking; the helper
+   row rides classic's keys through the mounted catalog, same pin shape as
+   the run 55 pair. */
+test('run 76: splash exact_cached_states fallbacks match classic', { skip: !HAS_CLASSIC && 'no classic checkout (set OMLX_SRC or create ~/git/omlx-upstream)' }, () => {
+    const i18nRels = [
+        ['apps', 'omlx-web', 'omlx_web', 'i18n', 'en.json'],
+        ['omlx', 'admin', 'i18n', 'en.json'],
+    ];
+    let catPath = null;
+    for (const rel of i18nRels)
+        if (fs.existsSync(path.join(ROOT, ...rel))) { catPath = path.join(ROOT, ...rel); break; }
+    const cat = JSON.parse(fs.readFileSync(catPath, 'utf8'));
+    const S = 'settings.integrations.splash.';
+    const helper = fs.readFileSync(
+        path.join(__dirname, '..', 'omlx_uplift', 'static', 'uplift_helper.js'), 'utf8');
+    const m = helper.match(
+        /C\.tf\('settings\.integrations\.splash\.exact_cached_states', '([^']*)'\)/);
+    assert.ok(m, "helper row reads C.tf('settings.integrations.splash.exact_cached_states')");
+    assert.strictEqual(m[1], cat[S + 'exact_cached_states'],
+        'exact_cached_states fallback drifted from classic');
+    const h = helper.match(
+        /C\.tf\('settings\.integrations\.splash\.exact_cached_states_hint', '((?:[^'\\]|\\.)*)'\)/);
+    assert.ok(h, "helper row reads C.tf('settings.integrations.splash.exact_cached_states_hint')");
+    assert.strictEqual(h[1].replace(/\\(['\\])/g, '$1'), cat[S + 'exact_cached_states_hint'],
+        'exact_cached_states_hint fallback drifted from classic');
+});
+
 /* ---- SYNC-1 run 52: TLS section mirror (upstream ec8ba8e1 #5835) ---- */
 /* Classic added a settings-tls card whose four fields ride the FLAT request
    keys tls_* into a nested `tls` GET section. GS_LABELS cannot read the

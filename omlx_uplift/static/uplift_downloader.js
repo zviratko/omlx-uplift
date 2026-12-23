@@ -502,7 +502,7 @@ function openModelFiles(repoId) {
         if (!detail.is_adapter && !detail.unsupported_reason && detail.layout !== 'other') {
             const note = document.createElement('div'); note.className = 'se-hint';
             note.textContent = detail.layout === 'safetensors'
-                ? C.tf('models.detail.pick_files_checkpoint', 'Files the model needs stay checked. Uncheck the extras you do not want.')
+                ? C.tf('models.detail.pick_files_checkpoint', 'Files the model needs are checked. Uncheck the extras you do not want.')
                 : C.tf('models.detail.pick_files_gguf', 'Check the GGUF files to download. A GGUF brings its vision projector with it.');
             host.append(note);
         }

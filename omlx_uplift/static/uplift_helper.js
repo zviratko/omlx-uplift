@@ -810,6 +810,23 @@ async function renderHelperModels() {
         C.tf('settings.integrations.splash.strict_thinking', 'Finish thinking'),
         C.tf('settings.integrations.splash.strict_thinking_hint', 'Stop a reply from ending while the model is still thinking. Some reasoning models stop mid-thought, which leaves a coding agent a reply of reasoning alone. Needs Splash 1.7.8 or later and applies the next time the model loads.'),
         strictInp));
+    // SYNC-1 run 76 (upstream 9084e6d2 #6911): classic's Splash card gained
+    // the "Exact cached states" switch, placed after the strict-thinking
+    // toggle (its own card order: sparse KV, concurrent, ANE, strict
+    // thinking, exact cached states). Labels ride classic's i18n keys
+    // through the mounted catalog, EN fallbacks byte-equal (pinned in
+    // globalspec.test.cjs); persisted bool, per-field save like its
+    // neighbours.
+    const exactInp = document.createElement('input'); exactInp.type = 'checkbox';
+    exactInp.checked = !!integ.splash_exact_cached_states;
+    exactInp.onchange = async () => {
+        optErr.textContent =
+            await saveIntegrationErr({ splash_exact_cached_states: exactInp.checked });
+    };
+    exGrid.append(integField(
+        C.tf('settings.integrations.splash.exact_cached_states', 'Exact cached states'),
+        C.tf('settings.integrations.splash.exact_cached_states_hint', 'Restore cached conversations bit for bit instead of from 8-bit codes, which can change close token choices. Each cached state takes about four times the memory and SSD space, and prompts cached before the switch are read again. Needs Splash 1.7.0 or later and applies the next time the model loads.'),
+        exactInp));
     exGrid.append(optErr);
     exCard.append(exHead, exDesc, exGrid);
     box.append(exCard);

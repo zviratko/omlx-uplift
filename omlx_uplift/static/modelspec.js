@@ -311,6 +311,9 @@
         const isOcr = normType(model && model.config_model_type).includes('ocr');
         return {
             model_alias: s.model_alias || '',
+            // SYNC-1 run 76 (upstream aa74b3ff #6796): model-independent API
+            // aliases, a list right after model_alias in classic's modal.
+            additional_aliases: [...(s.additional_aliases || [])],
             model_type_override: s.model_type_override || '',
             // MT-1: EmbeddingGemma-2 audio input (classic modal's own gate:
             // entry.embedding_audio_supported — server computes it from
@@ -644,6 +647,10 @@
         const fin = v => Number.isFinite(v) ? v : null;
         const payload = {
             model_alias: (ms.model_alias && ms.model_alias.trim()) || null,
+            // SYNC-1 run 76 (upstream aa74b3ff #6796): always sent, trimmed,
+            // empties dropped — classic's send shape exactly.
+            additional_aliases: (ms.additional_aliases || [])
+                .map(alias => (alias || '').trim()).filter(Boolean),
             model_type_override: ms.model_type_override || null,
             max_context_window: ms.max_context_window || null,
             max_tokens: ms.max_tokens || null,
