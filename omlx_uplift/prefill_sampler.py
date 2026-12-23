@@ -60,9 +60,10 @@ the process.
 from __future__ import annotations
 
 import logging
-import threading
 import time
 from typing import Optional
+
+from .sampler_common import RateSampler, lazy_sampler, sweep_rows
 
 from .busy_clock import BusyClock
 
@@ -92,7 +93,7 @@ PREFILL_KEY_PREFIX = "prefill."
 KEY_PREFILL_BUSY = "prefill.busy_s"
 
 
-class PrefillSampler:
+class PrefillSampler(RateSampler):
     """Accumulator: exact chunk deltas in, per-tick tok/s out.
 
     Event methods run on engine thread(s); ``drain()`` runs on the
@@ -100,13 +101,9 @@ class PrefillSampler:
     """
 
     def __init__(self) -> None:
-        self._lock = threading.Lock()
+        super().__init__()
         # rid -> (model, processed, total, phase, last_delta, last_seen)
         self._rows: dict[str, tuple[str, int, int, str, int, float]] = {}
-        # FAST-1: monotonic total of credited tokens; each reporting
-        # channel keeps its own (drain_ts, total) baseline (decode_sampler).
-        self._credited = 0.0
-        self._bases: dict[str, tuple[float, float]] = {}
         # BUSY-1: plain-prefill busy time on the MONOTONIC clock
         self._busy = BusyClock()
 
@@ -251,56 +248,20 @@ class PrefillSampler:
         BUSY-1: the 'fast' channel also reports KEY_PREFILL_BUSY."""
         mono = time.monotonic() if mono is None else mono
         with self._lock:
-            out_busy = channel == "fast"
-            zero = ({KEY_PREFILL_TOKENS: 0.0, KEY_PREFILL_BUSY: 0.0}
-                    if out_busy else {KEY_PREFILL_TOKENS: 0.0})
-            base = self._bases.get(channel)
-            total = self._credited
-            if base is None:
-                self._bases[channel] = (now, total)
-                if out_busy:
-                    self._busy.drain(channel, mono)          # baseline
-                return zero
-            b_ts, b_total = base
-            dt = now - b_ts
-            if dt <= 0:
-                return zero
-            toks = total - b_total
-            self._bases[channel] = (now, total)
-            busy = None
-            if out_busy:
-                # late knowledge (the start of a chunked prefill arrives with
-                # its first DONE chunk) lands in this window - busy_clock.py
-                busy = (self._busy.drain(channel, mono) or 0.0) / dt
-            if channel == "tick":
-                # housekeeping: abandoned rows expire unflushed
-                cutoff = now - ROW_STALE_S
-                for k in [k for k, v in self._rows.items() if v[5] < cutoff]:
-                    self._rows.pop(k, None)
-                if len(self._rows) > MAX_TRACKED:
-                    for k in sorted(self._rows,
-                                    key=lambda r: self._rows[r][5]
-                                    )[:len(self._rows) - MAX_TRACKED]:
-                        self._rows.pop(k, None)
+            out, dt = self._busy_rates(now, channel, mono, KEY_PREFILL_TOKENS,
+                                       KEY_PREFILL_BUSY)
+            if channel == "tick" and dt is not None and dt > 0:
+                sweep_rows(self._rows, cutoff=now - ROW_STALE_S,
+                           limit=MAX_TRACKED, stamp=5)
                 # BUSY-1: an interval open longer than any real prefill
                 # without an end event (layout drift) must not read busy
                 # for ever; closed ones only matter for recent windows
                 for k in self._busy.stale_keys(mono, ROW_STALE_S):
                     self._busy.drop(k)
                 self._busy.prune(mono)
-        out = {KEY_PREFILL_TOKENS: toks / dt}
-        if busy is not None:
-            out[KEY_PREFILL_BUSY] = max(0.0, busy)
         return out
 
 
-_sampler: Optional[PrefillSampler] = None
-_sampler_lock = threading.Lock()
-
-
+@lazy_sampler
 def get_prefill_sampler() -> PrefillSampler:
-    global _sampler
-    with _sampler_lock:
-        if _sampler is None:
-            _sampler = PrefillSampler()
-        return _sampler
+    return PrefillSampler()

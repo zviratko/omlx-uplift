@@ -48,9 +48,10 @@ honestly start at install day (same as prefill.tokens_s).
 from __future__ import annotations
 
 import logging
-import threading
 import time
 from typing import Any, Optional
+
+from .sampler_common import RateSampler, lazy_sampler, sweep_rows
 
 log = logging.getLogger("omlx_uplift.mtp_sampler")
 
@@ -106,7 +107,7 @@ def _snapshot(stats: Any) -> Optional[dict]:
     return snap
 
 
-class MtpSampler:
+class MtpSampler(RateSampler):
     """Accumulator: per-state counter baselines in, per-tick pairs out.
 
     ``sample_states()`` runs on the collector thread; ``note_finish()``
@@ -114,7 +115,7 @@ class MtpSampler:
     """
 
     def __init__(self) -> None:
-        self._lock = threading.Lock()
+        super().__init__()
         # id(stats) -> (snapshot, last_seen). id() is stable while the
         # state object lives; the finish hook and the stale sweep are what
         # bound recycling risk (see module docstring).
@@ -126,9 +127,7 @@ class MtpSampler:
         # FAST-1 multi-channel: each reporting channel ('tick' persists,
         # 'fast' displays at 2 Hz) keeps its OWN (ts, tot, cyc) baseline,
         # so the fast frame can never shorten the stored 5 s window.
-        self._credited = 0.0
         self._cycles = 0.0
-        self._bases: dict[str, tuple[float, float, float]] = {}
 
     @staticmethod
     def _zero_totals() -> dict:
@@ -216,14 +215,8 @@ class MtpSampler:
                 self._win["depth_accepted"][i] += a
 
     def _sweep(self, seen: set[int], now: float) -> None:
-        cutoff = now - STATE_STALE_S
-        for k in [k for k, v in self._rows.items()
-                  if k not in seen and v[1] < cutoff]:
-            self._rows.pop(k, None)
-        if len(self._rows) > MAX_TRACKED:
-            for k in sorted(self._rows, key=lambda r: self._rows[r][1])[
-                    :len(self._rows) - MAX_TRACKED]:
-                self._rows.pop(k, None)
+        sweep_rows(self._rows, seen=seen, cutoff=now - STATE_STALE_S,
+                   limit=MAX_TRACKED, stamp=1)
 
     # ---- engine-thread events -------------------------------------------
 
@@ -290,33 +283,17 @@ class MtpSampler:
         ``dt <= 0`` returns zeros WITHOUT advancing the baseline (never a
         fake spike, never a lost window)."""
         with self._lock:
-            base = self._bases.get(channel)
-            total, cycles = self._credited, self._cycles
-            if base is None:
-                seed = (now, 0.0, 0.0) if channel == "tick" else (now, total, cycles)
-                self._bases[channel] = seed
-                if channel != "tick":
-                    return {KEY_ACCEPTED_TOKENS: 0.0, KEY_CYCLES: 0.0}
-                pairs = self._zero_pairs()
-                pairs[KEY_ACCEPTED_TOKENS] = 0.0
-                pairs[KEY_CYCLES] = 0.0
-                return pairs
-            b_ts, b_total, b_cycles = base
-            dt = now - b_ts
-            if dt <= 0:
-                if channel != "tick":
-                    return {KEY_ACCEPTED_TOKENS: 0.0, KEY_CYCLES: 0.0}
-                return self._all_zero()
+            dt, accepted, cycles = self._rates(
+                channel, now, cycles=self._cycles, seed_zero=channel == "tick")
             if channel != "tick":
-                self._bases[channel] = (now, total, cycles)
-                return {KEY_ACCEPTED_TOKENS: (total - b_total) / dt,
-                        KEY_CYCLES: (cycles - b_cycles) / dt}
+                return {KEY_ACCEPTED_TOKENS: accepted, KEY_CYCLES: cycles}
+            if dt is None or dt <= 0:
+                return self._all_zero()
             win, self._win = self._win, self._zero_totals()
-            self._bases[channel] = (now, total, cycles)
 
         pairs = self._pairs_from(win, now)
-        pairs[KEY_ACCEPTED_TOKENS] = (total - b_total) / dt
-        pairs[KEY_CYCLES] = (cycles - b_cycles) / dt
+        pairs[KEY_ACCEPTED_TOKENS] = accepted
+        pairs[KEY_CYCLES] = cycles
         return pairs
 
     @staticmethod
@@ -377,14 +354,6 @@ class MtpSampler:
         return pairs
 
 
-_sampler: Optional[MtpSampler] = None
-_sampler_lock = threading.Lock()
-
-
+@lazy_sampler
 def get_mtp_sampler() -> MtpSampler:
-    global _sampler
-    if _sampler is None:
-        with _sampler_lock:
-            if _sampler is None:
-                _sampler = MtpSampler()
-    return _sampler
+    return MtpSampler()
