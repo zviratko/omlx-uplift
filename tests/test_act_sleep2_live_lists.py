@@ -163,6 +163,38 @@ def test_completed_generation_clears_the_stale_row(pool):
     assert stale["generating"] and stale["active_requests"] == 1
 
 
+def test_progress_and_window_rate_refresh_even_when_ids_stay_the_same(pool, monkeypatch):
+    from omlx.admin import routes
+
+    req = _RunReq("r", out=42, started=time.monotonic() - 3)
+    req.decode_marks = ((1, 1),)
+    monkeypatch.setattr(routes, "live_decode_rate", lambda marks, *_: 7 if marks else 0,
+                        raising=False)
+    eng = _Engine(core=_Core(_Sched(running={"r": req})))
+    pool["pool"] = _Pool({"llm": _Entry(eng)})
+    _tracker_holder["tracker"] = _Tracker({"llm": [
+        {"request_id": "p", "processed": 6, "total": 10}]})
+    cached = {"id": "llm", "active_requests": 2, "prefilling": [
+        {"request_id": "p", "processed": 2, "total": 10}], "generating": [
+        {"request_id": "r", "generated_tokens": 42, "prompt_tokens": 10,
+         "tokens_per_second": 14}]}
+    row = stats_feed._refresh_live_lists(_payload([cached]))["active_models"]["models"][0]
+    assert row["prefilling"][0]["processed"] == 6
+    assert row["generating"][0]["tokens_per_second"] == 7
+    assert cached["prefilling"][0]["processed"] == 2
+
+
+def test_embedding_progress_moves_inside_one_elapsed_bucket(pool):
+    act = {"request_id": "e", "kind": "embedding", "total_items": 80,
+           "elapsed_seconds": 0.5}
+    pool["pool"] = _Pool({"enc": _Entry(_Engine(acts=[dict(act, completed_items=32)]))})
+    cached = {"id": "enc", "activities": [act], "active_requests": 1}
+    row = stats_feed._refresh_live_lists(_payload([cached]))["active_models"]["models"][0]
+    assert row["activities"][0]["completed_items"] == 32
+    assert row["active_requests"] == 1
+    assert "completed_items" not in act
+
+
 def test_running_request_rows_refresh_with_live_counters(pool):
     now = time.monotonic()      # scheduler clock, see _WaitReq
     core = _Core(_Sched(running={"r9": _RunReq("r9", out=42, started=now - 3)}))
@@ -279,9 +311,7 @@ def test_no_change_means_no_copy(pool):
 
 
 def test_activity_counts_stack_on_the_refreshed_base(pool):
-    """Ordering contract with _refresh_activities: the live-list refresh
-    keeps the cached activities in the active_requests baseline so the
-    activity delta lands on a correct number."""
+    """Scheduler and activity counts combine once on each refresh."""
     a1 = {"request_id": "a1", "kind": "transcribing", "elapsed_seconds": 0}
     eng = _Engine(core=_Core(_Sched(running={"r1": _RunReq("r1", out=3)})), acts=[a1])
     _pool_holder["pool"] = _Pool({"llm": _Entry(eng)})
@@ -291,11 +321,11 @@ def test_activity_counts_stack_on_the_refreshed_base(pool):
     stats = stats_feed._refresh_live_lists(_payload([row]))
     r = stats["active_models"]["models"][0]
     assert r["active_requests"] == 2                 # 1 sched + 1 cached act
-    r2 = stats_feed._refresh_activities(stats)["active_models"]["models"][0]
+    r2 = stats_feed._refresh_live_lists(stats)["active_models"]["models"][0]
     assert r2["active_requests"] == 2                # same fresh activity
     eng._acts = [a1, {"request_id": "a2", "kind": "transcribing",
                       "elapsed_seconds": 1}]
-    r3 = stats_feed._refresh_activities(stats)["active_models"]["models"][0]
+    r3 = stats_feed._refresh_live_lists(stats)["active_models"]["models"][0]
     assert r3["active_requests"] == 3                # delta of +1 applied on top
     assert r3["generating"][0]["request_id"] == "r1" # lists survive the second pass
 

@@ -12,7 +12,7 @@ BaseEngine._begin_activity, and admin's active-models rows carry it as
 2. the client mapped only prefilling/generating/waiting rows, so a model
    with activities but no scheduler rows rendered the literal "Idle" line.
 
-Fix: stats_feed._refresh_activities() re-reads each engine's activity
+Fix: stats_feed._refresh_live_lists() re-reads each engine's activity
 snapshot from the pool on EVERY tier (the fast 2 Hz path included), and
 uplift.js paints an .if-act sub-row (i18n labels for the known nine
 details, raw server string otherwise), suppressing the Idle line.
@@ -86,7 +86,7 @@ def test_new_activity_lights_the_row_on_a_fast_tick(pool):
     eng = _Engine([_act("a1", "Transcribing", 0.4)])
     _set_pool(_Pool({"whisper": _Entry(eng)}))
     try:
-        out = stats_feed._refresh_activities(_payload(
+        out = stats_feed._refresh_live_lists(_payload(
             [{"id": "whisper", "active_requests": 0, "activities": []}]))
         row = out["active_models"]["models"][0]
         assert [a["detail"] for a in row["activities"]] == ["Transcribing"]
@@ -100,10 +100,10 @@ def test_elapsed_moves_every_tick(pool):
     eng = _Engine([_act("a1", "Realtime transcription", 1.0)])
     _set_pool(_Pool({"tiny": _Entry(eng)}))
     try:
-        p1 = stats_feed._refresh_activities(_payload(
+        p1 = stats_feed._refresh_live_lists(_payload(
             [{"id": "tiny", "active_requests": 0, "activities": []}]))
         eng._acts[0]["elapsed_seconds"] = 3.0
-        p2 = stats_feed._refresh_activities(p1)
+        p2 = stats_feed._refresh_live_lists(p1)
         assert p2["active_models"]["models"][0]["activities"][0][
             "elapsed_seconds"] == 3.0
         assert p2["active_models"]["models"][0]["active_requests"] == 1  # no drift
@@ -115,7 +115,7 @@ def test_gone_activity_clears_the_row(pool):
     eng = _Engine([])
     _set_pool(_Pool({"whisper": _Entry(eng)}))
     try:
-        out = stats_feed._refresh_activities(_payload(
+        out = stats_feed._refresh_live_lists(_payload(
             [{"id": "whisper", "active_requests": 1,
               "activities": [_act("a1", "Synthesizing speech", 2.0)]}]))
         row = out["active_models"]["models"][0]
@@ -133,7 +133,7 @@ def test_input_rows_never_mutated(pool):
         payload = _payload([{"id": "embed", "active_requests": 0,
                              "activities": []}])
         row0 = payload["active_models"]["models"][0]
-        out = stats_feed._refresh_activities(payload)
+        out = stats_feed._refresh_live_lists(payload)
         assert "activities" in row0 and row0["activities"] == []  # list same, empty
         assert row0["active_requests"] == 0
         assert out["active_models"] is not payload["active_models"]
@@ -149,7 +149,7 @@ def test_unchanged_shape_is_a_noop_same_object(pool):
     try:
         payload = _payload([{"id": "w", "active_requests": 1,
                              "activities": [dict(a) for a in acts]}])
-        assert stats_feed._refresh_activities(payload) is payload
+        assert stats_feed._refresh_live_lists(payload) is payload
     finally:
         _set_pool(None)
 
@@ -163,7 +163,7 @@ def test_batched_rows_keep_scheduler_counts(pool):
     try:
         payload = _payload([{"id": "llm", "active_requests": 3,
                              "activities": []}])
-        assert stats_feed._refresh_activities(payload) is payload
+        assert stats_feed._refresh_live_lists(payload) is payload
     finally:
         _set_pool(None)
 
@@ -172,7 +172,7 @@ def test_engine_without_entry_or_snapshot_skipped(pool):
     _set_pool(_Pool({}))
     try:
         payload = _payload([{"id": "ghost", "active_requests": 0}])
-        assert stats_feed._refresh_activities(payload) is payload
+        assert stats_feed._refresh_live_lists(payload) is payload
     finally:
         _set_pool(None)
 
@@ -187,13 +187,13 @@ def test_fails_open(pool):
         payload = _payload([{"id": "w", "active_requests": 1,
                              "activities": [_act('a', 'x', 1)]}])
         # the raising snapshot is skipped; the row stands as built
-        assert stats_feed._refresh_activities(payload) is payload
+        assert stats_feed._refresh_live_lists(payload) is payload
     finally:
         _set_pool(None)
 
     _set_pool(None)                        # pool getter returns None
-    assert stats_feed._refresh_activities(payload) is payload
-    assert stats_feed._refresh_activities(None) is None
+    assert stats_feed._refresh_live_lists(payload) is payload
+    assert stats_feed._refresh_live_lists(None) is None
 
 
 # --------------------------------------------------------------------------
@@ -205,7 +205,7 @@ def test_feed_calls_refresh_on_both_tiers(pool, monkeypatch):
         calls.append(1)
         return {**stats, "refreshed": len(calls)}
 
-    monkeypatch.setattr(stats_feed, "_refresh_activities", fake_refresh)
+    monkeypatch.setattr(stats_feed, "_refresh_live_lists", fake_refresh)
     feed = stats_feed.StatsFeed(
         stats_builder=lambda: {"x": 1, "active_models": {"models": []}},
         stats_fast_builder=lambda: {"y": 2},
