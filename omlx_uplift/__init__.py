@@ -79,6 +79,18 @@ def register(app) -> None:
 
         logging.getLogger("omlx_uplift").exception(
             "activity hooks install failed (status rows stay on the 2 Hz tick)")
+    # Keep request attribution independent of the engine and authentication.
+    try:
+        import sys
+        from . import request_context
+
+        app.add_middleware(request_context.InferenceContext)
+        server = sys.modules.get("omlx.server")
+        if server is not None and getattr(server, "app", None) is app:
+            request_context.observe_model(server)
+    except Exception:
+        import logging
+        logging.getLogger("omlx_uplift").debug("request labels unavailable", exc_info=True)
     app._omlx_uplift_mounted = True
 
 

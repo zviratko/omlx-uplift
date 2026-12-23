@@ -30,6 +30,8 @@ import time
 from collections import deque
 from typing import Any
 
+from . import request_context
+
 log = logging.getLogger("omlx_uplift.request_log")
 
 RING_LIMIT = 200          # finished rows kept for the feed
@@ -483,7 +485,10 @@ class RequestTracker:
         with self._lock:
             rows = list(self._active.values()) + list(self._done)
         rows.sort(key=lambda r: r.get("ts", 0.0), reverse=True)
-        return rows[: max(1, min(limit, RING_LIMIT + len(self._active)))]
+        # Only lookup() for a single inspector may see client attribution.
+        selected = rows[:max(1, min(limit, RING_LIMIT + len(self._active)))]
+        return [{k: v for k, v in row.items() if k not in ("client_ip", "model_alias")}
+                if "client_ip" in row or "model_alias" in row else row for row in selected]
 
     def lookup(self, request_id: str) -> dict[str, Any] | None:
         """Row for one id from the ring buffer (active wins over done)."""
@@ -523,6 +528,7 @@ class RequestTracker:
                "started_at": now,
                "prompt_tokens": getattr(request, "num_prompt_tokens", 0) or 0}
         try:
+            row.update(request_context.current(model))
             row.update(_capture_payload(request))
         except Exception:  # noqa: BLE001 — capture must never reject a row
             log.debug("payload capture failed", exc_info=True)

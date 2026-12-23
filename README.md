@@ -66,6 +66,7 @@ Then open **http://127.0.0.1:8001/uplift/** and create your key as in option 1. 
 
 ### Good to know
 
+- **Request privacy:** Administrators can see the client IP reported by the HTTP server and the model alias used in the request inspector when available. Behind a proxy the address may be the proxy's. Uplift keeps these two labels in memory for active and recently finished requests, not in stored history. It does not read credentials to identify clients.
 - **After `brew upgrade omlx`** (regular oMLX): run `omlx-uplift install` again and `brew services restart omlx`. Each Homebrew upgrade installs a fresh oMLX package (a Homebrew "keg") with its own Python, so you need to reconnect Uplift. In the dev lane, `dev install` handles both for you.
 - **Updating the dev build:** run `omlx-uplift dev upgrade --restart`. It rebuilds only when upstream or your patches changed, reconnects Uplift, and restarts the service if it rebuilt or if omlx-uplift itself was updated since the service started.
 - **Power and temperature charts** need [macmon](https://github.com/vladkens/macmon) (`brew install macmon`). Without it, Uplift hides those charts.

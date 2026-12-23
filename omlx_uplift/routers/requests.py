@@ -312,7 +312,7 @@ async def request_detail(
         "row": {k: row.get(k) for k in
                 ("id", "model", "state", "origin", "prompt_tokens",
                  "completion_tokens", "tps", "error", "finish",
-                 "ts_start", "ts_end", "ts")},
+                 "ts_start", "ts_end", "ts", "client_ip", "model_alias")},
         "prompt": _payload("prompt", "prompt_trunc"),
         "prompt_decoded": prompt_decoded,
         "output": _payload("output", "output_trunc"),

@@ -159,6 +159,8 @@ async function openInspector(reqId) {
         }
         const r = d.row || {};
         const bits = [r.model, r.state];
+        if (r.model_alias) bits.push(C.t('uplift.mm.alias_chip', { alias: r.model_alias }));
+        if (r.client_ip) bits.push(`IP: ${r.client_ip}`);
         if (r.prompt_tokens) bits.push(`in ${C.fmtCompact(r.prompt_tokens)}`);
         if (r.completion_tokens) bits.push(`out ${C.fmtCompact(r.completion_tokens)}`);
         if (r.tps) bits.push(`${r.tps.toFixed(1)} t/s`);
