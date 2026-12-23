@@ -138,7 +138,7 @@ async def test_queue_add_engine_validation(fake_ab):
         def get_entry(self, mid):
             return types.SimpleNamespace(model_type="llm")
 
-    async def noop(pool):
+    def noop(pool):
         pass
     fake_ab.add_to_queue = lambda r: fake_ab.queue.append(r)
     fake_ab.queue = []
@@ -434,7 +434,7 @@ async def test_queue_add_engine_validation_after_mapping(fake_ab):
                                         "current_bench_id": None,
                                         "queue": []}
 
-    async def noop(pool):
+    def noop(pool):
         pass
     fake_ab.start_next_from_queue = noop
     # newly mapped tasks are ACCEPTED by the harness engine now
