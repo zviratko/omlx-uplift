@@ -190,6 +190,11 @@ def _source_behind_reason(p: dict, src: dict) -> str:
             "(%s version stays in use)" % (mine, what, fix, mine))
 
 
+def _mark_obsolete(store, patch: dict) -> bool:
+    return store.set_state(patch, "obsolete",
+                           "upstream now contains the patch — consider removing")
+
+
 def check_all(store, tree_root: str, dev_root=_DEV_ROOT_DEFAULT) -> dict:
     """Re-fetch every github_pr/url source — ENABLED AND DISABLED alike.
     A user who disabled a broken patch still wants to know when upstream
@@ -273,10 +278,7 @@ def check_all(store, tree_root: str, dev_root=_DEV_ROOT_DEFAULT) -> dict:
                 diff_b0 = _ps._read_patch_file(store, cur_v0) if cur_v0 else None
                 merged = _ps._pr_merged_into_base(
                     src, diff_b0, reverse=bool(p.get("reversal")))
-                if merged is True and store.set_state(
-                        p, "obsolete",
-                        "upstream now contains the patch — "
-                        "consider removing"):
+                if merged is True and _mark_obsolete(store, p):
                     reports[pid] = {"check": "obsolete"}
                     changed_any = True
                     continue
@@ -408,9 +410,7 @@ def check_all(store, tree_root: str, dev_root=_DEV_ROOT_DEFAULT) -> dict:
                     # provably lacks this patch (see tree_clean witness)
                     upstreamed = _gate_all_already(result) if tree_clean \
                         else False
-                if upstreamed and store.set_state(
-                        p, "obsolete",
-                        "upstream now contains the patch — consider removing"):
+                if upstreamed and _mark_obsolete(store, p):
                     reports[pid] = {"check": "obsolete"}
                     changed_any = True
                     continue
@@ -485,8 +485,7 @@ def check_all(store, tree_root: str, dev_root=_DEV_ROOT_DEFAULT) -> dict:
         if obsolete and len(obsolete) == len(result["files"]) \
                 and not _patches.scope_touches_dev(_patches.patch_scope(p)) \
                 and tree_clean:
-            store.set_state(p, "obsolete",
-                            "upstream now contains the patch — consider removing")
+            _mark_obsolete(store, p)
             reports[pid] = {"check": "obsolete"}
             changed_any = True
             continue
@@ -501,9 +500,7 @@ def check_all(store, tree_root: str, dev_root=_DEV_ROOT_DEFAULT) -> dict:
             diff_b1 = _ps._read_patch_file(store, cur_v1) if cur_v1 else None
             if _ps._pr_merged_into_base(src, diff_b1,
                                     reverse=bool(p.get("reversal"))) is True:
-                store.set_state(
-                    p, "obsolete",
-                    "upstream now contains the patch — consider removing")
+                _mark_obsolete(store, p)
                 reports[pid] = {"check": "obsolete"}
                 changed_any = True
                 continue
