@@ -1,6 +1,6 @@
 """VOICE-15 hooks: wake the stats feed when tracked engine work starts/ends.
 
-Vanilla's BaseEngine already brackets every non-scheduler operation
+The activity mixin (formerly BaseEngine) brackets non-scheduler operations
 (transcribing, realtime sessions, speech synthesis, audio processing,
 embedding, reranking, deciding) with ``_begin_activity`` /
 ``_end_activity``. Those two are the single choke point for ALL of it, so
@@ -31,6 +31,10 @@ def install() -> None:
         return
     try:
         from omlx.engine.base import BaseEngine
+        try:
+            from omlx.engine.base import ActivityTrackingMixin as owner
+        except ImportError:
+            owner = BaseEngine
     except Exception:  # noqa: BLE001 — omlx layout changed; rows just age 2 Hz
         log.debug("BaseEngine import failed; activity hooks not installed",
                   exc_info=True)
@@ -38,7 +42,7 @@ def install() -> None:
     from . import stats_feed
 
     for name in ("_begin_activity", "_end_activity"):
-        orig = getattr(BaseEngine, name, None)
+        orig = getattr(owner, name, None)
         if orig is None or getattr(orig, "_uplift_hook", False):
             continue
 
@@ -54,7 +58,7 @@ def install() -> None:
             wrapper._uplift_hook = True
             return wrapper
 
-        setattr(BaseEngine, name, make(orig))
+        setattr(owner, name, make(orig))
     _installed = True
 
 

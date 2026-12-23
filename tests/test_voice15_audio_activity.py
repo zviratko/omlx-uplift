@@ -222,7 +222,8 @@ def test_feed_calls_refresh_on_both_tiers(pool, monkeypatch):
 # like a 0.8 s transcription must still paint a row)
 # --------------------------------------------------------------------------
 
-def test_hooks_notify_begin_and_end(monkeypatch):
+@pytest.mark.parametrize("owner", ["BaseEngine", "ActivityTrackingMixin"])
+def test_hooks_notify_begin_and_end(monkeypatch, owner):
     import sys
     import types as t
 
@@ -240,7 +241,8 @@ def test_hooks_notify_begin_and_end(monkeypatch):
                 raise RuntimeError("ended twice")
 
     mod = t.ModuleType("omlx.engine.base")
-    mod.BaseEngine = BaseEngine
+    mod.BaseEngine = object
+    setattr(mod, owner, BaseEngine)
     fake_base = t.ModuleType("omlx.engine")
     fake_omlx = t.ModuleType("omlx")
     monkeypatch.setitem(sys.modules, "omlx", fake_omlx)
@@ -293,6 +295,36 @@ def test_notify_wakes_a_sleeping_ticker():
         return woke
 
     assert asyncio.run(scenario())
+
+
+async def test_activity_bursts_respect_rest_and_do_not_postpone_regular_ticks(monkeypatch):
+    import asyncio
+    import time
+
+    monkeypatch.setattr(stats_feed, "LOOP_REST_S", 0.04)
+    feed = stats_feed.StatsFeed(tick_s=0.15)
+    ticks = []
+    loop = asyncio.get_running_loop()
+    arrived = asyncio.Event()
+
+    def tick():
+        ticks.append(time.monotonic())
+        if len(ticks) < 4:
+            feed.notify()
+        else:
+            loop.call_soon_threadsafe(arrived.set)
+
+    monkeypatch.setattr(feed, "tick", tick)
+    feed.subscribe()
+    try:
+        await asyncio.sleep(0.01)
+        feed.notify()
+        await asyncio.wait_for(arrived.wait(), 2)
+        assert all(b - a >= 0.035 for a, b in zip(ticks, ticks[1:]))
+        arrived.clear()
+        await asyncio.wait_for(arrived.wait(), 0.45)
+    finally:
+        feed.stop()
 
 
 def test_notify_without_running_feed_is_noop():

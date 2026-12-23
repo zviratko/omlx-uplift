@@ -627,6 +627,7 @@ class StatsFeed:
     async def _run(self) -> None:
         rest_floor = min(LOOP_REST_S, self._tick)   # tests drive small ticks
         next_due = time.monotonic() + self._tick
+        not_before = 0.0
         wake = asyncio.Event()
         self._wake = wake
         while True:
@@ -643,7 +644,13 @@ class StatsFeed:
                     timeout=max(rest_floor, next_due - time.monotonic()))
             except asyncio.TimeoutError:
                 pass
+            # An already-set Event bypasses wait_for's timeout. Coalesce the
+            # burst until the previous build has had its minimum rest.
+            remaining = not_before - time.monotonic()
+            if remaining > 0:
+                await asyncio.sleep(remaining)
             wake.clear()
+            next_due = time.monotonic() + self._tick
             try:
                 await asyncio.to_thread(self.tick)
             except Exception:      # never die on a bad tick — Collector rule
@@ -659,9 +666,10 @@ class StatsFeed:
                     self._task = None
                     self._task_loop = None
                 return
-            next_due += self._tick
-            if next_due < time.monotonic():       # overran: skip ahead
-                next_due = time.monotonic() + self._tick
+            finished = time.monotonic()
+            not_before = finished + rest_floor
+            if next_due < finished:
+                next_due = finished + self._tick
 
     # -- one tick / one read -----------------------------------------------
 
