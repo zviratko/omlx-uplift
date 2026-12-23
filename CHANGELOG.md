@@ -11,6 +11,8 @@ fixed annoyance, changed behavior, new command), add one bullet under an
 `Unreleased` into a version section. Not a commit dump — skip refactors
 users never see.
 
+## Unreleased
+
 ## [4.5] - 2026-12-22
 
 - The model editor has one button instead of two: SAVE while changes are unsaved, and after saving it turns into RESTART MODEL when a saved setting needs a model reload.
@@ -18,8 +20,6 @@ users never see.
 *Verified against omlx up to v0.8.8.*
 
 *Curated catalog: assistant-prefill and mistral-open-think joined the default tier.*
-
-## Unreleased
 
 ## [4.4] - 2026-12-21
 
