@@ -783,6 +783,9 @@ main.grid-stack > .grid-stack-item > .grid-stack-item-content > .card-frame.fill
     padding: 2px 2px 0 14px; }
 .if-row { display: flex; align-items: center; gap: 8px; padding: 4px 2px 4px 14px;
     font-size: 11px; cursor: pointer; min-width: 0; }
+.if-client { color: var(--ink); font: 500 10px/1.4 var(--mono); max-width: 34%; overflow-wrap: anywhere; }
+.if-client:empty { display: none; }
+
 .if-row:hover { background: var(--row2); }
 .if-row.term { opacity: .55; cursor: pointer; }
 .if-meta { color: var(--dim); font: 400 10px/1.4 var(--mono); white-space: nowrap;

@@ -41,7 +41,7 @@ async def list_requests(
         raise HTTPException(status_code=503, detail="Server not initialized")
     tracker = get_request_tracker()
     await asyncio.to_thread(_sample_tracker, tracker, pool)
-    return {"requests": tracker.list_rows(limit=limit), "enabled": True}
+    return {"requests": tracker.list_rows(limit=limit, include_clients=True), "enabled": True}
 
 
 @api_router.get("/requests/stream")
@@ -70,11 +70,11 @@ async def stream_requests(is_admin: bool = Depends(require_admin)):
         seen: dict[str, tuple] = {}
         # seed with the current ring so a fresh connection sees only NEW
         # transitions (same contract the destructive drain had)
-        for row in tracker.list_rows(limit=RING_LIMIT):
+        for row in tracker.list_rows(limit=RING_LIMIT, include_clients=True):
             seen[row.get("id")] = (row.get("state"),
                                    row.get("prompt_tokens"),
                                    row.get("completion_tokens"),
-                                   bool(row.get("loop_hint")))
+                                   bool(row.get("loop_hint")), row.get("client_ip"))
         idle_s = 0.0
         try:
             while True:
@@ -82,10 +82,10 @@ async def stream_requests(is_admin: bool = Depends(require_admin)):
                 if pool is not None:
                     await asyncio.to_thread(_sample_tracker, tracker, pool)
                 rows = []
-                for row in tracker.list_rows(limit=RING_LIMIT):
+                for row in tracker.list_rows(limit=RING_LIMIT, include_clients=True):
                     mark = (row.get("state"), row.get("prompt_tokens"),
                             row.get("completion_tokens"),
-                            bool(row.get("loop_hint")))
+                            bool(row.get("loop_hint")), row.get("client_ip"))
                     rid = row.get("id")
                     if rid and seen.get(rid) != mark:
                         seen[rid] = mark
@@ -102,6 +102,7 @@ async def stream_requests(is_admin: bool = Depends(require_admin)):
                         "state": row["state"],
                         "model": row.get("model", ""),
                         "origin": row.get("origin", "real"),
+                        "client_ip": row.get("client_ip"),
                         # RL-2: counters ride along so an open inspector
                         # modal updates progress without extra polls. Keep
                         # this small — full text is fetched by the modal.
@@ -136,7 +137,7 @@ async def stream_requests(is_admin: bool = Depends(require_admin)):
         event_generator(),
         media_type="text/event-stream",
         headers={
-            "Cache-Control": "no-cache",
+            "Cache-Control": "no-cache, no-store",
             "Connection": "keep-alive",
             "X-Accel-Buffering": "no",
         },

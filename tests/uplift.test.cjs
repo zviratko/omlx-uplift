@@ -1035,11 +1035,18 @@ test('U42: ifPaint renders "(draft selected / generated)" and never the classic 
         badge: { className: '', textContent: '' },
         el: { classList: { toggle() {} } },
         pbar: { style: {} }, pc: { style: {}, title: '' }, pl: { style: {} },
-        meta: { textContent: '' },
+        client: { textContent: '' }, meta: { textContent: '' },
         chip: { style: {} }, abort: { style: {}, textContent: '', title: '' },
     };
     const fn = new Function('C', 'S', body + '\nreturn ifPaint;')(C, S);
     fn(slot);
+    slot.model = 'test';
+    S.reqFeedRows.set(slot.rid, { model: 'test', clientIp: 'peer' });
+    fn(slot);
+    assert.equal(slot.client.textContent, 'peer');
+    S.reqFeedRows.set(slot.rid, { model: 'another', clientIp: 'other' });
+    fn(slot);
+    assert.equal(slot.client.textContent, '');
     const meta = slot.meta.textContent;
     assert.ok(meta.includes('(draft 900 / 3.5k)'), 'new wording, got: ' + meta);
     assert.ok(!meta.includes('scored'), 'classic scored text must be gone: ' + meta);

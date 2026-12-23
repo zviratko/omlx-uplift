@@ -480,15 +480,23 @@ class RequestTracker:
             self._sampled_at = now
 
     # ------------------------------------------------------------------
-    def list_rows(self, limit: int = 30) -> list[dict[str, Any]]:
+    def list_rows(self, limit: int = 30, *, include_clients: bool = False) -> list[dict[str, Any]]:
         """Active + finished rows, newest first (UI feed shape)."""
         with self._lock:
             rows = list(self._active.values()) + list(self._done)
         rows.sort(key=lambda r: r.get("ts", 0.0), reverse=True)
-        # Only lookup() for a single inspector may see client attribution.
+        # Only admin dashboard consumers opt in. The collector and completed
+        # feed entries never get the address. Aliases stay inspector-only.
         selected = rows[:max(1, min(limit, RING_LIMIT + len(self._active)))]
-        return [{k: v for k, v in row.items() if k not in ("client_ip", "model_alias")}
-                if "client_ip" in row or "model_alias" in row else row for row in selected]
+        for i, row in enumerate(selected):
+            if "client_ip" not in row and "model_alias" not in row:
+                continue
+            visible = row.copy()
+            visible.pop("model_alias", None)
+            if not include_clients or row.get("state") not in ("queued", "prefilling", "generating"):
+                visible.pop("client_ip", None)
+            selected[i] = visible
+        return selected
 
     def lookup(self, request_id: str) -> dict[str, Any] | None:
         """Row for one id from the ring buffer (active wins over done)."""

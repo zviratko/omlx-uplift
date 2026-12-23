@@ -109,9 +109,20 @@ window.Uplift._reqGlue = {
 
 /* PH2-1 stage 7: event feed + request lifecycle feed live in
    uplift_feed.js; FE-1: fetchJson/toast come from domkit there — this
-   glue keeps only motionOff (live DOM-state read). */
+   glue exposes motion preferences and updates existing Activity rows. */
 window.Uplift._feedGlue = {
     get motionOff() { return motionOff; },
+    // A client can arrive or leave between change-driven stats frames.
+    refreshClient(id) {
+        const slot = S.ifSlots.get(id);
+        if (!slot) return;
+        const terminal = ifTerminal(id);
+        if (terminal && !slot.terminal) {
+            ifLand(slot, terminal, Date.now());
+            ifUpdateCount();
+        }
+        ifPaint(slot);
+    },
 };
 const FE = window.Uplift.feed;
 
@@ -2952,8 +2963,9 @@ function ifSlot(model, rid) {
         row.onclick = () => openInspector(rid);   // item 6: line -> INSPECT
         row.title = C.t('uplift.req.inspect_title');
     }
-    row.append(badge, pbar, meta, chip, idEl, abort);
-    Object.assign(sl, { el: row, badge, pbar, pc, pl, meta, chip, abort });
+    const client = document.createElement('span'); client.className = 'if-client';
+    row.append(badge, client, pbar, meta, chip, idEl, abort);
+    Object.assign(sl, { el: row, badge, client, pbar, pc, pl, meta, chip, abort });
     S.ifSlots.set(rid, sl);
     g.wrap.append(row);
     ifPrune(model);
@@ -2979,6 +2991,13 @@ function ifAbort(rid, sl) {
         })
         .finally(() => { sl.abort.disabled = false; });
 }
+
+function ifUpdateCount() {
+    let active = 0;
+    for (const sl of S.ifSlots.values()) if (!sl.terminal) active++;
+    $('live-count').textContent = active ? String(active) : '';
+}
+
 
 function ifPaint(sl) {
     const b = sl.badge;
@@ -3035,7 +3054,10 @@ function ifPaint(sl) {
         if (sl.elapsed != null) bits.push(C.fmtDuration(Math.round(sl.elapsed)));
     }
     sl.meta.textContent = bits.join(' · ');
-    sl.chip.style.display = (!sl.terminal && sl.rid !== 'rank0' && S.reqFeedRows.get(sl.rid)?.loopHint) ? '' : 'none';
+    const live = !sl.terminal && sl.rid !== 'rank0' && S.reqFeedRows.get(sl.rid);
+    const peer = live && live.model === sl.model ? live.clientIp || '' : '';
+    if (sl.client.textContent !== peer) sl.client.textContent = peer;
+    sl.chip.style.display = live && live.loopHint ? '' : 'none';
     sl.abort.style.display = (!sl.terminal && sl.rid !== 'rank0') ? '' : 'none';
 }
 
@@ -3234,10 +3256,7 @@ function renderLive(s) {
     for (const sl of S.ifSlots.values()) ifPaint(sl);
     // every live row (queued, prefilling, generating) counts — queued
     // requests are slots now, so no separate queue tally
-    let act = 0;
-    for (const sl of S.ifSlots.values()) if (!sl.terminal) act++;
-    const total = act;
-    $('live-count').textContent = total ? String(total) : '';
+    ifUpdateCount();
     // ISSUE-4: honest placeholder for the one empty case — NO models loaded.
     // Loaded-but-idle models render their own group with an Idle line.
     const list = $('live-list');

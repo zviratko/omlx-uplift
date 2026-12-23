@@ -65,10 +65,16 @@ test('live feed reuses one local clock for starts and ends across redraws', () =
     assert.strictEqual(list.children[0], a, 'poll replay does not replace an unchanged row');
     api.upsertReq('b', {state:'generating', startedAt:80, loopHint:true});
     assert.strictEqual(list.children[1], a);
+    const updates = [];
+    window.Uplift._feedGlue = { refreshClient: id => updates.push(id) };
+    api.pushServerEvent({ type: 'request', id: 'b', state: 'generating', client_ip: 'peer' });
+    assert.deepEqual(updates, ['b']);
+    assert.equal(window.Uplift.state.reqFeedRows.get('b').clientIp, 'peer');
     api.upsertReq('b', {completion:42});
     assert.match(list.children[0].children[3].textContent, /out 42/);
     assert.strictEqual(list.children[1], a);
-    api.upsertReq('b', {state:'complete', loopHint:false});
+    api.pushServerEvent({type:'request', id:'b', state:'complete', loop_hint:false});
+    assert.deepEqual(updates, ['b', 'b'], 'clear the client without waiting for another stats snapshot');
     assert.strictEqual(list.children[0], a);
     assert.strictEqual(list.children[1].children.length, 5, 'cancel and loop chip removed');
     api.upsertReq('b', {startedAt:120});

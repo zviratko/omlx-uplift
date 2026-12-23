@@ -188,7 +188,7 @@ class _FakeTracker:
     def sample(self, pool):        # no-op: rows mutate directly
         pass
 
-    def list_rows(self, limit=30):
+    def list_rows(self, limit=30, *, include_clients=False):
         return sorted(self.rows.values(), key=lambda r: r["ts"], reverse=True)
 
 

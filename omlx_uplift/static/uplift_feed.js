@@ -421,6 +421,8 @@ function upsertReq(id, patch) {
     reqFeedRows.set(id, Object.assign({}, prev, patch,
         { id, ts: Date.now(), reqTs: prev.reqTs || Date.now() }));
     const next = reqFeedRows.get(id);
+    if (prev.clientIp !== next.clientIp && window.Uplift._feedGlue)
+        window.Uplift._feedGlue.refreshClient(id);
     if (!prev.id || birthOf(prev) !== birthOf(next) || isActive(prev) !== isActive(next)) feedOrder = null;
     if (reqFeedRows.size > MAX_REQFEED * 3) {
         feedOrder = null;
@@ -433,7 +435,7 @@ function upsertReq(id, patch) {
 }
 function pushServerEvent(ev) {
     if (ev.type === 'request') {
-        const patch = { state: ev.state, model: ev.model, origin: ev.origin };
+        const patch = { state: ev.state, model: ev.model, origin: ev.origin, clientIp: ev.client_ip };
         if (ev.prompt !== undefined) patch.prompt = ev.prompt;
         if (ev.completion !== undefined) patch.completion = ev.completion;
         if (ev.tps !== undefined) patch.tps = ev.tps;
@@ -573,7 +575,7 @@ async function pollRequests() {
     try {
         const d = await FEG.fetchJson(`${API}/admin/api/requests?limit=30`);
         for (const r of d.requests)
-            upsertReq(r.id, { state: r.state, model: r.model, origin: r.origin,
+            upsertReq(r.id, { state: r.state, model: r.model, origin: r.origin, clientIp: r.client_ip,
                               prompt: r.prompt_tokens, completion: r.completion_tokens,
                               tps: r.tps, error: r.error, finish: r.finish,
                               errorCode: r.error_code,

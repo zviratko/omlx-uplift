@@ -43,6 +43,19 @@ async def test_concurrent_peers_and_aliases_do_not_cross_requests():
     assert all("client_ip" not in r and "model_alias" not in r for r in tracker.list_rows())
 
 
+def test_client_only_rides_active_dashboard_rows():
+    tracker = RequestTracker()
+    tracker.note_birth("live", "m", None)
+    address = str(IPv6Address(1))
+    tracker._active["live"].update(client_ip=address, model_alias="blue")
+    visible = tracker.list_rows(include_clients=True)[0]
+    assert visible["client_ip"] == address and "model_alias" not in visible
+    assert "client_ip" not in tracker.list_rows()[0]
+    tracker.note_finalize("live", "m", {"has_output": True, "output_text": "ok"})
+    assert "client_ip" not in tracker.list_rows(include_clients=True)[0]
+    assert tracker.lookup("live")["client_ip"] == address
+
+
 def test_only_admin_detail_reveals_labels_and_is_not_cacheable(monkeypatch):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
