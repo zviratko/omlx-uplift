@@ -256,7 +256,9 @@ class BuildStampHonestyTests(unittest.TestCase):
 
     def test_skipped_patch_loses_the_stale_stamp(self):
         with tempfile.TemporaryDirectory() as tmp:
-            store = self._store(tmp, self._entries())
+            entries = self._entries()
+            original_detail = entries[1]["state_detail"]
+            store = self._store(tmp, entries)
             patchsource.mark_dev_applied(
                 store, [{"id": "carried", "v": 1, "sha": "3" * 40,
                          "files": 1}],
@@ -279,8 +281,7 @@ class BuildStampHonestyTests(unittest.TestCase):
             # carries this 'both' overlay (RUNTIME-MOUNT), and the skip was
             # the operator's own choice (no needs_review nag)
             self.assertEqual(out["state"], "applied")
-            self.assertEqual(out["state_detail"],
-                             "applied to the omlx-dev build sources")
+            self.assertEqual(out["state_detail"], original_detail)
 
     def test_dev_board_shows_the_build_verdict(self):
         with tempfile.TemporaryDirectory() as tmp:
