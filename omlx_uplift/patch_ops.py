@@ -52,8 +52,7 @@ def set_enabled(store, patch_id: str, enabled: bool,
         return {"ok": False, "reason": f"unknown patch id: {patch_id}"}
     if enabled and not p.get("versions"):
         return {"ok": False, "reason": "no validated version — add a source first"}
-    target_v = p.get("desired_version") or max(
-        (v.get("v", 0) for v in p["versions"]), default=0)
+    target_v = _patches.desired_or_latest(p)
     desired = store.get_version(p, target_v) or {}
     approved_now: list[str] = []
     if enabled:
@@ -104,8 +103,7 @@ def approve(store, patch_id: str, mode: str = "once") -> dict:
         return {"ok": False, "reason": f"unknown patch id: {patch_id}"}
     if not p.get("versions"):
         return {"ok": False, "reason": "no validated version — add a source first"}
-    target_v = p.get("desired_version") or max(
-        (v.get("v", 0) for v in p["versions"]), default=0)
+    target_v = _patches.desired_or_latest(p)
     desired = store.get_version(p, target_v) or {}
     held = _safeguards.held((desired.get("safeguards") or {}).get("codes", []),
                             p.get("safeguard_always"), p.get("safeguard_once"),
@@ -156,8 +154,7 @@ def set_targets(store, patch_id: str, runtime: bool, dev: bool,
         return res
     new = (_patches.SCOPE_BOTH if (runtime and dev)
            else _patches.SCOPE_DEV if dev else _patches.SCOPE_OMLX)
-    target_v = p.get("desired_version") or max(
-        (v.get("v", 0) for v in p.get("versions", [])), default=0)
+    target_v = _patches.desired_or_latest(p)
     ver = store.get_version(p, target_v) if target_v else None
     if not p.get("enabled") or new != cur:
         if not ver:
@@ -368,7 +365,7 @@ def promote(store, patch_id: str, approve: str | None = None) -> dict:
     p = store.find(manifest, patch_id)
     if p is None:
         return {"ok": False, "reason": f"unknown patch id: {patch_id}"}
-    newest = max((v.get("v", 0) for v in p.get("versions", [])), default=0)
+    newest = _patches.newest_version(p)
     if not newest or newest == p.get("desired_version"):
         return {"ok": False, "reason": "no candidate to promote"}
     cand = store.get_version(p, newest) or {}
@@ -429,7 +426,7 @@ def update_patch(store, patch_id: str, tree_root: str,
     # ordering rule: stamps on a stale copy are silently discarded)
     manifest = store.load()
     p = store.find(manifest, patch_id)
-    newest = max((v.get("v", 0) for v in p.get("versions", [])), default=0)
+    newest = _patches.newest_version(p)
     res["newest_version"] = newest
     if not newest or newest == p.get("desired_version"):
         res["promoted"] = False

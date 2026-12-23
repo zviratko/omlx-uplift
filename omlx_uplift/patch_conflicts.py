@@ -33,9 +33,36 @@ RUNTIME = "runtime"
 BUILD = "build"
 
 
+def conflict_hint(paths, peers, *, build=False, reverse=False) -> str:
+    """Name up to two colliding peers with up to two shared paths each.
+
+    Callers select the witnesses: earlier build inputs or actual keg mounts.
+    Each peer supplies a display label and one or more sets of changed files.
+    """
+    hits = []
+    for label, changes in peers:
+        for changed in changes:
+            shared = sorted(paths & changed)
+            if shared:
+                hits.append(f"{label} ({', '.join(shared[:2])})")
+                break
+        if len(hits) == 2:
+            break
+    if not hits:
+        return ""
+    who = ", ".join(hits)
+    if build:
+        return (f" — collides with {who}, applied earlier in this build; "
+                "keep only one enabled or give this patch a lower Apply "
+                "priority in Manage")
+    verb = "reversed" if reverse else "applied"
+    return (f" — collides with enabled patch {who}, which {verb} there "
+            "first; keep only one enabled or set a lower Apply priority "
+            "in Manage")
+
+
 def _version_entry(store, patch) -> dict | None:
-    v = patch.get("desired_version") or max(
-        (x.get("v", 0) for x in patch.get("versions") or []), default=0)
+    v = _patches.desired_or_latest(patch)
     return store.get_version(patch, v) if v else None
 
 

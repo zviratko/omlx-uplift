@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-import tempfile
+from contextlib import ExitStack
 
 from . import patches as _patches
 from .devsrc_carry import BuildResult
@@ -172,13 +172,8 @@ def _refresh_patch_sources(cfg: dict, res) -> dict:
     (an empty tree_root silently skipped every new catalog entry — user-machine
     live bug: `dev upgrade` never installed bench-force-tg)."""
     from . import devsrc as _ds
-    import tempfile
 
-    from . import patchsource
-    from . import patches as _patches_mod
-
-    summary = {"catalog": None, "drift": None}
-    store = _patches_mod.PatchStore()
+    store = _patches.PatchStore()
     keg_sp = _ds._vanilla_keg_site_packages() or ""
     if not keg_sp:
         # DEC-1 (2026-10-20): a machine may have NO vanilla keg — then the
@@ -201,19 +196,21 @@ def _refresh_patch_sources(cfg: dict, res) -> dict:
     # same bytes gated clean at the sync ref), and the box would only
     # converge one build after its base moved. The console path
     # (`patch curated --sync`) still gates the live tree.
-    tmp = None
-    base_wt = None
-    try:
-        tmp = tempfile.mkdtemp(prefix="uplift-drift-")
-        base_wt = _ds.detached_base_worktree(cfg, tmp)
-    except Exception as exc:                    # noqa: BLE001 — best-effort
-        _ds._log.info("pristine base worktree unavailable (%s) — catalog gate "
-                  "falls back to the live dev-src tree", exc)
-        if tmp:
-            import shutil
+    with ExitStack() as stack:
+        try:
+            base_wt = stack.enter_context(_ds.temporary_worktree(cfg, "uplift-drift-"))
+        except Exception as exc:                    # noqa: BLE001 — best-effort
+            _ds._log.info("pristine base worktree unavailable (%s) — catalog gate "
+                          "falls back to the live dev-src tree", exc)
+            base_wt = None
+        return _refresh_on_tree(cfg, res, store, keg_sp, base_wt)
 
-            shutil.rmtree(tmp, ignore_errors=True)
-            tmp = None
+
+def _refresh_on_tree(cfg, res, store, keg_sp, base_wt):
+    from . import devsrc as _ds
+    from . import patchsource
+
+    summary = {"catalog": None, "drift": None}
     try:
         from . import curated as _curated
 
@@ -314,16 +311,6 @@ def _refresh_patch_sources(cfg: dict, res) -> dict:
                 _ds._emit(res, "out", hint)
         except Exception as exc:                    # noqa: BLE001 — best-effort
             _ds._emit(res, "err", f"drift check skipped: {exc}")
-        finally:
-            if tmp:
-                import shutil
-
-                try:
-                    _ds._git(["worktree", "remove", "--force", tmp],
-                         cwd=_ds.src_path(cfg), check=False)
-                except _ds.DevsrcError:
-                    pass
-                shutil.rmtree(tmp, ignore_errors=True)
     return summary
 
 
@@ -889,14 +876,12 @@ def recheck_build_patches(build_patches: list[dict]) -> dict:
     failures: dict[str, str] = {}
     if not build_patches or not cfg.get("src_path"):
         return failures
-    path = _ds.src_path(cfg)
-    tmp = tempfile.mkdtemp(prefix="uplift-regate-")
-    try:
-        wt = _ds.detached_base_worktree(cfg, tmp)
-    except _ds.DevsrcError as exc:
-        _ds._log.warning("re-gate skipped (worktree at base failed): %s", exc)
-        return failures
-    try:
+    with ExitStack() as stack:
+        try:
+            wt = stack.enter_context(_ds.temporary_worktree(cfg, "uplift-regate-"))
+        except _ds.DevsrcError as exc:
+            _ds._log.warning("re-gate skipped (worktree at base failed): %s", exc)
+            return failures
         manifest = store.load()
         for p in build_patches:
             # gate against the tree as the NEXT patch will find it: base +
@@ -921,7 +906,4 @@ def recheck_build_patches(build_patches: list[dict]) -> dict:
                 pass
         if failures:
             store.save(manifest)
-    finally:
-        _ds._git(["worktree", "remove", "--force", tmp], cwd=path, check=False)
     return failures
-

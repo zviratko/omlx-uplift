@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import os
 import shutil
-import subprocess
 import tempfile
 
 from . import patches as _patches
@@ -24,7 +23,7 @@ def rebase_dir(store, pid: str) -> str:
 
 def _rebase_drop(path: str, wt: str) -> None:
     from . import devsrc as _ds
-    _ds._git(["worktree", "remove", "--force", wt], cwd=path, check=False)
+    _ds._remove_worktree(path, wt)
     shutil.rmtree(wt, ignore_errors=True)
     _ds._git(["worktree", "prune"], cwd=path, check=False)
     try:
@@ -114,7 +113,7 @@ def rebase_patch(store, pid: str, tree_root: str = "",
                     "is not fetched"}
         _rebase_drop(path, wt)
         os.makedirs(os.path.dirname(wt), exist_ok=True)
-        _ds._git(["worktree", "add", "--detach", "-q", wt, base], cwd=path)
+        _ds._add_worktree(path, wt, base)
         # a version that still applies strictly needs no new version:
         # storing one anyway is churn the next build would not need
         from . import diffapply
@@ -156,8 +155,8 @@ def rebase_patch(store, pid: str, tree_root: str = "",
             check=False).stdout.split():
         return {"ok": False, "stage": "conflict", "worktree": wt,
                 "base": base, "reason": "unresolved files remain"}
-    raw = subprocess.run(["git", "diff", "--cached", "--binary", base],
-                         cwd=wt, capture_output=True)
+    raw = _ds._git(["diff", "--cached", "--binary", base],
+                   cwd=wt, check=False, text=False)
     new = raw.stdout
     if raw.returncode != 0 or not new.strip():
         return {"ok": False, "worktree": wt, "reason": (

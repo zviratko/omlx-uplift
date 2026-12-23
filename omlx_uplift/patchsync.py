@@ -100,27 +100,17 @@ def _conflict_hint(plist, loser, keg, failed_paths, reverse=False):
     are named; without a match the caller keeps the original reason."""
     if not failed_paths:
         return ""
-    hits = []
-    for other in plist or []:
-        if other is loser or not other.get("enabled"):
-            continue
+    from .patch_conflicts import conflict_hint
+
+    def mounted_paths(other):
         for ver in other.get("versions", []):
             rec = _patches.keg_record(ver, keg)
-            if not rec or rec.get("status") != "applied":
-                continue
-            shared = sorted(failed_paths & {f.get("path")
-                                            for f in rec.get("files", [])})
-            if shared:
-                hits.append((other.get("id", "?"), shared))
-                break
-    if not hits:
-        return ""
-    hits = hits[:2]
-    who = ", ".join(f"'{pid}' ({', '.join(files[:2])})" for pid, files in hits)
-    verb = "reversed" if reverse else "applied"
-    return (f" — collides with enabled patch {who}, which {verb} there "
-            "first; keep only one enabled or set a lower Apply priority "
-            "in Manage")
+            if rec and rec.get("status") == "applied":
+                yield {f.get("path") for f in rec.get("files", [])}
+
+    peers = ((f"'{other.get('id', '?')}'", mounted_paths(other))
+             for other in plist or [] if other is not loser and other.get("enabled"))
+    return conflict_hint(failed_paths, peers, reverse=reverse)
 
 
 def _apply_patch(store, tree_root, keg, patch, version, deadline,
