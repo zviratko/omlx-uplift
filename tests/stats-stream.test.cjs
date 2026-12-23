@@ -419,7 +419,7 @@ test('applyTab: tab-change retunes the stats chain; Status entry refreshes stale
                              upSrc.indexOf("addEventListener('hashchange', applyTab)"));
     assert.match(body, /if \(tab !== appliedTab\) \{[\s\S]*?clearTimeout\(timer\);\s*pollStats\(\);\s*scheduleStats\(\);/,
         'any tab change: clear + immediate catch-up poll + reschedule');
-    assert.ok(body.indexOf('appliedTab') < body.indexOf("if (tab === 'usage')"),
+    assert.ok(body.indexOf('appliedTab') < body.indexOf('runSecondary(tab, sub)'),
         'the retune sits at the tab-switch core, next to resizeCharts');
     // STATUS-SPLIT (2026-10-25): 'status' became three views, so the chart
     // chain is bound to onBoard — the two BOARD views. The guard's intent is

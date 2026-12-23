@@ -76,26 +76,33 @@ window.Uplift._chartGlue = {
    stable, putModelSettings/postModelAction are hoisted above trackWrite. */
 window.Uplift._modelGlue = {
     get stats() { return stats; },
-    get SECRET_KEYS() { return window.Uplift.gsys.SECRET_KEYS; },
-    get gsDisplay() { return window.Uplift.gsys.gsDisplay; },
+    get SECRET_KEYS() { return window.UpliftGSpec.SECRET_KEYS; },
+    get gsDisplay() { return window.UpliftGSpec.gsDisplay; },
     get putModelSettings() { return putModelSettings; },
     get modelSettingsFields() { return modelSettingsFields; },
     get postModelAction() { return postModelAction; },
 };
-const MM = window.Uplift.modelmgr;
+
 
 /* PH2-1 stage 6: global-settings form lives in uplift_gsys.js. Helpers that
    must stay in uplift.js (boot sequence + gateway chip own them) late-bind
    through this glue; GW_LIVE is a mutable let -> getter. */
 window.Uplift._gsysGlue = {
+    syncClusterGate,
     get loadLocale() { return loadLocale; },
     get currentTab() { return currentTab; },
     get GW_LIVE() { return GW_LIVE; },
 };
-const GSY = window.Uplift.gsys;
 
+
+async function openInspector(id) {
+    try {
+        if (!window.Uplift.inspector) await D.loadScript('./uplift_inspector.js');
+        return await window.Uplift.inspector.open(id);
+    } catch (err) { D.toast(D.errText(err), 'error'); }
+}
 window.Uplift._reqGlue = {
-    get openInspector() { return window.Uplift.modelmgr.openInspector; },
+    openInspector,
     get renderReqFeed() { return window.Uplift.feed.renderReqFeed; },
     get reqFeedRows() { return S.reqFeedRows; },
 };
@@ -153,14 +160,12 @@ function runModelsOps(fnName) {
 window.Uplift._helperGlue = {
     get GW_LIVE() { return GW_LIVE; },
 };
-const HLP = window.Uplift.helper;
-const UUP = window.Uplift.usage;
+
 window.Uplift._usageGlue = {
     get setCounter() { return setCounter; },
     get fillSelect() { return fillSelect; },
     get currentTab() { return currentTab; },
     get renderRequestStats() { return renderRequestStats; },
-    get pollStats() { return pollStats; },   // UP-25: refresh after clear/purge
     get stats() { return stats; },
 };
 
@@ -294,7 +299,7 @@ const LOCALE_CACHE_KEY = 'omlx-uplift-locale-v1';
 async function loadLocale(lang) {
     const applyCatalog = (lg, strs) => {
         C.setLocale(lg, strs);
-        GSY.gsLocalize();
+        if (window.Uplift.gsys) window.Uplift.gsys.gsLocalize();
         applyI18n(document);
         // UP-5: JS-built labels the static applyI18n pass cannot reach.
         if (window.Uplift.usage) {
@@ -423,7 +428,88 @@ function rememberStatusView(sub) {
 function boardVisible() {
     return currentTab() === 'status' && currentSub('status') !== 'about';
 }
+function normalizeSettingsHash() {
+    const slug = window.UpliftGSpec.parseGsDeepLink(location.hash);
+    if (slug && /^#settings-/i.test(location.hash)) {
+        // classic anchor shape -> uplift route, without firing hashchange
+        try {
+            history.replaceState(null, '', location.pathname + location.search +
+                '#settings/' + slug);
+        } catch (_) {}
+    }
+    return slug;
+}
+// Classic shows the Cluster tab only while distributed_inference_active;
+// same gate here, refreshed from any global-settings GET (and at boot).
+function syncClusterGate(gs) {
+    const active = !!(gs && gs.server && gs.server.distributed_inference_active);
+    const nav = $('nav-cluster');
+    if (nav) nav.hidden = !active;
+    if (!active && currentTab() === 'cluster') location.hash = '#status';
+}
+async function gateClusterFromServer() {
+    try { syncClusterGate(await fetchJson(`${API}/admin/api/global-settings`)); }
+    catch (_) { /* dormant by default; the settings poll retries */ }
+}
+
+// Paint the route synchronously. A slow first download may finish after
+// navigation (including away and back); only the latest entry may render.
+let routeEpoch = 0, usageReady = false;
+async function runSecondary(tab, sub) {
+    const epoch = ++routeEpoch;
+    const here = () => epoch === routeEpoch && currentTab() === tab && currentSub(tab) === sub;
+    const U = window.Uplift;
+    if (tab === 'status' && sub === 'about') {
+        if (!U.about) await D.loadScript('./uplift_about.js');
+        if (here()) U.about.render();
+    }
+    if (tab === 'usage' || tab === 'logs') {
+        if (!U.usage) await D.loadScript('./uplift_usage.js');
+        if (!here()) return;
+        if (!usageReady) { U.usage.initUsageRange(); usageReady = true; }
+        if (tab === 'usage') U.usage.pollUsage();
+        else { U.usage.pollLogs(); U.usage.refreshLogsNotice(); }
+    }
+    if (tab !== 'models' && tab !== 'settings') return;
+    // Both editors consume these. domkit shares pending requests and
+    // evicts failed loads, so leaving and re-entering retries safely.
+    const shared = [D.loadScript('./uplift_dirty.js'), D.loadScript('./uplift_widgets.js')];
+    if (tab === 'settings') {
+        await Promise.all(shared);
+        if (!here()) return;
+        if (!U.gsys) await D.loadScript('./uplift_gsys.js');
+        if (!here()) return;
+        U.gsys.gsLocalize();
+        U.gsys.pollGlobalSettings(); U.gsys.pollEnvTunables();
+        if (sub === 'patches') runPatches();
+        return;
+    }
+    // Table captures chips/templates and the facade binds template inputs.
+    await Promise.all([...shared, D.loadScript('./modelspec.js'),
+        D.loadScript('./uplift_mmchips.js'), D.loadScript('./uplift_mmtemplates.js')]);
+    if (!here()) return;
+    await Promise.all([D.loadScript('./uplift_mmtable.js'), D.loadScript('./uplift_modelmgr.js')]);
+    if (!here()) return;
+    const MM = U.modelmgr;
+    MM.render(true);   // POLL-BATCH: entry = full fresh side-loads
+    if (sub === 'manager') MM.renderTemplates();
+    if (sub === 'downloader') runDownloader();
+    if (sub === 'quantizer') runModelsOps('renderQuantizer');
+    if (sub === 'uploader') runModelsOps('renderUploader');
+    if (sub === 'helper') {
+        if (!U.helper) await D.loadScript('./uplift_helper.js');
+        if (here()) U.helper.renderHelperModels();
+    }
+    if (sub === 'voices') {
+        await Promise.all([
+            U.speechio ? Promise.resolve() : D.loadScript('./uplift_speechio.js'),
+            U.voices ? Promise.resolve() : D.loadScript('./uplift_voices.js'),
+        ]);
+        if (here()) U.voices.renderVoices();
+    }
+}
 function applyTab() {
+    normalizeSettingsHash();
     // classic parity: Cluster exists only while distributed inference is
     // active; deep-links/shortcuts to a dormant Cluster fall back to
     // Status and rewrite the stale hash before anything reads it.
@@ -487,10 +573,6 @@ function applyTab() {
         rememberStatusView(sub);
         applyStatusBoard(sub);
     }
-    if (tab === 'status' && sub === 'about') {
-        const AB = window.Uplift.about;      // uplift_about.js (self-contained)
-        if (AB) AB.render();
-    }
     // navigation (deep link, keyboard, submenu item) closes any open menu
     for (const [, m] of DD_PAIRS) $(m).hidden = true;
     requestAnimationFrame(CH.resizeCharts);   // charts may have become visible
@@ -516,29 +598,7 @@ function applyTab() {
         if (CH.refreshSysPct) CH.refreshSysPct();
         CH.probeGatedCards();
     }
-    if (tab === 'usage') UUP.pollUsage();
-    if (tab === 'logs') { UUP.pollLogs(); UUP.refreshLogsNotice(); }
-    if (tab === 'models') {
-        MM.render(true);   // POLL-BATCH: entry = full fresh side-loads;
-                           // the 8 s tick while staying here stays soft
-        if (sub === 'downloader') runDownloader();
-        if (sub === 'quantizer') runModelsOps('renderQuantizer');
-        if (sub === 'uploader') runModelsOps('renderUploader');
-        if (sub === 'helper') HLP.renderHelperModels();
-        if (sub === 'voices') {
-            const runVoices = () => window.Uplift.voices.renderVoices();
-            if (window.Uplift.speechio && window.Uplift.voices) runVoices();
-            else Promise.all([
-                window.Uplift.speechio ? Promise.resolve() : D.loadScript('./uplift_speechio.js'),
-                window.Uplift.voices ? Promise.resolve() : D.loadScript('./uplift_voices.js'),
-            ]).then(runVoices);
-        }
-        if (sub === 'manager') MM.renderTemplates();
-    }
-    if (tab === 'settings') {
-        GSY.pollGlobalSettings(); GSY.pollEnvTunables();
-        if (sub === 'patches') runPatches();
-    }
+    runSecondary(tab, sub).catch(err => D.toast(D.errText(err), 'error'));
     if (tab === 'bench' || tab === 'chat' || tab === 'cluster') showEmbedPage(tab, sub);
     // NAT-6: keep the URL's classic leg + the embed-card badges honest for
     // the effective mode (the bench/chat native shell was already mounted
@@ -2889,7 +2949,7 @@ function ifSlot(model, rid) {
     abort.style.display = 'none';
     if (rid !== 'rank0') {
         abort.onclick = (e) => { e.stopPropagation(); ifAbort(rid, sl); };
-        row.onclick = () => MM.openInspector(rid);   // item 6: line -> INSPECT
+        row.onclick = () => openInspector(rid);   // item 6: line -> INSPECT
         row.title = C.t('uplift.req.inspect_title');
     }
     row.append(badge, pbar, meta, chip, idEl, abort);
@@ -3518,32 +3578,13 @@ async function pollGatewayInfo() {
 
 /* ---- request lifecycle feed: extracted to uplift_feed.js (PH2-1 stage 7). ---- */
 
-/* ---- model manager + editor + inspector (Models tab): extracted to
-   uplift_modelmgr.js (PH2-1 stage 5); window.Uplift.modelmgr aliases below. ---- */
-/* ---- usage + logs tabs: extracted to uplift_usage.js (PH2-1 stage 3);
-   window.Uplift.usage aliases live at the top. ---- */
-
-/* ---- global settings (Settings tab form + env tunables + cluster gate):
-   extracted to uplift_gsys.js (PH2-1 stage 6); window.Uplift.gsys alias
-   lives at the top with the other glue. ---- */
-/* ---- task-row helpers + HF downloader page: extracted to
-   uplift_downloader.js (PH2-1 stage 9a); window.Uplift.downloader alias
-   lives at the top with the other glue. ---- */
-
-/* ---- oQ quantizer + uploader pages: extracted to uplift_modelsops.js
-   (PH2-1 stage 9b); window.Uplift.modelsops alias lives at the top. ---- */
-
-/* ---- helper models page + prune dialog: extracted to uplift_helper.js
-   (PH2-1 stage 9c); window.Uplift.helper alias lives at the top. ---- */
-
-/* ---------------- boot: moved verbatim to uplift_boot.js (PH2-1 stage 8),
-   loaded after this file; internals reach it through _bootGlue below. ---- */
+/* Secondary tab modules load on demand in runSecondary above. */
 /* PH2-1 stage 8: boot sequence (uplift_boot.js, loaded last) needs these
    hoisted internals + the tab readers. Function declarations — stable. */
 window.Uplift._bootGlue = {
     fetchJson, applyPrefs, loadLocale, applyTab, restartPolling,
     pollStats, pollGatewayInfo, currentTab, currentSub, boardVisible, loadSkins,
-    renderSkinsMenu, paintRateTiles,
+    renderSkinsMenu, paintRateTiles, gateClusterFromServer,
     renderTasks: function () {
         return window.Uplift.downloader
             ? window.Uplift.downloader.renderTasks.apply(null, arguments)

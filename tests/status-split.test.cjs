@@ -139,7 +139,8 @@ test('nav: Status is a dropdown with three rows and About is a page card', () =>
         assert.ok(html.includes(`"${id}"`), `moved markup lost #${id}`);
     for (const id of ['about-software', 'about-host', 'about-credits'])
         assert.ok(html.includes(`"${id}"`), `About lost #${id}`);
-    assert.match(html, /<script src="\.\/uplift_about\.js"><\/script>/);
+    assert.doesNotMatch(html, /<script src="\.\/uplift_about\.js"><\/script>/);
+    assert.ok(upSrc.includes("D.loadScript('./uplift_about.js')"));
 });
 
 test('applyTab keeps the board and Customize off About, and remembers the view', () => {

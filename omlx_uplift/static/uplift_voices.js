@@ -20,7 +20,8 @@ const VAPI = S.API + '/uplift/api';   // uplift mount (patcher precedent):
 // S.API alone would hit /admin/api where the VANILLA routes win, and vanilla
 // has no /voices — the router is registered on both mounts, the explicit
 // /uplift/api leg is the only one that reaches our handlers.
-const MM = window.Uplift.modelmgr;
+// Chat can load voices before the Models facade exists.
+const MM = { get adminModels() { return window.Uplift.modelmgr?.adminModels || S.adminModels; } };
 
 const AUDIO_EXTS = ['wav', 'mp3', 'flac'];   // server whitelist (no ffmpeg)
 const MAX_BYTES = 14 * 1024 * 1024;          // server cap, mirrored as a hint

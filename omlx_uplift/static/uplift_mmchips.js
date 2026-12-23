@@ -1,10 +1,5 @@
-/* SPLIT-2 stage 2 (uplift_modelmgr.js split): cockpit row controls —
-   lamp/rocker tap handler, clipboard fallback, alias-tree lines and row
-   chips, profile fold/align machinery, and the two DELETE ops. Self-
-   contained except two late-bound calls back into the modelmgr facade
-   (MMF getters resolve at click time, long after load). Loads after
-   uplift_charts.js (CH for the resize handler) and BEFORE
-   uplift_modelmgr.js. Exports window.Uplift.mmChips. */
+/* Model row controls, profile chips, folding and alignment. Loaded before
+   the table and facade; MMF getters resolve at interaction time. */
 (function () {
 'use strict';
 const C = window.UpliftCore;
@@ -12,7 +7,6 @@ const D = window.UpliftDom;
 const $ = D.$;
 const S = window.Uplift.state;
 const API = S.API;
-const CH = window.Uplift.charts;
 const MM_GLUE = { toast: D.toast, fetchJson: D.fetchJson, cell: D.cell };
 /* Late-bound facade: uplift_modelmgr.js defines window.Uplift.modelmgr
    AFTER this file loads; every MMF read happens at user-interaction time. */
@@ -136,7 +130,7 @@ function foldAll() {
         scheduleFold(h);
     }
 }
-window.addEventListener('resize', () => { foldAll(); scheduleAlign(); CH.renderCardTsRows(); });
+window.addEventListener('resize', () => { foldAll(); scheduleAlign(); });
 
 // ---------------------------------------------------------------------------
 // Profile-line column alignment: the diff chips of a profile/alias line must

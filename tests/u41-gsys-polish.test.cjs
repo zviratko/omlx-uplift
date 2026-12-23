@@ -234,9 +234,11 @@ test('blank-vs-0 cache semantics are aligned DELIBERATELY and documented', () =>
     assert.ok(gsys.includes("g === 0 ? '0' : `${g}GB`"));
 });
 test('deep-link boot normalizes BEFORE uplift.js applyTab and follows later ones', () => {
-    assert.match(gsys, /const gsDeepBoot = gsDeepNormalize\(\);/);
-    assert.match(gsys, /addEventListener\('hashchange', \(\) => \{\n    try \{ gsDeepApply\(gsDeepNormalize\(\)\); \} catch \(_\) \{\}/);
-    assert.match(gsys, /'#settings\/' \+ slug/);            // replaceState form
+    const shell = fs.readFileSync(path.join(STATIC_DIR, 'uplift.js'), 'utf8');
+    assert.match(shell, /function applyTab\(\) \{\s*normalizeSettingsHash\(\);/);
+    assert.match(shell, /'#settings\/' \+ slug/);
+    assert.match(gsys, /const gsDeepBoot = window\.UpliftGSpec\.parseGsDeepLink\(location.hash\);/);
+    assert.match(gsys, /addEventListener\('hashchange',[\s\S]*?gsDeepApply\(window\.UpliftGSpec\.parseGsDeepLink\(location.hash\)\)/);
 });
 test('Advanced is collapsed by default in ALL view and opens on entry', () => {
     assert.match(gsys, /const collapsed = gsTab === 'all' && !gsAdvOpen\(\);/);

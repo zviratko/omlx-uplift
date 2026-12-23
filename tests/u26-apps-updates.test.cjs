@@ -179,18 +179,19 @@ test('helper fetches the command inputs from the classic endpoints', () => {
     // claude_code section is kept alongside integrations (not dropped)
     assert.match(helper, /ccSec = gs\.claude_code \|\| \{\}/);
 });
+const nudge = boot.slice(boot.indexOf('function upUpdateCheck()'), boot.indexOf('/* UP-25'));
 test('update nudge: hourly recheck, release link, separate from the build chip', () => {
-    assert.match(helper, /HG\.fetchJson\(`\$\{API\}\/admin\/api\/update-check`\)/);
-    assert.match(helper, /setInterval\(upUpdateCheck, 3600000\)/);   // classic 1178
-    assert.ok(helper.includes("C.tf('navbar.update_available'"));
-    assert.match(helper, /chip\.href = n\.url/);
-    assert.match(helper, /chip\.hidden = true/);       // silent on no-update/error
+    assert.match(nudge, /fetchJson\(`\$\{API\}\/admin\/api\/update-check`\)/);
+    assert.match(nudge, /setInterval\(upUpdateCheck, 3600000\)/);   // classic 1178
+    assert.ok(nudge.includes("C.tf('navbar.update_available'"));
+    assert.match(nudge, /chip\.href = n\.url/);
+    assert.match(nudge, /chip\.hidden = true/);       // silent on no-update/error
     // LANE GATE (owner 2026-11-22): the nudge must NOT self-start at script
     // load - boot arms it only when identity proves a non-dev board, because
     // a dev-lane box builds uplift-dev and cannot pull a vanilla release.
-    assert.match(helper, /function upUpdateArm\(devLane\) \{/);
-    assert.match(helper, /if \(upArmed \|\| devLane\) return;/);
-    assert.match(helper, /window\.Uplift\.helper = \{ renderHelperModels, INTEG_PREFIXED, upUpdateArm \}/);
+    assert.match(nudge, /function upUpdateArm\(devLane\) \{/);
+    assert.match(nudge, /if \(upArmed \|\| devLane\) return;/);
+    assert.ok(!helper.includes('upUpdateArm'));
     assert.match(boot, /upUpdateArm\(!!\(d && d\.dev\)\)/);
     assert.match(boot, /upUpdateArm\(false\)/);        // identity unreadable: vanilla behavior
     // the ::before arrow is a CSS escape - one backslash; the double-escaped
@@ -198,13 +199,13 @@ test('update nudge: hourly recheck, release link, separate from the build chip',
     assert.match(css, /content: "\\2191";/);
     assert.ok(!/content: "\\\\2191"/.test(css), 'no double-escaped arrow');
     // own-build chip (uplift_boot.js #logo-build) is NOT touched here
-    assert.ok(!/getElementById\(['"]logo-build|'logo-build'\)/.test(helper),
+    assert.ok(!/getElementById\(['"]logo-build|'logo-build'\)/.test(nudge),
         'dev-keg flag stays separate');
     // kit fetchJson, not a bare fetch — the raw-fetch gate does not apply
-    assert.ok(!/(^|[^.\w])fetch\(/.test(helper), 'no raw fetch() in helper');
+    assert.ok(!/(^|[^.\w])fetch\(/.test(nudge), 'no raw fetch() in nudge');
 });
 test('nudge anchors into the header chips and survives a missing header', () => {
-    assert.match(helper, /document\.getElementById\('chip-uptime'\)/);
-    assert.match(helper, /if \(!host\) return;   \/\/ no header chips/);
-    assert.match(helper, /insertAdjacentElement\('afterend', chip\)/);
+    assert.match(nudge, /document\.getElementById\('chip-uptime'\)/);
+    assert.match(nudge, /if \(!host\) return;   \/\/ no header chips/);
+    assert.match(nudge, /insertAdjacentElement\('afterend', chip\)/);
 });

@@ -1,15 +1,6 @@
-/* Uplift BOOT SEQUENCE (PH2-1 stage 8 extraction from uplift.js): the tail
-   that used to close uplift.js's IIFE, byte-identical in order — device
-   chip, visibility kick, prefs/locale, chart init + ResizeObservers,
-   applyTab, pollers, metric cards, module inits, interval registry.
-   Loads LAST: uplift.js's IIFE has fully executed by then, so every
-   hoisted internal (pollStats, applyTab, restartPolling, renderTasks,
-   applyPrefs, loadLocale, currentTab/currentSub) is alive in
-   window.Uplift._bootGlue (FE-1: fetchJson there resolves through
-   window.UpliftDom, the single implementation), and every module alias (CH/MM/GSY/UUP/FE/PT)
-   resolves. Sequencing note kept from the original: metric cards are
-   generated BEFORE grid init runs (applyTab defers ensureUpliftGrid via
-   requestAnimationFrame) so the board places them like static blocks. */
+/* Uplift boot sequence. Loads last, after uplift.js exposes _bootGlue.
+   Secondary tabs may not be loaded yet. Generate the metric cards before
+   grid init (applyTab defers it via requestAnimationFrame). */
 (function () {
 'use strict';
 const C = window.UpliftCore;
@@ -17,15 +8,13 @@ const D = window.UpliftDom;
 const $ = D.$;
 const API = window.Uplift.state.API;
 const CH = window.Uplift.charts;
-const MM = window.Uplift.modelmgr;
-const GSY = window.Uplift.gsys;
-const UUP = window.Uplift.usage;
+
 const FE = window.Uplift.feed;
 const LF = window.Uplift.livefeed;   // FAST-1 live display feed
 const layout = window.Uplift.state.layout;
 const { fetchJson, applyPrefs, loadLocale, applyTab, restartPolling,
         pollStats, pollGatewayInfo, renderTasks, loadSkins, renderSkinsMenu,
-        currentTab, currentSub, boardVisible, paintRateTiles } = window.Uplift._bootGlue;
+        currentTab, currentSub, boardVisible, paintRateTiles, gateClusterFromServer } = window.Uplift._bootGlue;
 /* Open the live stream FIRST: the browser holds ~6 connections per origin
    over HTTP/1.1 and boot fires ~20 fetches; issued last, the stream (and
    with it the first live points and stats) queued behind all of them.
@@ -44,13 +33,104 @@ fetchJson(`${API}/admin/api/device-info`).then(d => {
     $('chip-device').textContent = `${d.chip_name}${d.chip_variant === 'Max' ? ' Max' : ''} · ${d.memory_gb} GiB · ${d.gpu_cores}c`;   // i18n-exempt: hardware readout
     $('chip-device').classList.add('state-ok');
 }).catch(() => {});
+/* UP-26(3): new-omlx-release nudge. Classic checks GET
+   /admin/api/update-check at boot + hourly (dashboard.js:1163 checkForUpdate,
+   1177 startUpdateCheckTimer) and badges the version link in _navbar.html
+   (green dot + navbar.update_available tooltip + release_url href).
+   Uplift's own build chip (#logo-build, uplift_boot.js) reports THIS
+   deployment's build and stays untouched — the upstream release feed is a
+   deliberately separate signal (card: do not conflate with the dev-keg
+   auto-rebuild flag). Rendered next to the header status chips; hidden on
+   any error (older server without the route, network, no update). */
+function upUpdateCheck() {
+    const anchor = document.getElementById('chip-uptime');
+    const host = anchor && anchor.parentElement;
+    if (!host) return;   // no header chips (frame/embed): nothing to badge
+    let chip = document.getElementById('up-update-chip');
+    if (!chip) {
+        chip = document.createElement('a');
+        chip.id = 'up-update-chip';
+        chip.className = 'chip up-update-chip';
+        chip.target = '_blank';
+        chip.rel = 'noopener noreferrer';
+        chip.hidden = true;
+        // PERF-1: the profile dropdown owns the slot right of uptime
+        const after = document.getElementById('dd-perf') || anchor;
+        after.insertAdjacentElement('afterend', chip);
+    }
+    fetchJson(`${API}/admin/api/update-check`).then(d => {
+        // classic fetches with no referrer and silently ignores failures
+        // (dashboard.js:1172); updateNudge maps the payload honestly
+        const n = window.UpliftGSpec.updateNudge(d);
+        if (!n) { chip.hidden = true; return; }
+        const txt = C.tf('navbar.update_available',
+            'Update available: v{version}').replace('{version}', n.version);
+        chip.textContent = txt;
+        chip.title = txt + ' \u2014 ' + n.url;
+        chip.href = n.url;
+        chip.hidden = false;
+    }).catch(() => { chip.hidden = true; });
+}
+/* Lane gate (owner 2026-11-22): a dev-lane board builds omlx from our
+   uplift-dev branch - a vanilla release feed is not actionable there, and
+   checking for one is noise. uplift_boot.js arms this ONLY after
+   /admin/api/identity says the board is not DEV; uplift's own commits ride
+   the nightly sync, not a header chip. */
+let upArmed = false;
+function upUpdateArm(devLane) {
+    if (upArmed || devLane) return;
+    upArmed = true;
+    try {
+        upUpdateCheck();
+        setInterval(upUpdateCheck, 3600000);   // classic's hourly recheck
+    } catch (_) { /* nudge is decoration; never break boot */ }
+}
+
+
+/* UP-25 (classic parity): confirm-gated clear buttons — session/all-time
+   usage stats (dashboard.js:4546-4566) and the hot/SSD cache purges
+   (:4568-4590). Labels + confirms reuse classic's own catalog keys.
+   Built in JS so no new uplift locale keys are minted. */
+(function () {
+    const mk = (host, label, title, confirmKey, confirmDef, url) => {
+        if (!host) return;
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'se-btn act'; b.textContent = label;
+        b.title = title;
+        b.onclick = () => {
+            if (!window.confirm(C.tf(confirmKey, confirmDef))) return;
+            D.postJson(`${API}/admin/api/` + url, {})
+             .catch(e => D.toast(D.errText(e), 'error'))
+             .then(() => { try { pollStats(); } catch (_) {} });
+        };
+        host.append(b);
+    };
+    const ua = $('usage-actions'), ca = $('cache-actions');
+    mk(ua, C.tf('status.clear', 'Clear'),
+       C.tf('status.clear_tooltip', 'Clear session metrics'),
+       'status.clear_confirm', 'Are you sure?', 'stats/clear');
+    mk(ua, C.tf('status.clear_alltime', 'Clear'),
+       C.tf('status.clear_alltime_tooltip', 'Clear all-time metrics'),
+       'status.clear_confirm', 'Are you sure?', 'stats/clear-alltime');
+    mk(ca, 'SSD purge',
+       C.tf('status.clear_ssd_cache_tooltip', 'Delete all SSD cache'),
+       'status.clear_ssd_cache_confirm', 'Delete all SSD cache?',
+       'ssd-cache/clear');
+    mk(ca, 'Hot purge',
+       C.tf('status.runtime_cache.clear_memory_tooltip', 'Clear memory cache'),
+       'status.runtime_cache.clear_memory_confirm', 'Clear memory cache?',
+       'hot-cache/clear');
+})();
+
+window.addEventListener('resize', () => CH.renderCardTsRows());
+
 /* U10: header shows which keg is serving. Identity comes from the server
    (GET identity) — never inferred from files on disk, which exist even when
    the other keg answers. 'DEV' is brand text (like 'Uplift'): untranslated,
    colour via --dev-accent so skins can restyle it. */
 fetchJson(`${API}/admin/api/identity`).then(d => {
     // the release nudge only makes sense where a release can be pulled in
-    if (window.Uplift.helper) window.Uplift.helper.upUpdateArm(!!(d && d.dev));
+    upUpdateArm(!!(d && d.dev));
     if (!d || !d.dev) return;
     const f = $('logo-flavor');
     f.textContent = 'DEV';
@@ -60,7 +140,7 @@ fetchJson(`${API}/admin/api/identity`).then(d => {
     renderDevBuild();
 }).catch(() => {
     // identity unreadable: no lane proof - keep the vanilla behavior
-    if (window.Uplift.helper) window.Uplift.helper.upUpdateArm(false);
+    upUpdateArm(false);
 });
 /* BUILD-1: superscript on the DEV wordmark — line 1: the omlx base commit +
    version the built keg tracks; line 2: the enabled build-scope patch ids.
@@ -168,8 +248,8 @@ document.addEventListener('visibilitychange', () => {
     CH.redrawCharts();
     CH.drawAllMetricCharts();
     pollStats(); pollGatewayInfo();
-    if (currentTab() === 'usage') UUP.pollUsage();
-    if (currentTab() === 'logs') UUP.pollLogs();
+    if (currentTab() === 'usage') window.Uplift.usage?.pollUsage();
+    if (currentTab() === 'logs') window.Uplift.usage?.pollLogs();
     // task-list poll chains self-terminate while hidden; kick the current one again
     const TASK_HOSTS = { downloader: ['dl-tasks', 'hf'], quantizer: ['qz-tasks', 'oq'], uploader: ['up-tasks', 'upload'] };
     if (currentTab() === 'models') {
@@ -194,7 +274,7 @@ new ResizeObserver(CH.resizeCharts).observe($('grid'));
 for (const id of ['chart-tps', 'chart-mem', 'chart-usage'])
     if ($(id)) new ResizeObserver(CH.resizeCharts).observe($(id));
 applyTab();
-GSY.gateClusterFromServer();
+gateClusterFromServer();
 restartPolling();
 pollGatewayInfo();
 CH.loadChartHistory();
@@ -252,10 +332,6 @@ CH.drawAllMetricCharts();
 // Tab entry redraws immediately (uplift.js applyTab).
 // CARD-IDLE: idle path (true) - off-screen and unchanged cards are skipped.
 setInterval(() => { if (!document.hidden && boardVisible()) CH.drawAllMetricCharts(true); }, 60_000);
-UUP.initUsageRange();   // seeds the range select now that glue helpers exist
-// Usage and Logs load on tab entry (applyTab); at boot only when shown.
-if (currentTab() === 'usage') UUP.pollUsage();
-if (currentTab() === 'logs') UUP.pollLogs();
 FE.connectEventStream();
 /* FAST-1: live display feed (2 Hz SSE, memory-only server side). HANG-1:
    the boot connects are focus-gated INSIDE connect() — a tab opened in the
@@ -303,6 +379,6 @@ setInterval(() => FE.feedWatchdog(), 5000);  // FEED-1 / ACT-SLEEP-1
    WRITE path (they all call render(true)); the consumer audit still
    holds (every S.adminModels reader renders on Models). No background
    timer here anymore. */
-setInterval(() => { if (!document.hidden && currentTab() === 'usage') UUP.pollUsage(); }, 15000);
-setInterval(() => { if (!document.hidden && currentTab() === 'logs' && UUP.logsFollow) UUP.pollLogs(); }, 5000);
+setInterval(() => { if (!document.hidden && currentTab() === 'usage') window.Uplift.usage?.pollUsage(); }, 15000);
+setInterval(() => { if (!document.hidden && currentTab() === 'logs' && window.Uplift.usage?.logsFollow) window.Uplift.usage?.pollLogs(); }, 5000);
 })();

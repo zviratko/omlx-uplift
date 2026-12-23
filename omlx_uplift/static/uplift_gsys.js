@@ -1,13 +1,6 @@
-/* Uplift GLOBAL SETTINGS (PH2-1 stage 6 extraction from uplift.js): Settings
-   tab server form — GS_LABELS/GS_MAP schema mirror, dirty queue, save +
-   restart flow, env tunables, cluster gate sync, secret masking. Plain
-   script; loads AFTER uplift_state.js and BEFORE uplift.js, which
-   late-binds shared helpers (toast/fetchJson/postJson/cell/emptyMsg/
-   loadLocale/currentTab and the mutable GW_LIVE flag) through
-   window.Uplift._gsysGlue — resolved at call time, never at load time.
-   gsSavedAt is a shared state cell (S) — updateModeLabels in uplift.js
-   reads it. Exports window.Uplift.gsys; applyTab, loadLocale, boot and
-   uplift.js's _modelGlue (SECRET_KEYS/gsDisplay) consume it. */
+/* Settings form, dirty queue, save/restart, env tunables and cluster gate.
+   Loaded on Settings entry after dirty/widgets. The shell owns routing;
+   shared editor display and secret masking rules live in UpliftGSpec. */
 (function () {
 'use strict';
 const C = window.UpliftCore;
@@ -315,13 +308,7 @@ function gsValFlat(flat) {
         return ENV_VALUES[flat] !== undefined ? ENV_VALUES[flat] : undefined;
     return GS._shadow ? GS._shadow[flat] : undefined;
 }
-function gsDisplay(v) {
-    if (v === null || v === undefined || v === '') return '(unset)';
-    return String(Array.isArray(v) ? v.join(',') : v);
-}
-/* fields whose values are secrets: diff chips and the CHANGES list say
-   CHANGED instead of printing the value (API key stays masked everywhere) */
-const SECRET_KEYS = new Set(['api_key', 'cloud_token', 'hf_token']);
+const { gsDisplay, SECRET_KEYS } = window.UpliftGSpec;
 /* FE-4: dirty marking + row visuals come from uplift_dirty.js (shared with
    the model editor); gsDirty stays the payload map the save path reads. */
 function markFieldDirty(flat, val) {
@@ -1020,32 +1007,15 @@ function gsDeepApply(slug) {
         if (GS) renderGlobalSettings();
     }
 }
-function gsDeepNormalize() {
-    const slug = window.UpliftGSpec.parseGsDeepLink(location.hash);
-    if (slug && /^#settings-/i.test(location.hash)) {
-        // classic anchor shape -> uplift route, without firing hashchange
-        try {
-            history.replaceState(null, '', location.pathname + location.search +
-                '#settings/' + slug);
-        } catch (_) {}
-    }
-    return slug;
-}
-// boot: normalize + apply a link present BEFORE the first render. Kept
-// GS_SPEC-free on purpose (this runs while the module is still evaluating
-// — gsSpecSlugs() would hit the const TDZ): an unknown slug is sanitized
-// later by gsTabValid() inside renderGlobalSettings, and GS is null here
-// so nothing re-renders yet. The hashchange listener is registered at
-// eval time = BEFORE uplift.js's hashchange->applyTab, which is what the
-// normalization above depends on.
-const gsDeepBoot = gsDeepNormalize();
+// The shell normalizes classic anchors before routing, including first load.
+const gsDeepBoot = window.UpliftGSpec.parseGsDeepLink(location.hash);
 if (gsDeepBoot) {
     if (gsDeepBoot === 'advanced') gsAdvSetOpen(true);
     gsTab = gsDeepBoot;
     try { localStorage.setItem(GS_TAB_LS, gsDeepBoot); } catch (_) {}
 }
 addEventListener('hashchange', () => {
-    try { gsDeepApply(gsDeepNormalize()); } catch (_) {}
+    try { gsDeepApply(window.UpliftGSpec.parseGsDeepLink(location.hash)); } catch (_) {}
 });
 // classic settingsCopyAnchor (dashboard.js:1125): copy origin+path+#settings-x
 function gsCopySectionLink(btn, slug) {
@@ -1475,21 +1445,8 @@ async function pollGlobalSettings() {
     }
     GS = d;   // gateway already overlaid the shadow; resave accumulates
     if (!Object.keys(gsDirty).length) GS_ORIG = JSON.parse(JSON.stringify(d));
-    syncClusterGate(d);
+    window.Uplift._gsysGlue.syncClusterGate(d);
     renderGlobalSettings();
-}
-
-// Classic shows the Cluster tab only while distributed_inference_active;
-// same gate here, refreshed from any global-settings GET (and at boot).
-function syncClusterGate(gs) {
-    const active = !!(gs && gs.server && gs.server.distributed_inference_active);
-    const nav = $('nav-cluster');
-    if (nav) nav.hidden = !active;
-    if (!active && GLUE.currentTab() === 'cluster') location.hash = '#status';
-}
-async function gateClusterFromServer() {
-    try { syncClusterGate(await GLUE.fetchJson(`${API}/admin/api/global-settings`)); }
-    catch (_) { /* dormant by default; the settings poll retries */ }
 }
 
 // ---------------------------------------------------------------------------
@@ -2993,6 +2950,6 @@ function gsLayoutColumns(forced) {
 window.Uplift = window.Uplift || {};
 window.Uplift.gsys = {
     gsLocalize, gsDisplay, SECRET_KEYS,
-    pollGlobalSettings, pollEnvTunables, gateClusterFromServer,
+    pollGlobalSettings, pollEnvTunables,
 };
 })();
