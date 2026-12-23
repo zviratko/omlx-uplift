@@ -6,7 +6,7 @@ from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from .. import say_engine
-from .base import page_router
+from .base import page_router, read_json_object
 
 _STD_METHODS = ("POST",)
 
@@ -25,11 +25,7 @@ def _openai_err(status, message):
 async def _std_body(request: Request) -> dict:
     ctype = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
     if ctype == "application/json":
-        try:
-            b = await request.json()
-        except ValueError:
-            raise HTTPException(status_code=400, detail="invalid JSON body")
-        return b if isinstance(b, dict) else {}
+        return await read_json_object(request)
     form = await request.form()          # urlencoded AND multipart
     out = {}
     for k in form.keys():
@@ -48,9 +44,9 @@ async def speech_std(request: Request):
     from . import voices as _v
     try:
         await _v._infer_auth(request)
+        body = await _std_body(request)
     except HTTPException as e:
         return _openai_err(e.status_code, str(e.detail))
-    body = await _std_body(request)
     text = str(body.get("input") or body.get("text") or "")
     if not text.strip():
         # vanilla's own create_speech answers 400 for empty input — mirror it

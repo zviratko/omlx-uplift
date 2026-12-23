@@ -11,7 +11,9 @@ import os
 from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel
 
-from .base import api_router, require_admin, engine_pool, settings_manager
+from .base import (
+    api_router, engine_pool, read_json_object, require_admin, settings_manager,
+)
 
 
 def _require_settings_manager():
@@ -109,11 +111,9 @@ async def put_deferred_settings_route(model_id: str, request: Request,
                                       is_admin: bool = Depends(require_admin)):
     from ..store import get_store
 
-    try:
-        body = await request.json()
-    except Exception:
-        raise HTTPException(status_code=400, detail="invalid JSON body")
-    settings = body.get("settings") if isinstance(body, dict) else None
+    body = await read_json_object(request, allow_null=False,
+                                  object_detail="settings object expected")
+    settings = body.get("settings")
     if not isinstance(settings, dict):
         raise HTTPException(status_code=400, detail="settings object expected")
     await asyncio.to_thread(get_store().set_deferred_settings, model_id, settings)
@@ -185,13 +185,9 @@ async def upsert_model_settings(
     for a model that is not loaded, and none is claimed.
     """
     mgr = _require_settings_manager()
+    body = await read_json_object(request, allow_null=False,
+                                  object_detail="settings object expected")
     from omlx.model_settings import ModelSettings
-    try:
-        body = await request.json()
-    except Exception:
-        raise HTTPException(status_code=400, detail="invalid JSON body")
-    if not isinstance(body, dict):
-        raise HTTPException(status_code=400, detail="settings object expected")
     merged = mgr.get_settings(model_id).to_dict()
     # to_dict strips None; an explicit null here means "back to default"
     merged.update(body)
@@ -217,14 +213,16 @@ async def upsert_model_profile(
     base model to be on disk (missing-model editing). Update replaces the
     settings wholesale — same contract as the classic PUT."""
     mgr = _require_settings_manager()
-    try:
-        body = await request.json()
-    except Exception:
-        raise HTTPException(status_code=400, detail="invalid JSON body")
-    if not isinstance(body, dict) or not (body.get("name") or "").strip():
+    body = await read_json_object(request, allow_null=False,
+                                  object_detail="name required")
+    name = body.get("name")
+    if not isinstance(name, str) or not name.strip():
         raise HTTPException(status_code=400, detail="name required")
-    name = body["name"].strip()
-    display_name = (body.get("display_name") or name).strip()
+    name = name.strip()
+    display_name = body.get("display_name") or name
+    if not isinstance(display_name, str):
+        raise HTTPException(status_code=400, detail="display_name must be a string")
+    display_name = display_name.strip()
     settings = body.get("settings") or {}
     existing = mgr.get_profile(model_id, name)
     if existing:

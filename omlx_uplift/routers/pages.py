@@ -6,11 +6,14 @@ router's dynamic routes in FastAPI>=0.141 candidate matching."""
 
 from __future__ import annotations
 
+import asyncio
 import gzip
 import hashlib
 import os
 import re
+import threading
 import time
+from collections.abc import Callable
 from datetime import datetime, timezone
 from email.utils import formatdate, parsedate_to_datetime
 from pathlib import Path
@@ -24,7 +27,7 @@ from pydantic import BaseModel
 
 from .base import (
     page_router, require_admin, _RedirectToLogin, global_settings, STATIC_DIR,
-    GZIP_MIN_BYTES,
+    GZIP_MIN_BYTES, read_json_object,
 )
 
 
@@ -83,7 +86,21 @@ def _not_modified(request: Request, etag: str, mtime: float) -> bool:
 # itself in _serve_index_flagged — a pre-compressed answer here would
 # strand the unsubstituted placeholders.
 _GZIPABLE = {".css", ".js", ".json", ".svg"}
-_GZIP_CACHE: dict[tuple[str, int, int], bytes] = {}
+_GZIP_CACHE: dict[tuple, bytes] = {}
+_GZIP_LOCK = threading.Lock()
+
+
+def _cached_gzip(key: tuple, read: Callable[[], bytes]) -> bytes:
+    # Workers share a bounded cache. Serialize cold fills so simultaneous
+    # tabs don't all compress the same bundle or race the eviction check.
+    with _GZIP_LOCK:
+        gz = _GZIP_CACHE.get(key)
+        if gz is None:
+            gz = gzip.compress(read(), 6)
+            if len(_GZIP_CACHE) >= 48:
+                _GZIP_CACHE.clear()
+            _GZIP_CACHE[key] = gz
+        return gz
 
 
 def _gzip_ok(request: Request, path: Path, st) -> bool:
@@ -133,12 +150,7 @@ def _static_file(request: Request, path: str) -> Response:
     # re-compress.
     if _gzip_ok(request, file_path, st):
         key = (path, st.st_mtime_ns, st.st_size)
-        gz = _GZIP_CACHE.get(key)
-        if gz is None:
-            if len(_GZIP_CACHE) >= 48:      # bounded (~few MB)
-                _GZIP_CACHE.clear()
-            gz = gzip.compress(file_path.read_bytes(), 6)
-            _GZIP_CACHE[key] = gz
+        gz = _cached_gzip(key, file_path.read_bytes)
         return Response(
             gz, media_type=media_type, status_code=200,
             headers={"Content-Encoding": "gzip",
@@ -399,12 +411,8 @@ async def uplift_login(request: Request):
     # BUG-9: a body that is not a JSON object is a client error (400), not a
     # server error, and it is checked before the throttle so it never counts
     # as a failed login.
-    try:
-        body = await request.json()
-    except ValueError:
-        raise HTTPException(status_code=400, detail="invalid JSON body")
-    if not isinstance(body, dict):
-        raise HTTPException(status_code=400, detail="invalid JSON body")
+    body = await read_json_object(request, allow_null=False,
+                                  object_detail="invalid JSON body")
     api_key = str(body.get("api_key", ""))
     ip = request.client.host if request.client else "?"
     wait_s = _login_blocked(ip)
@@ -484,8 +492,9 @@ def _asset_stamp() -> str:
         key = (st.st_mtime_ns, st.st_size)
     except OSError:
         return "0"
-    if _ASSET_VER[0] == key[0] and _ASSET_VER[1] == key[1]:
-        return _ASSET_VER[2]
+    cached = _ASSET_VER  # snapshot one immutable tuple across worker updates
+    if cached[:2] == key:
+        return cached[2]
     stamp = hashlib.sha1(
         f"{__version__}:{key[0]}:{key[1]}".encode()).hexdigest()[:12]
     _ASSET_VER = (key[0], key[1], stamp)
@@ -534,13 +543,7 @@ def _serve_index_flagged(request: Request) -> Response:
         headers = dict(resp.headers)
         headers.pop("content-length", None)
         if "gzip" in (request.headers.get("accept-encoding", "") or "").lower():
-            key = (stamp, mode)
-            gz = _GZIP_CACHE.get(("idx",) + key)
-            if gz is None:
-                gz = gzip.compress(body, 6)
-                if len(_GZIP_CACHE) >= 48:
-                    _GZIP_CACHE.clear()
-                _GZIP_CACHE[("idx",) + key] = gz
+            gz = _cached_gzip(("idx", stamp, mode), lambda: body)
             headers["Content-Encoding"] = "gzip"
             headers["Content-Length"] = str(len(gz))
             headers["Vary"] = "Accept-Encoding"
@@ -555,7 +558,7 @@ async def _serve_index(request: Request):
     redirect = await _gate(request, "/uplift/login")
     if redirect is not None:
         return redirect
-    return _serve_index_flagged(request)
+    return await asyncio.to_thread(_serve_index_flagged, request)
 
 
 @page_router.get("/uplift/", include_in_schema=False)
@@ -571,12 +574,9 @@ async def uplift_index_legacy(request: Request):
 @page_router.get("/uplift/{path:path}", include_in_schema=False)
 async def uplift_static(path: str, request: Request):
     if (path or "index.html") == "index.html":
-        redirect = await _gate(request, "/uplift/login")
-        if redirect is not None:
-            return redirect
-        return _serve_index_flagged(request)  # NAT-3: token substitution too
+        return await _serve_index(request)
     await require_admin(request)
-    return _static_file(request, path)
+    return await asyncio.to_thread(_static_file, request, path)
 
 
 @page_router.get("/admin/uplift/{path:path}", include_in_schema=False)

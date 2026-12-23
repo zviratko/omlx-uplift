@@ -174,6 +174,20 @@ def test_corrupt_state_reads_as_empty(env, tmp_path):
     assert MU.load()["updates"] == {}
 
 
+@pytest.mark.parametrize("raw", [b"{", b"[]", b'"x"', b" "])
+def test_bad_check_body_does_not_trigger_download_check(client, env, raw):
+    response = client.post("/uplift/api/model-updates/check", content=raw)
+    assert response.status_code == 400
+    assert not env[0].calls
+
+
+@pytest.mark.parametrize("raw", [b"", b"null", b"{}"])
+def test_check_without_token(client, env, raw):
+    response = client.post("/uplift/api/model-updates/check", content=raw)
+    assert response.status_code == 200
+    assert env[0].calls[-1][1] == ""
+
+
 def test_routes_roundtrip(client, env):
     r = client.post("/uplift/api/model-updates/check", json={"hf_token": "T"})
     assert r.status_code == 200, r.text

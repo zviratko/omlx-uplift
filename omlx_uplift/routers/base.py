@@ -70,18 +70,19 @@ api_router = APIRouter(dependencies=[Depends(_no_api_cache)])
 GZIP_MIN_BYTES = 1024
 
 
-async def read_json_object(request: Request) -> dict:
+async def read_json_object(request: Request, *, allow_null: bool = True,
+                           object_detail: str = "JSON object required") -> dict:
     """Request body as a JSON object. Malformed JSON or a non-object body
     is the client's error: 400, never a 500 traceback. JSON null reads as
-    an empty object."""
+    an empty object unless the route explicitly requires an object."""
     try:
         body = await request.json()
     except ValueError:
         raise HTTPException(status_code=400, detail="invalid JSON body")
-    if body is None:
+    if body is None and allow_null:
         return {}
     if not isinstance(body, dict):
-        raise HTTPException(status_code=400, detail="JSON object required")
+        raise HTTPException(status_code=400, detail=object_detail)
     return body
 
 
