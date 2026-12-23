@@ -13,6 +13,10 @@ users never see.
 
 ## Unreleased
 
+## [5.0] - 2026-12-23
+
+- bugfixes
+
 ## [4.6] - 2026-12-23
 
 - The Activity card shows the client IP beside each live request when available. Open Inspect to see the model alias used.
