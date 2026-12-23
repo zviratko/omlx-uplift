@@ -37,6 +37,11 @@ test('live feed reuses one local clock for starts and ends across redraws', () =
     }
     const element = () => ({ children: [], append(...nodes) { this.children.push(...nodes); } });
     const list = { ...element(), style: {}, closest: () => null,
+        insertBefore(el, ref) {
+            if (this.children.includes(el)) this.removeChild(el);
+            this.children.splice(ref ? this.children.indexOf(ref) : this.children.length, 0, el);
+        },
+        removeChild(el) { this.children.splice(this.children.indexOf(el), 1); },
         set innerHTML(_) { this.children.length = 0; } };
     const nodes = { reqfeed: list, 'reqfeed-sub': {},
         'reqfeed-pop': { classList: { add() {} }, addEventListener() {} } };
@@ -55,6 +60,44 @@ test('live feed reuses one local clock for starts and ends across redraws', () =
     assert.strictEqual(born.textContent, new Date(100000).toLocaleTimeString('en-GB'));
     assert.ok(born.title.endsWith(new Date(112000).toLocaleTimeString('en-GB')));
     assert.strictEqual(clocks, 1);
+    const a = list.children[0];
+    api.upsertReq('a', {state:'complete', startedAt:100, endedAt:112});
+    assert.strictEqual(list.children[0], a, 'poll replay does not replace an unchanged row');
+    api.upsertReq('b', {state:'generating', startedAt:80, loopHint:true});
+    assert.strictEqual(list.children[1], a);
+    api.upsertReq('b', {completion:42});
+    assert.match(list.children[0].children[3].textContent, /out 42/);
+    assert.strictEqual(list.children[1], a);
+    api.upsertReq('b', {state:'complete', loopHint:false});
+    assert.strictEqual(list.children[0], a);
+    assert.strictEqual(list.children[1].children.length, 5, 'cancel and loop chip removed');
+    api.upsertReq('b', {startedAt:120});
+    assert.strictEqual(list.children[1], a, 'corrected server birth reorders rows');
+    window.Uplift.reqSearch.searchOn = true;
+    list.innerHTML = '';
+    api.upsertReq('b', {state:'error', error:'stopped'});
+    assert.strictEqual(list.children.length, 0);
+    window.Uplift.reqSearch.searchOn = false;
+    api.renderReqFeed();
+    assert.match(list.children[0].children[2].textContent, /stopped/);
+    assert.strictEqual(list.children.length, 2);
+});
+
+test('closed live upserts need no search script; opening loads it once', async () => {
+    const calls = [];
+    const pop = {classList:{add(){}}, addEventListener(){}};
+    const window = {UpliftCore: require('../omlx_uplift/static/core.js'),
+        UpliftDom: { $: id => id === 'reqfeed-pop' ? pop : null,
+            loadScript: async file => {
+                calls.push(file);
+                window.Uplift.reqSearch = {ensureBooted() { calls.push('boot'); this.searchOn = true; }};
+            } }, Uplift: { state: { reqFeedRows: new Map() } }};
+    // Execute the checked-in feed only, without network access.
+    require('node:vm').runInNewContext(feed, { window, addEventListener() {}, document: {} });
+    window.Uplift.feed.upsertReq('id', {state:'queued'});
+    assert.deepStrictEqual(calls, []);
+    await window.Uplift.feed.openFeed();
+    assert.deepStrictEqual(calls, ['./uplift_reqsearch.js', 'boot']);
 });
 
 test('popup wrapper carries no static modal-overlay class and sits outside #grid', () => {

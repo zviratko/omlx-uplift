@@ -1647,9 +1647,24 @@ function multInitData(def) {
 /* Union-timestamp alignment (same rule as the throughput/memory charts:
    uPlot needs ONE shared x column): every series maps onto the sorted
    union of its key's sample timestamps; gaps stay null. */
-function metricUnionCols(def, data, winMs) {
+function metricUnionCols(def, data, winMs, entry, ver, live) {
     const sers = metricServes(def);
-    const cols0 = sers.map(s => (data[s.key] || []));
+    // One alignment per card. Stored columns change with cache.ver. Live
+    // arrays slide in place, and liveCol returns a fresh wrapper each time;
+    // compare samples against the prior conversion, not wrapper identity.
+    const prev = entry.union;
+    let same = prev && prev.data === data && prev.ver === ver && prev.winMs === winMs
+        && prev.keys.length === sers.length;
+    const cols0 = sers.map(({key}, i) => {
+        const lc = live[key];
+        const old = prev && prev.cols0[i];
+        if (same && (prev.keys[i] !== key || prev.live[i] !== !!lc)) same = false;
+        if (!lc) return data[key] || [];
+        if (same && old.length === lc.ts.length && old.every((q, j) =>
+            q.ts === lc.ts[j] / 1000 && q.v === lc.v[j])) return old;
+        same = false;
+        return lc.ts.map((t, j) => ({ ts: t / 1000, v: lc.v[j] }));
+    });
     // STALL-FREEZE (partner of pinnedXRange): the cutoff anchors to the
     // NEWEST sample, not to Date.now(). A stalled window group then holds
     // its last [edge-window, edge] slice frozen on screen instead of
@@ -1659,6 +1674,7 @@ function metricUnionCols(def, data, winMs) {
     for (const c of cols0) if (c.length) newest = Math.max(newest, c[c.length - 1].ts);
     const edge = newest ? Math.min(newest * 1000, Date.now()) : Date.now();
     const cutoff = edge - winMs;
+    if (same && prev.cutoff === cutoff) return prev.cols.slice();
     const cut = cols0.map(c => c.filter(p => p.ts * 1000 >= cutoff));
     const ts = [...new Set(cut.flatMap(p => p.map(q => q.ts * 1000)))].sort((a, b) => a - b);
     const cols = [ts];
@@ -1666,6 +1682,9 @@ function metricUnionCols(def, data, winMs) {
         const m = new Map(col.map(q => [q.ts * 1000, q.v]));
         cols.push(ts.map(t => (m.has(t) ? m.get(t) : null)));
     }
+    // Consumers replace individual slots for smoothing and stacking.
+    entry.union = { data, ver, winMs, cutoff, cols0, cols: cols.slice(),
+        keys: sers.map(s => s.key), live: sers.map(s => !!live[s.key]) };
     return cols;
 }
 let _drewSync = false;
@@ -1690,7 +1709,7 @@ function drawMetricChart(id) {
         + (cardZoom[id] ? cardZoom[id].join(',') : '');
     if (_idleDraw && !liveCapable && e.drawnSig === sig && !_popOpen(id)) return;
     let liveUsed = false;
-    let data = cache.data;
+    const live = Object.create(null);
     if (liveOn) {
         // LIVE-UNION-1 (user 2026-10-11: MTP card 'moves but doesn't draw
         // any datapoints, the 0 line only appears after a refresh'): only
@@ -1709,13 +1728,12 @@ function drawMetricChart(id) {
         if (sers.some(s => LF.liveUsable(s.key))) {
             for (const s of sers) {
                 if (!LF.liveUsable(s.key)) continue;
-                const lc = LF.liveCol(s.key);
-                data = { ...data, [s.key]: lc.ts.map((t, i) => ({ ts: t / 1000, v: lc.v[i] })) };
+                live[s.key] = LF.liveCol(s.key);
                 liveUsed = true;
             }
         }
     }
-    const cols = metricUnionCols(e.def, data, winMs);
+    const cols = metricUnionCols(e.def, cache.data, winMs, e, cache.ver, live);
     // U40: rate gauges are per-tick counter deltas — spiky by construction.
     // Smooth the drawn+hovered columns with a window-scaled centered mean
     // (the note badge replaces 'live'). Long windows are already avg-

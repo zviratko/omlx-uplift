@@ -15,11 +15,10 @@ const D = window.UpliftDom;
 const S = window.Uplift.state;
 const $ = D.$;
 const API = S.API;
-const MM = window.Uplift.modelmgr;
 const FEG = {
     fetchJson: D.fetchJson,
     get motionOff() { return window.Uplift._feedGlue.motionOff; },
-    get openInspector() { return window.Uplift.modelmgr.openInspector; },
+    get openInspector() { return window.Uplift._reqGlue.openInspector; },
     toast: D.toast,
 };
 /* ---------------- event feed / reactions ---------------- */
@@ -207,13 +206,20 @@ let lastFrameAt = 0;   // ACT-SLEEP-1: stamp of the last SSE frame received (any
    through __upliftModalClose (registered below) instead of the remove()
    fallback — this overlay is reused, never destroyed. */
 let feedOpen = false;
-function openFeed() {
+let openEpoch = 0;
+async function openFeed() {
     const pop = $('reqfeed-pop');
     if (!pop || feedOpen) return;
     feedOpen = true;
     pop.classList.add('modal-overlay');
     pop.__upliftModalClose = closeFeed;
     pop.addEventListener('click', feedBackdrop);
+    const epoch = ++openEpoch;
+    if (!window.Uplift.reqSearch) {
+        try { await D.loadScript('./uplift_reqsearch.js'); }
+        catch (err) { D.toast(D.errText(err), 'error'); }
+        if (!feedOpen || epoch !== openEpoch) return;
+    }
     const RS = window.Uplift.reqSearch;
     if (RS && RS.ensureBooted) {
         if (RS.searchOn) RS.run();   // reopen: refresh the stored window
@@ -246,37 +252,35 @@ if (document.readyState === 'loading')
     document.addEventListener('DOMContentLoaded', bindFeedOpener);
 else bindFeedOpener();
 
+const isActive = r => ['queued', 'prefilling', 'generating'].includes(r.state);
+const birthOf = r => (r.startedAt ? r.startedAt * 1000 : (r.reqTs || r.ts || 0));
+// Upserts replace the record even for an identical poll replay. Ignore
+// the receipt timestamp, not the server birth/end or any displayed field.
+const rowFields = ['state', 'model', 'origin', 'prompt', 'completion', 'tps', 'error', 'endedAt', 'loopHint'];
+function sameFeedRow(a, b) {
+    return a === b || (birthOf(a) === birthOf(b) && rowFields.every(k => a[k] === b[k]));
+}
+let feedOrder = null;
 function renderReqFeed() {
-    if (window.Uplift.reqSearch.searchOn) return;   // search results own the list until LIVE
+    if (window.Uplift.reqSearch?.searchOn) return;   // search results own the list until LIVE
     if (!feedOpen) return;                          // popup closed: rows update in the Map only
     const list = $('reqfeed');
-    const rows = [...reqFeedRows.values()];
-    const activeN = rows.filter(r => ['queued','prefilling','generating'].includes(r.state)).length;
-    // ISSUE-7: header count — what the session tracks and what's active.
-    // (What's actually drawn is in the list footer, per page/box fit.)
-    $('reqfeed-sub').textContent = rows.length
-        ? `${rows.length} tracked · ${activeN} active` : '';
-    if (!rows.length) {
-        const cur = list.querySelector('.empty');
-        if (!cur) D.emptyMsg(list, C.t('uplift.feed.empty'));
+    if (!reqFeedRows.size) {
+        if (!list.querySelector('.empty')) D.emptyMsg(list, C.t('uplift.feed.empty'));
+        $('reqfeed-sub').textContent = '';
         return;
     }
-    // ISSUE-2 (feed order): sort by BIRTH, never by ts (last update). Rows
-    // used to reshuffle on every SSE tick as their ts refreshed, so live
-    // requests bounced around the list. Birth is the server's started_at
-    // when known (ISSUE-8 — exact, survives refresh), first-seen client time
-    // otherwise. Active rows own the top band (user: "live requests should
-    // stay on top"), each band birth-ordered newest-first. A row's place
-    // inside its band is fixed until page refresh (one request = one line).
-    list.innerHTML = '';
-    const active = [], done = [];
-    for (const r of rows) {
-        (['queued', 'prefilling', 'generating'].includes(r.state) ? active : done).push(r);
+    // Only a new id, corrected birth or active/done transition changes
+    // order. Reverse before stable sorting to keep newest-first ties.
+    if (!feedOrder) {
+        const rows = [...reqFeedRows.values()].reverse();
+        rows.sort((a, b) => Number(isActive(b)) - Number(isActive(a)) || birthOf(b) - birthOf(a));
+        feedOrder = rows.slice(0, MAX_REQFEED).map(r => r.id);
+        const activeN = rows.filter(isActive).length;
+        $('reqfeed-sub').textContent = rows.length
+            ? `${rows.length} tracked · ${activeN} active` : '';
     }
-    const birthOf = r => (r.startedAt ? r.startedAt * 1000 : (r.reqTs || r.ts || 0));
-    const byBirth = (a, b) => birthOf(a) - birthOf(b);
-    active.sort(byBirth); done.sort(byBirth);
-    const sorted = active.reverse().concat(done.reverse()).slice(0, MAX_REQFEED);
+    const sorted = feedOrder;
     // ISSUE-7 (overflow + pagination): draw only what fits the card box —
     // rows adapt to its height (measured, ~30px typical) — and page the
     // rest behind a footer control. The old unbounded list painted past the
@@ -308,67 +312,31 @@ function renderReqFeed() {
         limit = Math.min(limit, sorted.length);
     }
     const shown = sorted.slice(0, limit);
-    for (const r of shown) {
-        const row = document.createElement('div'); row.className = 'model-row';
-        const badge = document.createElement('span');
-        badge.className = `badge ${r.state.charAt(0).toUpperCase() + r.state.slice(1)}`;
-        badge.textContent = r.state;
-        if (r.origin === 'real') { badge.title = 'real traffic'; }
-        // ISSUE-8: start time BEFORE the request id (user ask). HH:MM:SS,
-        // server-side birth when known, first-seen time otherwise.
-        const born = document.createElement('span');
-        born.className = 'req-start';
-        const bt = r.startedAt ? r.startedAt * 1000 : (r.reqTs || r.ts);
-        born.textContent = bt ? feedTime(bt) : '--:--:--';
-        born.title = r.endedAt
-            ? C.tf('uplift.req.started_ended', 'started · ended') + ': '
-              + feedTime(r.endedAt * 1000)
-            : C.tf('uplift.req.started', 'started');
-        const name = document.createElement('span');
-        name.className = 'model-name';
-        name.textContent = r.error ? `${r.id} — ${r.error}` : (r.origin === 'real' ? '◆ ' : '') + r.id;
-        name.title = `${r.model} · ${r.id}`;
-        const meta = document.createElement('span');
-        meta.className = 'model-meta';
-        const bits = [];
-        if (r.prompt) bits.push(`in ${C.fmtCompact(r.prompt)}`);
-        if (r.completion) bits.push(`out ${C.fmtCompact(r.completion)}`);
-        if (r.tps) bits.push(`${r.tps.toFixed(0)} t/s`);
-        meta.textContent = bits.join(' · ');
-        row.append(badge, born, name, meta);
-        if (r.loopHint) {                          // RL-4: sanctioned amber
-            const chip = document.createElement('span');
-            chip.className = 'spill miss';
-            chip.textContent = C.tf('uplift.req.loop_chip', 'LOOP?');
-            chip.title = C.t('uplift.req.loop_hint');
-            row.append(chip);
-        }
-        const insp = document.createElement('button');
-        insp.type = 'button'; insp.className = 'se-btn act';
-        insp.textContent = C.t('uplift.req.inspect'); insp.title = C.t('uplift.req.inspect_title');
-        insp.onclick = () => FEG.openInspector(r.id);
-        row.append(insp);
-        if (['queued', 'prefilling', 'generating'].includes(r.state)) {
-            const x = document.createElement('button');
-            x.className = 'se-btn'; x.textContent = '✕'; x.title = 'Cancel request';
-            x.onclick = async () => {
-                try {
-                    await D.postJson(`${API}/admin/api/requests/${encodeURIComponent(r.id)}/cancel`, {});
-                    FEG.toast(C.t('uplift.toast.cancelled', {id: r.id.slice(0, 6)}));
-                } catch (err) {
-                    if (err.status === 501) { FEG.toast(C.t('uplift.toast.no_cancel_route')); return; }
-                    FEG.toast(C.t('uplift.toast.cancel_failed', {msg: D.errText(err)}));
-                }
-                pollRequests();
-            };
-            row.append(x);
-        }
-        list.append(row);
+    // Search can take ownership of the list between draws. Reconcile only
+    // attached live nodes, and discard stale rows before moving survivors.
+    const wanted = new Set(shown);
+    const attached = new Map();
+    const locale = C.getLocale();
+    const footerKey = `${wantAll}:${limit}:${sorted.length}`;
+    let keepFooter = false;
+    for (const node of [...list.children]) {
+        const prev = node._feedRecord;
+        if (node._footerKey === footerKey && node._locale === locale) keepFooter = true;
+        else if (prev && wanted.has(prev.id) && node._locale === locale && sameFeedRow(prev, reqFeedRows.get(prev.id)))
+            attached.set(prev.id, node);
+        else list.removeChild(node);
     }
+    for (const [i, id] of shown.entries()) {
+        const row = attached.get(id) || makeFeedRow(reqFeedRows.get(id), locale);
+        if (list.children[i] !== row) list.insertBefore(row, list.children[i] || null);
+    }
+
     // ISSUE-7 footer: how many rows fit vs exist, with a show-more toggle.
-    if (sorted.length > shown.length || list._showAll) {
+    if (!keepFooter && (sorted.length > shown.length || list._showAll)) {
         const foot = document.createElement('div');
         foot.className = 'req-foot';
+        foot._footerKey = footerKey;
+        foot._locale = locale;
         const lab = document.createElement('span');
         lab.textContent = list._showAll
             ? C.tf('uplift.req.showing_all', 'showing all') + ` (${shown.length})`
@@ -387,19 +355,80 @@ function renderReqFeed() {
     if (list.firstElementChild && list.firstElementChild.offsetHeight)
         list._rowH = list.firstElementChild.offsetHeight;
 }
+function makeFeedRow(r, locale) {
+    const row = document.createElement('div'); row.className = 'model-row';
+    const badge = document.createElement('span');
+    badge.className = `badge ${r.state.charAt(0).toUpperCase() + r.state.slice(1)}`;
+    badge.textContent = r.state;
+    if (r.origin === 'real') { badge.title = 'real traffic'; }
+    // ISSUE-8: start time BEFORE the request id (user ask). HH:MM:SS,
+    // server-side birth when known, first-seen time otherwise.
+    const born = document.createElement('span');
+    born.className = 'req-start';
+    const bt = r.startedAt ? r.startedAt * 1000 : (r.reqTs || r.ts);
+    born.textContent = bt ? feedTime(bt) : '--:--:--';
+    born.title = r.endedAt
+        ? C.tf('uplift.req.started_ended', 'started · ended') + ': '
+          + feedTime(r.endedAt * 1000)
+        : C.tf('uplift.req.started', 'started');
+    const name = document.createElement('span');
+    name.className = 'model-name';
+    name.textContent = r.error ? `${r.id} — ${r.error}` : (r.origin === 'real' ? '◆ ' : '') + r.id;
+    name.title = `${r.model} · ${r.id}`;
+    const meta = document.createElement('span');
+    meta.className = 'model-meta';
+    const bits = [];
+    if (r.prompt) bits.push(`in ${C.fmtCompact(r.prompt)}`);
+    if (r.completion) bits.push(`out ${C.fmtCompact(r.completion)}`);
+    if (r.tps) bits.push(`${r.tps.toFixed(0)} t/s`);
+    meta.textContent = bits.join(' · ');
+    row.append(badge, born, name, meta);
+    if (r.loopHint) {                          // RL-4: sanctioned amber
+        const chip = document.createElement('span');
+        chip.className = 'spill miss';
+        chip.textContent = C.tf('uplift.req.loop_chip', 'LOOP?');
+        chip.title = C.t('uplift.req.loop_hint');
+        row.append(chip);
+    }
+    const insp = document.createElement('button');
+    insp.type = 'button'; insp.className = 'se-btn act';
+    insp.textContent = C.t('uplift.req.inspect'); insp.title = C.t('uplift.req.inspect_title');
+    insp.onclick = () => FEG.openInspector(r.id);
+    row.append(insp);
+    if (['queued', 'prefilling', 'generating'].includes(r.state)) {
+        const x = document.createElement('button');
+        x.className = 'se-btn'; x.textContent = '✕'; x.title = 'Cancel request';
+        x.onclick = async () => {
+            try {
+                await D.postJson(`${API}/admin/api/requests/${encodeURIComponent(r.id)}/cancel`, {});
+                FEG.toast(C.t('uplift.toast.cancelled', {id: r.id.slice(0, 6)}));
+            } catch (err) {
+                if (err.status === 501) { FEG.toast(C.t('uplift.toast.no_cancel_route')); return; }
+                FEG.toast(C.t('uplift.toast.cancel_failed', {msg: D.errText(err)}));
+            }
+            pollRequests();
+        };
+        row.append(x);
+    }
+    row._feedRecord = r;
+    row._locale = locale;
+    return row;
+}
 function upsertReq(id, patch) {
     const prev = reqFeedRows.get(id) || { prompt: 0, completion: 0 };
     // reqTs = first-seen birth stamp (immutable). Feed ordering keys on it
     // so a row never moves when its counters/state tick (issue 2).
     reqFeedRows.set(id, Object.assign({}, prev, patch,
         { id, ts: Date.now(), reqTs: prev.reqTs || Date.now() }));
+    const next = reqFeedRows.get(id);
+    if (!prev.id || birthOf(prev) !== birthOf(next) || isActive(prev) !== isActive(next)) feedOrder = null;
     if (reqFeedRows.size > MAX_REQFEED * 3) {
+        feedOrder = null;
         const sorted = [...reqFeedRows.entries()].sort((a, b) => (b[1].ts || 0) - (a[1].ts || 0));
         for (const [id2, r] of sorted.slice(MAX_REQFEED)) {
             if (['complete', 'error'].includes(r.state)) reqFeedRows.delete(id2);
         }
     }
-    if (window.Uplift.reqSearch.searchOn) return;   // search results own the list while active
     renderReqFeed();
 }
 function pushServerEvent(ev) {
