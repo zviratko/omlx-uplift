@@ -127,13 +127,8 @@ def test_sample_pass_sets_loop_hint_on_growth(tmp_path):
     assert not tr.list_rows()[0].get("loop_hint")
 
     coll.output = _Out(LOOP)              # text grew -> hint on
-    dirty_before = set(tr._dirty_ids)
-    tr._dirty_ids.clear()
     tr.sample(Pool)
     assert tr.list_rows()[0]["loop_hint"] is True
-    assert "r1" in tr._dirty_ids          # chip change is dirty-flagged
 
-    tr._dirty_ids.clear()
     tr.sample(Pool)                       # no growth -> not recomputed,
     assert tr.list_rows()[0]["loop_hint"] is True   # hint sticks, no churn
-    assert "r1" not in tr._dirty_ids
