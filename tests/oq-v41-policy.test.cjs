@@ -67,6 +67,20 @@ const css = fs.readFileSync(
     path.join(__dirname, '..', 'omlx_uplift', 'static', 'uplift.css'),
     'utf8');
 
+test('quantizer grids share the responsive tracks but not named areas', () => {
+    const tracks = [...css.matchAll(/([^{}]+)\{[^{}]*grid-template-columns:\s*([^;]+);/g)]
+        .filter(([, selectors]) => selectors.includes('.qz-adv-body'));
+    assert.deepStrictEqual(tracks.map(([, , value]) => value),
+        ['repeat(3, minmax(0, 1fr))', 'repeat(2, minmax(0, 1fr))', '1fr']);
+    const areas = [...css.matchAll(/\.qz-adv-body\s*\{[^{}]*grid-template-areas:([^;]+);/g)];
+    assert.deepStrictEqual(areas.map(([, value]) => value.match(/"[^"]+"/g).length),
+        [2, 4, 5], 'wide areas must not override narrow layouts later in the cascade');
+    for (const [rule, selectors] of tracks) {
+        assert.ok(selectors.includes('.qz-form') && selectors.includes('.qz-enh-only'));
+        assert.ok(!rule.includes('grid-template-areas'));
+    }
+});
+
 test('quantizer fold rows have [hidden] guards', () => {
     assert.match(css, /\.qz-form \.field\[hidden\]\s*\{\s*display:\s*none;/);
     assert.match(css, /\.qz-enh-only\[hidden\]\s*\{\s*display:\s*none;/);
