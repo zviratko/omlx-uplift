@@ -55,7 +55,7 @@ sentence-transformers==6.3.0
 shellingham==1.5.4
 sympy==1.14.0
 threadpoolctl==3.8.0
-tokenizers==0.23.3
+tokenizers==1.0.0
 torch==2.15.0
 tqdm==4.70.1
 transformers==5.25.0
