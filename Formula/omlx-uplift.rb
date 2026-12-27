@@ -7,7 +7,7 @@ class OmlxUplift < Formula
   # commit; tests/test_release_formula.py pins that they agree.
   url "https://github.com/zviratko/omlx-uplift.git",
       tag:      "v5.1",
-      revision: "c0407caed481b45e93b7759bb318e66737bf5af3"
+      revision: "3521fd33ac9a4fcf8ec3639f169cb097fce31b75"
   head "https://github.com/zviratko/omlx-uplift.git", branch: "main", using: :git
 
   # NO depends_on omlx (DEC-1, user 2026-10-20): uplift targets any
