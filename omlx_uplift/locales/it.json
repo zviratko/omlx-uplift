@@ -270,7 +270,7 @@
  "uplift.mo.oq_models": "Modelli oQ",
  "uplift.mo.quantizable_count": "{count} modelli quantizzabili",
  "uplift.se.apply_from": "applica da…",
- "uplift.se.apply_on_restart": "{n} impostazione/i applicate con RESTART MODEL",
+ "uplift.se.apply_on_restart": "{n} impostazione/i applicate con RIAVVIA MODELLO",
  "uplift.se.error": "errore: {msg}",
  "uplift.se.insert_example": "Inserisci esempio…",
  "uplift.se.not_listed": "Il modello {model} non è in elenco",
