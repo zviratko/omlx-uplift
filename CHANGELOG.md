@@ -13,6 +13,13 @@ users never see.
 
 ## Unreleased
 
+## [5.1] - 2026-12-27
+
+- Much more of the dashboard follows the selected language. Model settings, their error messages, benchmarks and patch states are now translated in all 10 languages. Some messages from the server stay in English.
+- The Czech translation is reviewed and corrected.
+
+*Verified against omlx up to v0.8.9.*
+
 ## [5.0] - 2026-12-23
 
 - bugfixes
