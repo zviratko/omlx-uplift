@@ -850,14 +850,16 @@ function paramsLabel(pp) {
     });
     var et = pp.chat_template_kwargs && typeof pp.chat_template_kwargs.enable_thinking === 'boolean'
         ? pp.chat_template_kwargs.enable_thinking : pp.enable_thinking;
-    if (pp.thinking_budget != null) bits.push('think ' + pp.thinking_budget);
-    else if (et === true) bits.push('think on');
-    else if (et === false) bits.push('think off');
+    if (pp.thinking_budget != null) bits.push(t('uplift.chat.prov_think_budget', 'think {n}')
+        .replace('{n}', pp.thinking_budget));
+    else if (et === true) bits.push(t('uplift.chat.prov_think_on', 'think on'));
+    else if (et === false) bits.push(t('uplift.chat.prov_think_off', 'think off'));
     // UP-37(1): classic's provenance summary carries the effort level too
     // (chat.html:7144 `effort=${gen.reasoning_effort}`) — the stop is real
     // sampling state, not junk, so it earns its slot in the chip.
     if (typeof pp.reasoning_effort === 'string' && pp.reasoning_effort)
-        bits.push('effort ' + pp.reasoning_effort);
+        bits.push(t('uplift.chat.prov_effort', 'effort {level}')
+            .replace('{level}', pp.reasoning_effort));
     return bits.join(' \u00b7 ');
 }
 

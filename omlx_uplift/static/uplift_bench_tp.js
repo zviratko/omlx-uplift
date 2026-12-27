@@ -508,8 +508,8 @@ var PF = {
                 'Steady decode (tok/s)'),
                 fmtNum(agg.steady_decode_tps, 1)
                 + (agg.steady_streams_avg
-                    ? ' \u00b7 ' + fmtNum(agg.steady_streams_avg, 1)
-                      + ' streams' : '')]);
+                    ? ' \u00b7 ' + t('uplift.bench.n_streams', '{n} streams')
+                        .replace('{n}', fmtNum(agg.steady_streams_avg, 1)) : '')]);
         var mem = agg.memory || {};
         if (mem.peak_gpu_bytes) pairs.push(
             [ta('uplift.bench.prefill.mem_gpu', 'Peak GPU memory'),

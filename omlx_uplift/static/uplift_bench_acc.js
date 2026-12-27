@@ -1434,12 +1434,14 @@ var ACC = {
         // fields when no board data exists (classic-page runs)
         var c = boardCounters(this.state.board || []);
         if (!c.total && ev && ev.total) {
-            return ' [' + ((ev.current | 0) + 1) + '/' + ev.total + ' suites]';
+            return ' [' + t('uplift.bench.n_suites', '{n} suites')
+                .replace('{n}', ((ev.current | 0) + 1) + '/' + ev.total) + ']';
         }
         if (!c.total) return '';
         var qs = c.qTotal ? ' · ' + c.qDone.toLocaleString() + '/' +
                    c.qTotal.toLocaleString() + ' q' : '';
-        return ' [' + c.cur + '/' + c.total + ' suites' + qs + ']';
+        return ' [' + t('uplift.bench.n_suites', '{n} suites')
+            .replace('{n}', c.cur + '/' + c.total) + qs + ']';
     },
 
     startStream: function (benchId) {
@@ -1538,7 +1540,7 @@ var ACC = {
         var tbl = el('table', 'bench-table');
         var head = el('tr');
         [t('bench.config.model', 'Model'), t('acc_bench.results.category', 'Benchmark'),
-         t('acc_bench.results.correct_line', '{correct} of {total} in {time}s'),
+         t('uplift.bench.acc_correct', 'Correct / total · time'),
          t('acc_bench.results.total_accuracy', 'Total accuracy'),
          t('acc_bench.results.download', 'Download')].forEach(function (h) {
             head.appendChild(el('th', null, h));
@@ -1589,7 +1591,7 @@ var ACC = {
         wrap.replaceChildren(
             resultsHead(function () {
                 return buildAccuracyText(rows, self.state.groups);
-            }, 'acc_bench.results.text_export.section_label',
+            }, 'bench.results.text_export.section_label',
                'Benchmark Results (Text — Copy & Paste)'),
             tbl);
     },

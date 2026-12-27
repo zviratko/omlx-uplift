@@ -15,8 +15,10 @@ test('row delete buttons are quiet until hovered or focused', () => {
 });
 
 test('EDIT is the only primary row action; HIDE/SHOW stay plain', () => {
-    assert.match(MT, /if \(label === 'EDIT'\) b\.classList\.add\('edit'\);/);
-    assert.doesNotMatch(MT, /label === 'HIDE' \|\| label === 'SHOW' \|\| label === 'EDIT'/);
+    assert.match(MT, /if \(kind === 'edit'\) b\.classList\.add\('edit'\);/);
+    // the class rides an explicit kind, never the translated label
+    assert.equal((MT.match(/true, 'edit'\)/g) || []).length, 1);
+    assert.doesNotMatch(MT, /label === '|label\.indexOf\(/);
 });
 
 test('profile and template management folds behind one remembered line', () => {

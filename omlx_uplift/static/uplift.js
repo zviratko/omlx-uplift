@@ -305,6 +305,12 @@ function applyI18n(root) {
         const s = C.t(key);
         el.setAttribute('placeholder', s === key ? el.dataset.enPh : s);
     });
+    (root || document).querySelectorAll('[data-i18n-aria]').forEach(el => {
+        const key = el.dataset.i18nAria;
+        if (el.dataset.enAria === undefined) el.dataset.enAria = el.getAttribute('aria-label') || '';
+        const s = C.t(key);
+        el.setAttribute('aria-label', s === key ? el.dataset.enAria : s);
+    });
 }
 const LOCALE_CACHE_KEY = 'omlx-uplift-locale-v1';
 async function loadLocale(lang) {
@@ -3034,23 +3040,23 @@ function ifPaint(sl) {
     // wait so far — the three numbers that answer "why hasn't it started?"
     if (!sl.terminal && sl.state === 'queued') {
         if (sl.qpos) bits.push(`#${sl.qpos}`);
-        if (sl.prompt) bits.push(`in ${C.fmtCompact(sl.prompt)}`);
-        if (sl.elapsed != null) bits.push(`wait ${C.fmtDuration(Math.round(sl.elapsed))}`);
+        if (sl.prompt) bits.push(C.tf('uplift.label.total_in', 'in') + ' ' + C.fmtCompact(sl.prompt));
+        if (sl.elapsed != null) bits.push(C.tf('uplift.inflight.wait', 'wait {t}', { t: C.fmtDuration(Math.round(sl.elapsed)) }));
     } else {
-        if (sl.prompt) bits.push(`in ${C.fmtCompact(sl.prompt)}`);
+        if (sl.prompt) bits.push(C.tf('uplift.label.total_in', 'in') + ' ' + C.fmtCompact(sl.prompt));
         // U42 (user wording 2026-10-06): specprefill extras read
         // "(draft $selected / $generated)" — a deliberate divergence from
         // classic's "draft scored N · selected N (keep%)"; classic parity
         // must NOT be 'restored' here (recorded in the ticket).
         if (sl.selected) {
-            bits.push(`(draft ${C.fmtCompact(sl.selected)}`
+            bits.push('(' + C.tf('uplift.inflight.draft', 'draft') + ' ' + C.fmtCompact(sl.selected)
                 + (sl.out ? ` / ${C.fmtCompact(sl.out)}` : '') + ')');
         }
-        if (sl.out) bits.push(`out ${C.fmtCompact(sl.out)}`);
+        if (sl.out) bits.push(C.tf('uplift.label.total_out', 'out') + ' ' + C.fmtCompact(sl.out));
         if (sl.tps) bits.push(`${Math.round(sl.tps)} t/s`);
         if (!sl.terminal && sl.state === 'prefilling' && sl.total > 0)
             bits.push(`${Math.round((sl.processed || 0) / sl.total * 100)}%`);
-        if (!sl.terminal && sl.eta != null) bits.push(`eta ${C.fmtDuration(Math.round(sl.eta))}`);
+        if (!sl.terminal && sl.eta != null) bits.push(C.tf('uplift.inflight.eta', 'eta {t}', { t: C.fmtDuration(Math.round(sl.eta)) }));
         if (sl.elapsed != null) bits.push(C.fmtDuration(Math.round(sl.elapsed)));
     }
     sl.meta.textContent = bits.join(' · ');
@@ -3302,6 +3308,11 @@ function reqStatsPoll() {
         .catch(() => { reqStatsCache = null; })   // honest: no overlay, tracker fallback
         .finally(() => { reqStatsFetching = false; reqStatsAt = Date.now(); });
 }
+/* the server names its sample source in English; localize the known form */
+function storeSourceLabel(source) {
+    const m = /^uplift store \((\d+) d retention\)$/.exec(source);
+    return m ? C.tf('uplift.req.store_source', 'uplift store ({days} d retention)', { days: m[1] }) : source;
+}
 /* PCT-LABEL: the percentile prefix rides the LOCALIZED catalog string, so a
    non-English board reads its own wording instead of the English literal these
    two lines used to write. zh/zh-TW carry the prefix upper-case ('P95 提示词
@@ -3343,7 +3354,7 @@ function renderRequestStats(s) {
         // not by a query limit.
         $('reqstats-note').textContent =
             C.tf('uplift.req.note_server', 'server stats \u00b7 {n} requests').replace('{n}', n) +
-            (server.source ? ` \u00b7 ${server.source}` : '');
+            (server.source ? ' \u00b7 ' + storeSourceLabel(server.source) : '');
         return;
     }
     const promptSamples = tracker.samples.prompt, complSamples = tracker.samples.completion;

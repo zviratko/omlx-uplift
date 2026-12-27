@@ -609,7 +609,7 @@ function tpsSpecs(col) {
     // own small card and the Generation tile, labelled as an average.
     const specs = [line(C.tf('uplift.metric.generation.tokens_s', 'generation tok/s'),
                         'blue', true, 'y'),
-                   line('prefill', 'gold', false, 'y2')];
+                   line(C.tf('uplift.chart.prefill', 'prefill'), 'gold', false, 'y2')];
     // SMOOTH-3 stack: generation is the TOP edge of the stack; its own
     // wash is the base (non-speculated) tokens. MTP draws a denser warm
     // area 0..mtp on top of it — the band between the two lines IS the
@@ -654,14 +654,14 @@ function tpsBaseOpts(col, popout, boundWin) {
     const o = baseOpts(tpsSpecs(col),
         { scales: { y: { auto: true, range: ZERO_FLOOR_RANGE },
                     y2: { auto: true, range: ZERO_FLOOR_RANGE } },
-          yAxes: [Object.assign(yAxis(col, { grid: false, label: 'gen tok/s', stroke: col.blue }), { scale: 'y' }),
-                  Object.assign(yAxis(col, { side: 1, grid: false, label: 'prefill tok/s', stroke: col.gold, size: 36 }), { scale: 'y2' })] },
+          yAxes: [Object.assign(yAxis(col, { grid: false, label: C.tf('uplift.chart.gen_axis', 'gen tok/s'), stroke: col.blue }), { scale: 'y' }),
+                  Object.assign(yAxis(col, { side: 1, grid: false, label: C.tf('uplift.metric.avg_prefill_tps', 'prefill tok/s'), stroke: col.gold, size: 36 }), { scale: 'y2' })] },
         legendUpdater());
     o.hooks = Object.assign({}, o.hooks, { setSelect: [zoomHook('chart-tps')] });
     if (popout) {
         o.width = 0; o.height = 0;   // setSize by the modal host
         o.axes[0] = Object.assign(xAxis(col, boundWin, 'chart-tps'), { size: 30, grid: true });
-        o.axes[1] = yAxis(col, { label: 'gen tok/s', stroke: col.blue });
+        o.axes[1] = yAxis(col, { label: C.tf('uplift.chart.gen_axis', 'gen tok/s'), stroke: col.blue });
         o.axes[1].scale = 'y';
     }
     return o;
@@ -678,9 +678,9 @@ function memSpecs(col) {
         if (dash) s.dash = dash;
         return s;
     };
-    return [memLine('omlx memory', 'blue'),
-            memLine('settings ceiling', 'dim', [4, 4]),
-            memLine('iogpu wired limit', 'gold', [2, 4]),
+    return [memLine(C.tf('uplift.chart.omlx_memory', 'omlx memory'), 'blue'),
+            memLine(C.tf('uplift.chart.settings_ceiling', 'settings ceiling'), 'dim', [4, 4]),
+            memLine(C.tf('uplift.chart.iogpu_limit', 'iogpu wired limit'), 'gold', [2, 4]),
             line(C.tf('uplift.chart.hot_cache', 'hot cache'), 'gold', true, 'y')];
 }
 function memBaseOpts(col, popout, boundWin) {
@@ -738,7 +738,7 @@ function redrawCharts() {
     if (!tpsOn) return;
     restoreCursor(tpsChart) || legendUpdater()(tpsChart);
     const shown = tpsChart.data[0].length;
-    let label = shown > 1 ? `${windowLabel(cardWindow('chart-tps'))} window` : '';
+    let label = shown > 1 ? C.tf('uplift.chart.window', '{span} window', { span: windowLabel(cardWindow('chart-tps')) }) : '';
     // FAST-1: honest cadence badge — the line only lies about smoothness
     // if the viewer cannot see which clock drew it. The smoothing word is
     // NOT carried here: the header already shows the labelled 'Smoothing'
@@ -750,7 +750,7 @@ function redrawCharts() {
     const now = Date.now();
     const g = C.mergeHistory(chartHist.gen, tpsData[0], tpsData[1], cardWindow('chart-tps'), now);
     if (shown > 1 && g.boundary && g.boundary < now - 120000) {
-        label += ` · hourly ≤ ${FMT_TIME_HM.format(g.boundary)}`;
+        label += ' · ' + C.tf('uplift.chart.hourly_until', 'hourly ≤ {time}', { time: FMT_TIME_HM.format(g.boundary) });
     }
     $('chart-tps-window').textContent = label;
 }
@@ -986,7 +986,7 @@ function renderCardTsRows(force) {
             b.type = 'button';
             b.className = 'ts-more';
             b.title = windowLabel(win);
-            b.setAttribute('aria-label', 'Timespan: ' + windowLabel(win));
+            b.setAttribute('aria-label', C.tf('uplift.chart.timespan', 'Timespan') + ': ' + windowLabel(win));
             b.textContent = windowLabel(win) + ' ▾';
             b.onclick = e => {
                 e.stopPropagation();
@@ -1297,7 +1297,8 @@ function createMetricCard(def, park) {
     rm.type = 'button'; rm.className = 'card-remove'; rm.dataset.icon = 'close';
     rm.title = 'Remove from dashboard';
     rm.setAttribute('data-i18n-title', 'uplift.layout.remove');
-    rm.setAttribute('aria-label', 'Remove from dashboard');
+    rm.setAttribute('aria-label', C.tf('uplift.layout.remove', 'Remove from dashboard'));
+    rm.dataset.i18nAria = 'uplift.layout.remove'; rm.dataset.enAria = 'Remove from dashboard';
     rm.textContent = '×';
     rm.onclick = () => CH_GLUE.removeCard(id);
     chrome.append(handle, rm);
@@ -1314,7 +1315,8 @@ function createMetricCard(def, park) {
     right.append(note);
     const tsRow = document.createElement('div');
     tsRow.className = 'ts-row'; tsRow.dataset.block = id;
-    tsRow.setAttribute('role', 'group'); tsRow.setAttribute('aria-label', 'Timespan');
+    tsRow.setAttribute('role', 'group'); tsRow.setAttribute('aria-label', C.tf('uplift.chart.timespan', 'Timespan'));
+    tsRow.dataset.i18nAria = 'uplift.chart.timespan'; tsRow.dataset.enAria = 'Timespan';
     const body = document.createElement('div'); body.className = 'card-body metric-body';
     if (CH_GLUE._padObserver) [h2, tsRow, body].forEach(ch => CH_GLUE._padObserver.observe(ch));
     const host = document.createElement('div'); host.className = 'metric-plot';
@@ -1804,7 +1806,7 @@ function drawMetricChart(id) {
     const anyPts = metricServes(e.def).some(s => (cache.data[s.key] || []).length);
     if (!anyPts && !liveUsed) bits.push(C.tf('uplift.explore.no_data', 'no data in window'));
     else if (smoothed) bits.push(C.tf('uplift.explore.smoothed', 'smoothed'));
-    e.noteEl.textContent = bits.length ? bits.join(' · ') : 'live';
+    e.noteEl.textContent = bits.length ? bits.join(' · ') : C.tf('uplift.req.source.active', 'live');
 }
 /* Latest reading gets real precision; hover stays compact. Both share one
    formatter so the legend and the big readout can never disagree. */
@@ -2011,9 +2013,9 @@ async function refreshSysPct() {
 function renderMemLabel() {
     const el = $('mem-label');
     if (!el) return;
-    const parts = [['omlx memory', sysGiB('mem.used_bytes')],
-                   ['settings ceiling', sysGiB('mem.custom_ceiling_bytes')],
-                   ['iogpu wired limit', sysGiB('mem.iogpu_limit_bytes')]];
+    const parts = [[C.tf('uplift.chart.omlx_memory', 'omlx memory'), sysGiB('mem.used_bytes')],
+                   [C.tf('uplift.chart.settings_ceiling', 'settings ceiling'), sysGiB('mem.custom_ceiling_bytes')],
+                   [C.tf('uplift.chart.iogpu_limit', 'iogpu wired limit'), sysGiB('mem.iogpu_limit_bytes')]];
     if (!parts.some(p => p[1] !== null)) { el.textContent = ''; return; }
     // DOM construction, not innerHTML (project rule); b styling exists in
     // .card h2 .right b.

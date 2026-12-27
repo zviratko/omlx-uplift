@@ -53,6 +53,9 @@ TECH_WORDS = {
     # SYNC-1 run 23: French spells the time unit the same as English
     # ('15 minutes'); copied verbatim from classic's fr catalog
     "minutes",
+    # sampling parameter names (API fields top_p/top_k/min_p) and the loanword
+    # 'tokens', spelled the same in es/fr/pt-BR
+    "Top", "Min", "P", "K", "tokens",
 }
 
 

@@ -46,7 +46,7 @@ function gsLocalize() {
                 cur[k] = (typeof s === 'string' && s) ? s : ev;      // restore-or-translate, idempotent
             } else if (Array.isArray(ev) && Array.isArray(ev[0])) {  // [[value,label],…]
                 cur[k] = ev.map(([v, lbl]) => {
-                    const s = strings['uplift.gs.' + path + '.' + v];
+                    const s = strings['uplift.gs.' + path + '.' + (v === '' ? 'blank' : v)];
                     return [v, (typeof s === 'string' && s) ? s : lbl];
                 });
             }
@@ -369,7 +369,8 @@ function gsMarkSections() {
         if (!warn) { warn = document.createElement('span'); warn.className = 'rqnow'; head.append(warn); }
         // U8 (user round): amber hot-apply banner for queued-but-hot edits;
         // red restart banner takes precedence
-        warn.textContent = anyRestart ? ' RESTART REQUIRED ' : ' ⚡ HOT APPLY ON SAVE ';
+        warn.textContent = anyRestart ? ' ' + C.tf('uplift.gs.badge', 'RESTART REQUIRED') + ' '
+            : ' ⚡ ' + C.tf('uplift.gs.hot_apply', 'HOT APPLY ON SAVE') + ' ';
         warn.style.display = rows.length ? '' : 'none';
     }
     gsTabBadges();   // GS-TAB: same dirty truth feeds the section tabs
@@ -410,18 +411,19 @@ function gsUpdateSaveBtn() {
     b.classList.toggle('restart-mode', gsRestartPending && !gsForceArmed);
     b.classList.toggle('force-mode', gsForceArmed);
     b.textContent = n
-        ? (restartQ ? '▶ SAVE + RESTART (' + n + ')' : 'SAVE (' + n + ')')
-        : (gsForceArmed ? '⚠ FORCE RESTART'
-           : (gsRestartPending ? '▶ RESTART SERVER' : 'SAVE'));
+        ? (restartQ ? '▶ ' + C.tf('uplift.btn.save_restart', 'SAVE + RESTART') + ' (' + n + ')'
+            : C.tf('uplift.btn.save', 'SAVE') + ' (' + n + ')')
+        : (gsForceArmed ? '⚠ ' + C.tf('uplift.btn.force_restart', 'FORCE RESTART')
+           : (gsRestartPending ? '▶ ' + C.tf('uplift.envcat.e_server', 'RESTART SERVER') : C.tf('uplift.btn.save', 'SAVE')));
     b.title = n ? (restartQ
-        ? 'Some queued changes need a server restart to take effect. First click saves; the button then becomes RESTART SERVER.'
+        ? C.tf('uplift.gs.save_restart_title', 'Some queued changes need a server restart to take effect. First click saves; the button then becomes RESTART SERVER.')
         : (Object.keys(gsDirty).some(k => window.UpliftGSpec.GS_MODEL_UNLOAD_FLATS.has(k))
             ? C.tf('uplift.gs.unloads_notice',
                    'Saving unloads all loaded models; they reload on the next request.')
-            : 'Apply ' + n + ' queued change' + (n > 1 ? 's' : '')))
+            : C.tf('uplift.gs.apply_queued', 'Queued changes to apply: {n}', { n: n })))
         : (gsForceArmed
-            ? 'No supervisor was detected — this shuts omlx down and relies on your watchdog (launchd/menubar) to bring it back.'
-            : 'No queued changes');
+            ? C.tf('uplift.gs.force_title', 'No service manager was detected - this shuts omlx down and relies on your watchdog (launchd/menubar) to bring it back.')
+            : C.tf('uplift.gs.no_changes', 'No queued changes'));
 }
 let gsSaving = false;      // UP-19 (5): one save in flight; classic disables SAVE
 async function gsCommit() {
@@ -641,8 +643,8 @@ async function gsSaveNow(fields) {
         // files per request, so just re-fetch + re-apply).
         if ('ui_language' in fields) GLUE.loadLocale(fields.ui_language);
         $('gs-sub').textContent = GLUE.GW_LIVE
-            ? 'saved ✓'
-            : 'saved ✓ (shadow — real oMLX untouched)';
+            ? C.tf('uplift.se.saved', 'saved ✓')
+            : C.tf('uplift.se.saved', 'saved ✓') + ' ' + C.tf('uplift.mode.shadow', '(shadow)');
         GLUE.toast(C.t('uplift.toast.settings_saved_n', {n: Object.keys(fields).length}));
         return true;
     } catch (err) { GLUE.toast(C.t('uplift.toast.save_failed', {msg: D.errText(err)})); return false; }
@@ -2577,7 +2579,7 @@ function gsBodySanitize() {
             (inp.closest('[data-flat]') || { dataset: {} }).dataset.flat === 'api_key';
         const eye = document.createElement('button');
         eye.type = 'button'; eye.className = 'se-btn gs-eye'; eye.textContent = '👁';
-        eye.title = 'Show / hide the value';
+        eye.title = C.tf('uplift.gs.reveal', 'Show / hide the value');
         eye.onclick = () => {
             if (inp.type !== 'password') {
                 inp.type = 'password';

@@ -61,7 +61,8 @@ async function pollUsage() {
                 if (!c) return;
                 const a = v > 0 ? 0.15 + 0.85 * Math.sqrt(v / allMax) : 0;
                 c.style.background = v > 0 ? `color-mix(in oklab, var(--heat) ${Math.round(a * 100)}%, transparent)` : '';
-                c.title = `${day.date || ''} ${String(hIdx).padStart(2, '0')}:00 — ${C.fmtCompact(v)} tokens`;
+                c.title = C.tf('uplift.usage.heat_tip', '{date} {hour}:00 - {n} tokens', { date: day.date || '',
+                    hour: String(hIdx).padStart(2, '0'), n: C.fmtCompact(v) });
             });
         });
         if (tot.requests !== undefined) { S.usageTotals = tot; renderUsageSub(); }

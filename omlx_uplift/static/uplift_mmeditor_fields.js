@@ -102,8 +102,8 @@ function renderEditorFields(container) {
         }
         const hint = document.createElement('small'); hint.className = 'dim';
         hint.textContent = t.template
-            ? 'Global template copy: applies to this model only when saved as a profile.'
-            : 'Empty fields inherit the base model (shown greyed as "value (inherited)").';
+            ? C.tf('uplift.se.banner_template', 'Global template copy: applies to this model only when saved as a profile.')
+            : C.tf('uplift.se.banner_inherit', 'Empty fields inherit the base model (shown greyed as "value (inherited)").');
         ban.append(hint);
         container.append(ban);
     }
@@ -230,7 +230,7 @@ function renderEditorFields(container) {
             }
             renderEditorFields(root);
         },
-        options: [{ value: '', label: 'Auto-detect' },
+        options: [{ value: '', label: C.tf('modal.model_settings.model_type_auto', 'Auto-detect') },
                   ...S.MODEL_TYPE_OPTIONS.map(v => ({ value: v }))] });
 
     if (!llm) {
@@ -287,7 +287,7 @@ function renderEditorFields(container) {
         if (nlEngines.length) {
             const usable = nlEngines.find(e => e.compatible);
             const cur = CORE.seValues.external_engine || '';
-            const opts = [{ value: '', label: 'Native oMLX engine' }];
+            const opts = [{ value: '', label: C.tf('uplift.se.native_engine', 'Native oMLX engine') }];
             if (usable) opts.push({ value: usable.id, label: usable.label });
             else if (cur) opts.push({ value: cur, label: cur });   // keep a stored pick visible
             g.append(seBind('select', 'external_engine', {
@@ -308,11 +308,11 @@ function renderEditorFields(container) {
         }
         if (m.embedding_audio_supported) {
             seFam(g, 'embedding_audio_enabled',
-                seBind('bool', 'embedding_audio_enabled', { label: 'Audio Input',
-                    hint: 'Load the audio encoder so /v1/embeddings accepts audio items. Uses more memory even for text-only requests. Applies after the model reloads.' }),
+                seBind('bool', 'embedding_audio_enabled', { label: C.tf('modal.model_settings.embedding_audio', 'Audio Input'),
+                    hint: C.tf('modal.model_settings.embedding_audio_hint', 'Load the audio encoder so /v1/embeddings accepts audio items. Uses more memory even for text-only requests. Applies after the model reloads.') }),
                 [seBind('number', 'embedding_audio_max_seconds',
-                    { label: 'Max Audio Length (s)', min: 1, step: 1,
-                      hint: 'Longer audio is cut at this length. Leave empty for 30 s. The model context caps it at about 5 minutes.' })]);
+                    { label: C.tf('modal.model_settings.embedding_audio_max_seconds', 'Max Audio Length (s)'), min: 1, step: 1,
+                      hint: C.tf('modal.model_settings.embedding_audio_max_seconds_hint', 'Longer audio is cut at this length. Leave empty for 30 s. The model context caps it at about 5 minutes.') })]);
         }
         seTypeNote(container);
         seRefreshGates(container);
@@ -365,7 +365,7 @@ function renderEditorFields(container) {
     g.append(seBind('number', 'ttl_seconds', { label: 'TTL (Seconds)',
         min: 0, step: 60, disabled: !!(m && m.pinned),   // UP-18 (6): classic MO:385
         effHint: seEffHint('ttl_seconds'),
-        hint: 'Unloads the model automatically after it stays idle this long.' }));
+        hint: C.tf('modal.model_settings.ttl_seconds_hint', 'Unloads the model automatically after it stays idle this long.') }));
 
     /* ---- generation defaults: context, length, sampling (classic ms-generation) ---- */
     section('Generation Defaults');
@@ -376,10 +376,10 @@ function renderEditorFields(container) {
     g = grid();
     g.append(seBind('number', 'max_context_window', { label: 'Context Window', step: 1,
         effHint: seEffHint('max_context_window'),
-        hint: 'Sets the total context size the model can handle. Longer prompts are rejected.' }));
+        hint: C.tf('modal.model_settings.max_context_window_hint', 'Sets the total context size the model can handle. Longer prompts are rejected.') }));
     g.append(seBind('number', 'max_tokens', { label: 'Max Tokens', min: 1, step: 1,
         effHint: seEffHint('max_tokens'),
-        hint: 'Limits how many tokens the model generates in one turn when the request does not set max_tokens.' }));
+        hint: C.tf('modal.model_settings.max_tokens_hint', 'Limits how many tokens the model generates in one turn when the request does not set max_tokens.') }));
     const sampling = [
         ['temperature', 0, 2, 0.05, 'Temperature'], ['top_p', 0, 1, 0.05, 'Top P'],
         ['top_k', 0, null, 1, 'Top K'], ['repetition_penalty', 0.5, 2, 0.01, 'Repetition Penalty'],
@@ -440,15 +440,15 @@ function renderEditorFields(container) {
                 const mtpLock = (mtpNoHead || mtpOffloadLock || mtpFp16Lock)
                     && CORE.seValues.mtp_enabled !== true;
                 const mtpWhy = mtpNoHead
-                    ? (m.mtp_compatibility_reason || 'Not compatible with this model')
+                    ? (m.mtp_compatibility_reason || C.tf('uplift.se.mtp_incompatible', 'Not compatible with this model'))
                     : mtpFp16Lock
-                        ? 'Float16 activations are on — Lightning MTP cannot pair with the recast.'
-                        : 'MoE expert offload is on — this model cannot pair it with Lightning MTP.';
+                        ? C.tf('uplift.se.mtp_fp16_lock', 'Float16 activations are on - Lightning MTP cannot be combined with them.')
+                        : C.tf('uplift.se.mtp_moe_lock', 'MoE expert offload is on - this model cannot combine it with Lightning MTP.');
                 const mtpRow = seBind('bool', 'mtp_enabled', {
                     label: 'Lightning MTP',
                     disabled: mtpLock,
                     hint: mtpCompat
-                        ? "Drafts several tokens per step with the model's built-in MTP head."
+                        ? C.tf('modal.model_settings.lightning_mtp_hint', 'Drafts several tokens per step with the model\'s built-in MTP head.')
                         : mtpWhy });
                 if (mtpLock) {
                     // a disabled input swallows hover tooltips in some
@@ -510,15 +510,15 @@ function renderEditorFields(container) {
                     || !!CORE.seValues.dflash_enabled || !!CORE.seValues.specprefill_enabled;
                 const vlmRow = seBind('bool', 'vlm_mtp_enabled', { label: 'VLM MTP',
                     disabled: vlmLock,
-                    hint: 'Uses an external drafter from mlx-vlm (Gemma 4 assistant or Qwen MTP) instead of the built-in Lightning MTP drafter.' });
-                if (vlmLock) vlmRow.title = pq ? (CORE.seValues.paroquant_reason || 'Paroquant checkpoint')
-                    : 'Another offload or speculative path is enabled.';
+                    hint: C.tf('modal.model_settings.vlm_mtp_hint', 'Uses an external drafter from mlx-vlm (Gemma 4 assistant or Qwen MTP) instead of the built-in Lightning MTP drafter.') });
+                if (vlmLock) vlmRow.title = pq ? (CORE.seValues.paroquant_reason || C.tf('uplift.se.paroquant', 'Paroquant checkpoint'))
+                    : C.tf('uplift.se.vlm_lock', 'Another offload or speculative path is enabled.');
                 g.append(vlmRow);
                 const sb = seGate(sub(g), 'vlm_mtp_enabled');
                 const pool = S_.vlmMtpDrafters(models, m.id).map(
                     x => ({ value: x.id, label: x.display_name || x.id }));
                 sb.append(seBind('select', 'vlm_mtp_draft_model', { label: 'Drafter model', options: [
-                    { value: '', label: 'Select an assistant or MTP drafter…' }, ...pool], picker: true }));
+                    { value: '', label: C.tf('uplift.se.pick_assistant', 'Select an assistant or MTP drafter…') }, ...pool], picker: true }));
                 sb.append(seBind('number', 'vlm_mtp_draft_block_size',
                     { label: C.tf('uplift.ui.draft_block_size_tokens_per_round_blank_4', 'Draft block size (tokens per round, blank = 4)'), step: 1 }));
             }
@@ -546,7 +546,7 @@ function renderEditorFields(container) {
                 const pool = S_.dflashCandidates(models, m.id).map(
                     x => ({ value: x.id, label: x.display_name || x.id }));
                 sb.append(seBind('select', 'dflash_draft_model',
-                    { label: C.tf('uplift.ui.draft_model', 'Drafter model'), options: [{ value: '', label: 'Select draft model...' }, ...pool], picker: true }));
+                    { label: C.tf('uplift.ui.draft_model', 'Drafter model'), options: [{ value: '', label: C.tf('uplift.se.pick_drafter', 'Select draft model…') }, ...pool], picker: true }));
                 // SYNC-1 run 55 (upstream f7d853bf #6260): classic retired the
                 // whole DFlash tuning UI - weight bits, group size, draft
                 // window, block size and verify mode are gone from the modal,
@@ -656,7 +656,7 @@ function renderEditorFields(container) {
                 m.moe_offload_allows_mtp === true
                     ? 'This model pairs expert offload with Lightning MTP.'
                     : 'Speculative decoding (MTP/DFlash) needs the experts resident.') });
-        if (offLock) offRow.title = 'Disable the active speculative-decoding path first.';
+        if (offLock) offRow.title = C.tf('uplift.se.offload_lock', 'Disable the active speculative-decoding path first.');
         // UP-18 (7): classic's 5..95 % ladder (MOE_EXPERT_OFFLOAD_MIN/
         // MAX_PERCENT, dashboard.js:12-13) on the fraction mirror
         const fracRow = seBind('number', 'moe_expert_offload_resident_fraction',
@@ -752,7 +752,7 @@ function renderEditorFields(container) {
                     : (v === 'affine4' ? 'Affine4 (4-bit)' : 'Affine8 (8-bit)') })) });
         const tqBitsRow = seBind('select', 'turboquant_kv_bits',
             { label: C.tf('uplift.ui.bits_per_channel', 'Bits per channel'),
-              options: [2, 2.5, 3, 3.5, 4, 6, 8].map(v => ({ value: String(v), label: v + '-bit' })) });
+              options: [2, 2.5, 3, 3.5, 4, 6, 8].map(v => ({ value: String(v), label: C.tf('uplift.se.n_bit', '{n}-bit', { n: v }) })) });
         const tqBoolRow = seBind('bool', 'turboquant_kv_enabled', { label: C.tf('modal.model_settings.turboquant_kv', 'TurboQuant KV Cache'),
             // UP-18 (2): classic MO:881-886 — a PAROQUANT checkpoint
             // cannot carry a quantized KV cache (reason tooltip); VLM
@@ -762,8 +762,8 @@ function renderEditorFields(container) {
                 'Compress KV cache using vector quantization. Lower bits = more compression, higher bits = better quality. Supports 2 to 8 bits.') });
         if (CORE.seValues.is_paroquant || CORE.seValues.vlm_mtp_enabled)
             tqBoolRow.title = CORE.seValues.is_paroquant
-                ? (CORE.seValues.paroquant_reason || 'Paroquant checkpoint')
-                : 'VLM MTP cannot be combined with KV cache compression.';
+                ? (CORE.seValues.paroquant_reason || C.tf('uplift.se.paroquant', 'Paroquant checkpoint'))
+                : C.tf('uplift.se.vlm_kv_lock', 'VLM MTP cannot be combined with KV cache compression.');
         const tqFam = seFam(g, 'turboquant_kv_enabled', tqBoolRow,
             [tqSchemeRow, tqBitsRow]);
         const tqBitsCtl = tqBitsRow.querySelector('select');
@@ -812,7 +812,7 @@ function renderEditorFields(container) {
         // reasons when NOTHING fits (externalEngineReason) and an amber
         // line with the selected compatible engine's note
         // (externalEngineNote).
-        const eeOpts = [{ value: '', label: 'Native oMLX engine' }].concat(
+        const eeOpts = [{ value: '', label: C.tf('uplift.se.native_engine', 'Native oMLX engine') }].concat(
             eeList.map(e => ({ value: e.id,
                 label: e.compatible ? e.label : (e.label + ': ' + e.reason) })));
         const eeNoteLine = document.createElement('div');
@@ -907,10 +907,10 @@ function renderEditorFields(container) {
                 const cv = CORE.seValues.cache_reasoning_output;
                 g.append(seBind('select', 'cache_reasoning_output', {
                     label: C.tf('uplift.ui.cache_reasoning_output', 'Cache Reasoning Output'),
-                    hint: 'Cache <think> output for the next turn. Auto = only when history keeps it.',
-                    options: [{ value: '', label: 'Auto' },
-                              { value: 'true', label: 'Always' },
-                              { value: 'false', label: 'Never' }],
+                    hint: C.tf('uplift.se.cache_reasoning_hint', 'Cache <think> output for the next turn. Auto = only when history keeps it.'),
+                    options: [{ value: '', label: C.tf('uplift.chat.auto', 'Auto') },
+                              { value: 'true', label: C.tf('uplift.se.opt_always', 'Always') },
+                              { value: 'false', label: C.tf('uplift.se.opt_never', 'Never') }],
                 }));
                 const sel = g.lastChild.querySelector('select');
                 sel.value = cv === true ? 'true' : cv === false ? 'false' : '';
@@ -1016,7 +1016,7 @@ function renderEditorFields(container) {
                 "Converts the bfloat16 scales, norms and embeddings of this model to float16 at load. M1 and M2 GPUs emulate bfloat16, so prefill and decode run faster. Output can differ slightly from bfloat16. Not available with MoE expert offload."),
             disabled: fpLock && !CORE.seValues.activation_fp16_enabled });
         if (fpLock) {
-            fpRow.title = 'MoE expert offload is on — disable it before the float16 recast.';
+            fpRow.title = C.tf('uplift.se.fp16_moe_lock', 'MoE expert offload is on - disable it before turning on float16 activations.');
             const fi = fpRow.querySelector('input');
             if (fi) fi.title = fpRow.title;
         }
@@ -1036,7 +1036,7 @@ function renderEditorFields(container) {
             // head (:1014); as a field label it hung the em-dash off every
             // non-EN locale.
             label: C.tf('modal.model_settings.guided_grammar', 'Guided Grammar'),
-            hint: 'EBNF / regex / JSON-schema grammar applied to generation when enabled.' });
+            hint: C.tf('uplift.se.grammar_hint', 'EBNF / regex / JSON-schema grammar applied to generation when enabled.') });
         ggWrap.classList.add('se-wide');
         const ggInp = ggWrap.querySelector('textarea');
         // U2: EBNF in a 3-row box is unworkable — EXPAND opens a roomy
@@ -1049,13 +1049,13 @@ function renderEditorFields(container) {
         // R10-9: preset examples. Shape is server-pluggable later: keep it
         // a list of {id, display_name, grammar} so a route can replace this.
         const GRAMMAR_PRESETS = [
-            { id: 'json-object', display_name: 'JSON object envelope', grammar:
+            { id: 'json-object', display_name: C.tf('uplift.se.grammar_json', 'JSON object envelope'), grammar:
                 'root   ::= "{" ws "\\"name\\"" ws ":" ws string ws "," ws "score" ws ":" ws number ws "}"\n'
               + 'string ::= "\\"" [^"\\\\]* "\\"\\" | "\\\\" any "\\\\" any\n'
               + 'number ::= "-"? [0-9]+ ("." [0-9]+)?\nws       ::= " "*' },
-            { id: 'regex-date', display_name: 'Regex: ISO date', grammar:
+            { id: 'regex-date', display_name: C.tf('uplift.se.grammar_date', 'Regex: ISO date'), grammar:
                 'root ::= [0-9] [0-9] [0-9] [0-9] "-" [0-1] [0-9] "-" [0-3] [0-9]' },
-            { id: 'ebnf-calc', display_name: 'EBNF: math expression', grammar:
+            { id: 'ebnf-calc', display_name: C.tf('uplift.se.grammar_math', 'EBNF: math expression'), grammar:
                 'root     ::= expr\nexpr     ::= term (("+" / "-") term)*\nterm     ::= atom (("*" / "/") atom)*\natom     ::= [0-9]+ / "(" expr ")"' },
         ];
         const presetSel = document.createElement('select');
@@ -1225,11 +1225,11 @@ function renderEditorFields(container) {
             S.DSA_MODEL_TYPES.has(S.normType(m && m.config_model_type)))
             seFam(g, 'enableIndexCache',
                 (() => {
-                    const icBool = seBind('bool', 'enableIndexCache', { label: 'Index Cache',
+                    const icBool = seBind('bool', 'enableIndexCache', { label: C.tf('modal.model_settings.index_cache', 'Index Cache'),
                         disabled: !!CORE.seValues.is_paroquant,   // UP-18 (2), MO:1546-1551
-                        hint: 'Skip redundant indexer computation in DSA layers (DeepSeek V3/GLM-5).' });
+                        hint: C.tf('modal.model_settings.index_cache_hint', 'Skip redundant indexer computation in DSA layers (DeepSeek V3/GLM-5).') });
                     if (CORE.seValues.is_paroquant)
-                        icBool.title = CORE.seValues.paroquant_reason || 'Paroquant checkpoint';
+                        icBool.title = CORE.seValues.paroquant_reason || C.tf('uplift.se.paroquant', 'Paroquant checkpoint');
                     return icBool;
                 })(),
                 [seBind('number', 'index_cache_freq',
@@ -1276,17 +1276,17 @@ function renderEditorFields(container) {
                     disabled: !!CORE.seValues.is_paroquant || !!CORE.seValues.vlm_mtp_enabled });
                 if (CORE.seValues.is_paroquant || CORE.seValues.vlm_mtp_enabled)
                     spBool.title = CORE.seValues.is_paroquant
-                        ? (CORE.seValues.paroquant_reason || 'Paroquant checkpoint')
-                        : 'VLM MTP cannot be combined with SpecPrefill.';
+                        ? (CORE.seValues.paroquant_reason || C.tf('uplift.se.paroquant', 'Paroquant checkpoint'))
+                        : C.tf('uplift.se.vlm_sp_lock', 'VLM MTP cannot be combined with SpecPrefill.');
                 const spDraft = seBind('select', 'specprefill_draft_model',
-                    { label: C.tf('uplift.ui.draft_model', 'Drafter model'), options: [{ value: '', label: 'Select draft model...' }, ...pool], picker: true });
+                    { label: C.tf('uplift.ui.draft_model', 'Drafter model'), options: [{ value: '', label: C.tf('uplift.se.pick_drafter', 'Select draft model…') }, ...pool], picker: true });
                 const spKeep = seBind('select', 'specprefill_keep_pct', { label: 'Keep Rate', options: [
-                    { value: '0.1', label: '10% — Aggressive (~5-7x, some quality loss)' },
-                    { value: '0.2', label: '20% — Balanced (~3x, recommended)' },
-                    { value: '0.25', label: '25% — Conservative+ (~2.5x)' },
-                    { value: '0.3', label: '30% — Conservative (~2.2x)' },
-                    { value: '0.4', label: '40% — Mild (~1.8x)' },
-                    { value: '0.5', label: '50% — Minimal (~1.5x)' }], picker: true });
+                    { value: '0.1', label: '10% - Aggressive (~5-7x, some quality loss)' },
+                    { value: '0.2', label: '20% - Balanced (~3x, recommended)' },
+                    { value: '0.25', label: '25% - Conservative+ (~2.5x)' },
+                    { value: '0.3', label: '30% - Conservative (~2.2x)' },
+                    { value: '0.4', label: '40% - Mild (~1.8x)' },
+                    { value: '0.5', label: '50% - Minimal (~1.5x)' }], picker: true });
                 const spThr = seBind('number', 'specprefill_threshold',
                     { label: C.tf('modal.model_settings.specprefill_threshold', 'Threshold (tokens)'), min: 1024, max: 131072, step: 1024 });
                 // SYNC-1 run 34 (upstream 69abd86f #5562): the native split
@@ -1342,7 +1342,7 @@ function renderAne(container, g) {
         sbA.append(seBind('number', 'qwen35_ane_prefill_max_layers',
             { label: C.tf('uplift.ui.mlp_layer_limit', 'MLP layer limit'), min: 1, step: 1 }));
         seDualRow = seBind('bool', 'qwen35_ane_prefill_dual_ane',
-            { label: C.tf('uplift.ui.use_both_anes', 'Use both ANEs'), hint: 'Pin one resident program to each physical ANE instance.' });
+            { label: C.tf('uplift.ui.use_both_anes', 'Use both ANEs'), hint: C.tf('uplift.se.dual_ane_hint', 'Pin one resident program to each physical ANE instance.') });
         sbA.append(seDualRow);
         // SYNC-1 run 59 (upstream 8599069c #6414): classic's causal 2-chunk
         // pipeline switch. Turning it on forces dual ANE + GDN on and CPU
@@ -1365,7 +1365,7 @@ function renderAne(container, g) {
         sbA.append(qgBox);
     }
     seGdnRow = seBind('bool', 'qwen35_ane_prefill_gdn',
-        { label: C.tf('uplift.ui.accelerate_gdn', 'Accelerate GDN'), hint: 'Also split eligible GDN input projections across the ANEs and GPU.' });
+        { label: C.tf('uplift.ui.accelerate_gdn', 'Accelerate GDN'), hint: C.tf('uplift.se.gdn_hint', 'Also split eligible GDN input projections across the ANEs and GPU.') });
     sbA.append(seGdnRow);
     const gdnBox = seGate(seGatedDiv('se-sub'), 'qwen35_ane_prefill_gdn');
     gdnBox.append(
@@ -1390,7 +1390,7 @@ function renderAne(container, g) {
         { label: C.tf('uplift.ui.cpu_workers_0_automatic', 'CPU workers (0 = automatic)'), min: 0, step: 1 }));
     sbC.append(seBind('bool', 'qwen35_ane_prefill_cpu_shared_resource',
         { label: C.tf('uplift.ui.performance_aware_scheduling', 'Performance-aware scheduling'),
-          hint: "Uses Apple's shared-resource scheduler hint and falls back automatically." }));
+          hint: C.tf('uplift.se.shared_resource_hint', 'Uses Apple\'s shared-resource scheduler hint and falls back automatically.') }));
     sbA.append(sbC);
     // SYNC-1 run 59 (upstream 8599069c #6414): classic's causal-pipeline
     // force + lock. ON arms dual ANE and GDN, clears CPU sharing and the
@@ -1519,7 +1519,7 @@ function renderCtKwargs(container) {   // R10-5: container is the section body
             key.textContent = e.type;
         } else {
             key = document.createElement('input');
-            key.type = 'text'; key.value = e.key || ''; key.placeholder = 'key';
+            key.type = 'text'; key.value = e.key || ''; key.placeholder = C.tf('uplift.se.kwarg_key', 'key');
             key.addEventListener('input', () => { e.key = key.value; seUpdateSaveBtn(); });
         }
         let val;
@@ -1538,7 +1538,7 @@ function renderCtKwargs(container) {   // R10-5: container is the section body
             if (!e.custom && !opts.includes(e.value)) opts.unshift(e.value);
             opts.concat(['__custom__']).forEach(v => {
                 const o = document.createElement('option');
-                o.value = v; o.textContent = v === '__custom__' ? 'custom…' : v; val.append(o); });
+                o.value = v; o.textContent = v === '__custom__' ? C.tf('uplift.bench.ctx_custom', 'Custom…') : v; val.append(o); });
             val.value = e.custom ? '__custom__' : e.value;
             val.addEventListener('change', () => {
                 if (val.value === '__custom__') { e.custom = true; } else { e.custom = false; e.value = val.value; }
@@ -1553,7 +1553,7 @@ function renderCtKwargs(container) {   // R10-5: container is the section body
             }
         } else {
             val = document.createElement('input');
-            val.type = 'text'; val.placeholder = 'value';
+            val.type = 'text'; val.placeholder = C.tf('uplift.se.kwarg_value', 'value');
             val.value = String(e.value == null ? '' : e.value);
             val.addEventListener('input', () => { e.value = val.value; seUpdateSaveBtn(); });
         }
@@ -1588,7 +1588,7 @@ function renderCtKwargs(container) {   // R10-5: container is the section body
         g.append(empty);
     }
     const add = document.createElement('button');
-    add.className = 'se-btn'; add.textContent = '+ Add';
+    add.className = 'se-btn'; add.textContent = C.tf('uplift.se.kwarg_add', '+ Add');
     // R10-10: classic's Add menu — offer typed defaults, not just a blank row
     const addMenu = document.createElement('span');
     addMenu.className = 'se-addmenu'; addMenu.hidden = true;
@@ -1605,15 +1605,15 @@ function renderCtKwargs(container) {   // R10-5: container is the section body
         addMenu.append(it);
     };
     const m = CORE.seFormModel || {};
-    mkItem('Enable Thinking', () => ({ type: 'enable_thinking', value: 'true', force: false }),
+    mkItem(C.tf('uplift.se.enable_thinking', 'Enable Thinking'), () => ({ type: 'enable_thinking', value: 'true', force: false }),
         !S.isDiffusion(m) && !m.thinking_forced
         && !entries.some(e => e.type === 'enable_thinking'));
-    mkItem('Reasoning Effort', () => ({ type: 'reasoning_effort',
+    mkItem(C.tf('uplift.se.reasoning_effort', 'Reasoning Effort'), () => ({ type: 'reasoning_effort',
         value: (m.reasoning_effort_default || 'low'), custom: false, customValue: '', force: false }),
         !S.isDiffusion(m)
         && !entries.some(e => e.type === 'reasoning_effort'
             || (e.type === 'custom' && (e.key || '').trim() === 'reasoning_effort')));
-    mkItem('Custom', () => ({ type: 'custom', key: '', value: '', force: false }), true);
+    mkItem(C.tf('uplift.se.kwarg_custom', 'Custom'), () => ({ type: 'custom', key: '', value: '', force: false }), true);
     add.addEventListener('click', () => { addMenu.hidden = !addMenu.hidden; });
     g.append(add, addMenu);
     seSyncKwEntries();   // R10-6: keep the edited list live on the tab

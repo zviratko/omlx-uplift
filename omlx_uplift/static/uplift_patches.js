@@ -47,6 +47,71 @@ const PT_STATE_CLASS = {
 };
 
 function ptMsg(key, fb) { return C.tf(key, fb); }
+/* The server stores patch details in English. The standing sentences are
+   matched here and localized; anything else (gate errors, file names) is
+   shown exactly as the server sent it. */
+const PT_DETAILS = [
+    [/^enabled . applies on the next server restart$/,
+        'uplift.patches.detail.enabled_restart', 'enabled - takes effect at the next server restart', []],
+    [/^enabled . applies on the next omlx-dev build$/,
+        'uplift.patches.detail.enabled_build', 'enabled - takes effect in the next omlx-dev build', []],
+    [/^disabled . nothing to restore \(never applied\)$/,
+        'uplift.patches.detail.never_applied', 'disabled - nothing to restore (never applied)', []],
+    [/^disabled . restores on (?:the )?next (?:server )?restart$/, 'uplift.patches.detail.disabled_next',
+        'disabled - restores on next restart', []],
+    [/^disabled . restores on the next omlx-dev build$/, 'uplift.patches.detail.disabled_build',
+        'disabled - removed in the next omlx-dev build', []],
+    [/^disabled . files restored$/, 'uplift.patches.detail.disabled_restored',
+        'disabled - files restored', []],
+    [/^retired from the patch catalog - .* (\d+) days after/, 'uplift.patches.detail.retired',
+        'retired from the patch catalog - disabled; deleted by the first catalog sync {days} days after retirement unless you enable it', ['days']],
+    [/^applied to the omlx-dev build sources as v(\S+) \(v(\S+) did not fit/, 'uplift.patches.detail.build_as',
+        'applied to the omlx-dev build sources as v{v} (v{want} did not fit the current sources)', ['v', 'want']],
+    [/^applied to the omlx-dev build sources \(the current sources already/, 'uplift.patches.detail.carried',
+        'the current omlx-dev sources already contain this change', []],
+    [/^applied to the omlx-dev build sources$/, 'uplift.patches.detail.build',
+        'applied to the omlx-dev build sources', []],
+    [/^applied to the running server/, 'uplift.patches.detail.running',
+        'applied to the running server (a restart re-mounts it)', []],
+    [/^dev scope . applied to the omlx-dev build/, 'uplift.patches.detail.dev_scope',
+        'applies only to the omlx-dev build sources, not to the running server', []],
+    [/^vanilla bytes restored here/, 'uplift.patches.detail.vanilla_restored',
+        'original files restored here - omlx-dev includes the patch from its next build', []],
+    [/^installed from catalog \(optional tier\)/, 'uplift.patches.detail.optional',
+        'installed from the catalog as optional - not enabled', []],
+    [/^validated, not enabled$/, 'uplift.patches.detail.not_enabled',
+        'validated, not enabled', []],
+    [/^validated, safeguards need approval$/, 'uplift.patches.detail.need_approval',
+        'validated, safeguards need approval', []],
+    [/^v(\S+) validated, awaiting the next server restart$/, 'uplift.patches.detail.await_restart',
+        'v{v} validated, takes effect at the next server restart', ['v']],
+    [/^v(\S+) validated, awaiting the next omlx-dev build$/, 'uplift.patches.detail.await_build',
+        'v{v} validated, takes effect in the next omlx-dev build', ['v']],
+    [/^(?:auto-apply held . )?safeguards need approval: (.+)$/, 'uplift.patches.detail.held',
+        'not applied automatically - safeguards need approval: {codes}', ['codes']],
+    [/^candidate v(\S+) fetched and validated$/, 'uplift.patches.detail.candidate',
+        'new version v{v} fetched and validated', ['v']],
+    [/^not yet validated$/, 'uplift.patches.detail.not_validated',
+        'not yet validated', []],
+];
+function ptDetail(text) {
+    const s = text || '';
+    if (s === 'disabled') return '';                   // the state label says it
+    if (s === 'removed from the curated catalog') return ptMsg('uplift.patches.retired_default', s);
+    for (const [re, key, en, names] of PT_DETAILS) {
+        const m = re.exec(s);
+        if (!m) continue;
+        const vars = {};
+        names.forEach((n, i) => { vars[n] = m[i + 1]; });
+        return C.tf(key, en, vars);
+    }
+    return s;
+}
+/* chip/lamp label for a server patch state; an unknown state keeps its name */
+function ptStateLabel(state) {
+    const s = state || '';
+    return ptMsg('uplift.patches.state.' + s, s.replace(/_/g, ' ').toUpperCase());
+}
 
 /* PATCH-UI-1 (user 2026-12-17: "the browser sometimes shows an incorrect
    state"): the list is read from several places (page load, catalog sync,
@@ -420,7 +485,7 @@ function ptSafeguardLines(p) {
 function ptGroupLine(grp) {
     const msg = grp.message || '';
     const paths = grp.paths || (grp.path ? [grp.path] : []);
-    if (paths.length > 1) return paths.length + ' files: ' + msg;
+    if (paths.length > 1) return C.tf('uplift.patches.n_files', '{n} files: {msg}', { n: paths.length, msg: msg });
     return msg;
 }
 
@@ -554,8 +619,8 @@ function patchRow(p, view) {
     const lamp = document.createElement('span');
     lamp.className = 'pt-c-lamp pt-lamp '
         + (PT_STATE_CLASS[p.state] || 'pt-st-dim');
-    lamp.title = (p.state || '').replace(/_/g, ' ').toUpperCase()
-        + (p.state_detail ? ' — ' + p.state_detail : '');
+    lamp.title = ptStateLabel(p.state)
+        + (ptDetail(p.state_detail) ? ' - ' + ptDetail(p.state_detail) : '');
     row.append(lamp);
 
     // 2) ORIGIN: WHO the patch came from, condensed (repo PR# / host · file
@@ -636,8 +701,8 @@ function patchRow(p, view) {
         + ptMsg('uplift.patches.show_diff', 'show stored diff');
     origin.onclick = () => ptShowDiff(p.id, ent.v || effV);
     scell.append(origin);
-    scell.append(ptChip((p.state || '').replace(/_/g, ' ').toUpperCase(),
-        PT_STATE_CLASS[p.state] || 'pt-st-dim', p.state_detail || ''));
+    scell.append(ptChip(ptStateLabel(p.state),
+        PT_STATE_CLASS[p.state] || 'pt-st-dim', ptDetail(p.state_detail)));
     if (p.delisted) {
         // RETIRED (user report 2026-11-02): the catalog no longer publishes
         // this patch, so uplift switched it off. Say that plainly - a bare
@@ -645,7 +710,7 @@ function patchRow(p, view) {
         // and name the one action left, which stays the operator's.
         scell.append(ptChip(ptMsg('uplift.patches.retired_chip', 'RETIRED'),
             'pt-st-warn',
-            (p.delisted_reason
+            (ptDetail(p.delisted_reason)
                 || ptMsg('uplift.patches.retired_default',
                          'removed from the curated catalog'))
             + ' - '
@@ -848,7 +913,7 @@ function patchRow(p, view) {
     if (p.inactive_reason) {
         const ir = document.createElement('div');
         ir.className = 'pt-detail';
-        ir.textContent = p.inactive_reason;
+        ir.textContent = ptDetail(p.inactive_reason);
         det.append(ir);
     }
     // safeguards: grouped problem lines, advisory lines, autodetected
@@ -883,7 +948,7 @@ function patchRow(p, view) {
                 'Native kernel rebuild (required for real effect):');
             const cmd = document.createElement('code');
             cmd.textContent = p.kernel_rebuild_hint;
-            cmd.title = 'click to copy';
+            cmd.title = C.tf('uplift.ui.click_to_copy', 'click to copy');
             cmd.onclick = () => { navigator.clipboard.writeText(cmd.textContent); };
             rr.append(lbl, document.createTextNode(' '), cmd);
             box.append(rr);
@@ -956,12 +1021,12 @@ function ptManage(p) {
     box.className = 'modal nasa';
     const h = document.createElement('h3');
     h.textContent = p.id;
-    h.append(ptChip((p.state || '').replace(/_/g, ' ').toUpperCase(),
-        PT_STATE_CLASS[p.state] || 'pt-st-dim', p.state_detail || ''));
+    h.append(ptChip(ptStateLabel(p.state),
+        PT_STATE_CLASS[p.state] || 'pt-st-dim', ptDetail(p.state_detail)));
     const close = document.createElement('button');
     close.type = 'button';
     close.className = 'icon-btn';
-    close.setAttribute('aria-label', 'Close');
+    close.setAttribute('aria-label', C.tf('uplift.ui.close', 'Close'));
     close.textContent = '×';
     close.onclick = () => overlay.remove();
     h.append(close);
@@ -1265,7 +1330,7 @@ function ptEditSource(p) {
     const close = document.createElement('button');
     close.type = 'button';
     close.className = 'icon-btn';
-    close.setAttribute('aria-label', 'Close');
+    close.setAttribute('aria-label', C.tf('uplift.ui.close', 'Close'));
     close.textContent = '×';
     close.onclick = () => overlay.remove();
     h.append(close);
@@ -1477,7 +1542,7 @@ async function ptPreview() {
                     'Native kernel rebuild (required for real effect):');
                 const cmd = document.createElement('code');
                 cmd.textContent = hint;
-                cmd.title = 'click to copy';
+                cmd.title = C.tf('uplift.ui.click_to_copy', 'click to copy');
                 cmd.onclick = () => { navigator.clipboard.writeText(cmd.textContent); };
                 rr.append(lbl, document.createTextNode(' '), cmd);
                 box.append(rr);

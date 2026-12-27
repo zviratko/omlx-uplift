@@ -227,10 +227,10 @@ function seEffLive(key, input) {
     if (v !== null && v !== undefined && v !== '') { input.placeholder = ''; return; }
     const bv = seBaseVals ? seBaseVals[key] : undefined;
     if (seTab() && seTab().id !== 'base' && bv != null && bv !== '') {
-        input.placeholder = bv + ' (inherited)';
+        input.placeholder = bv + ' ' + C.tf('uplift.w.mark_inherited', '(inherited)');
         return;
     }
-    input.placeholder = seEffHint(key) || '(default)';
+    input.placeholder = seEffHint(key) || C.tf('uplift.w.mark_default', '(default)');
 }
 
 function seUpdateSaveBtn() {
@@ -271,12 +271,14 @@ function seUpdateSaveBtn() {
     const restartMode = shown === 0 && awaitingReload > 0;
     b.classList.toggle('queued', shown > 0);
     b.classList.toggle('restart-mode', restartMode);
-    const tabTxt = multi ? ' ALL' : (onProfile ? ' PROFILE' : '');
+    const saveTxt = multi ? C.tf('uplift.btn.save_all', 'SAVE ALL')
+        : (onProfile ? C.tf('uplift.btn.save_profile', 'SAVE PROFILE') : C.tf('uplift.btn.save', 'SAVE'));
     b.textContent = shown
-        ? ('SAVE' + tabTxt + ' (' + shown + ')')
+        ? (saveTxt + ' (' + shown + ')')
         : (restartMode
-            ? (loaded ? '▶ RESTART MODEL (' : '▶ LOAD MODEL (') + awaitingReload + ')'
-            : (multi ? 'SAVE ALL' : (onProfile ? 'SAVE PROFILE' : 'SAVE')));
+            ? '▶ ' + (loaded ? C.tf('uplift.envcat.e_model', 'RESTART MODEL') : C.tf('uplift.btn.load_model', 'LOAD MODEL'))
+                + ' (' + awaitingReload + ')'
+            : saveTxt);
     b.title = multi
         ? C.tf('uplift.se.save_all_title',
             'Saves the base model and every profile tab with unsaved changes in one go (base first)')
@@ -362,8 +364,8 @@ function seKwargChanges(t) {
         const av = k in a.vals ? a.vals[k] : '', bv = k in b.vals ? b.vals[k] : '';
         const af = !!a.forced[k], bf = !!b.forced[k];
         if (String(av) === String(bv) && af === bf) continue;
-        const nm = 'chat_template_kwargs.' + k + (bf ? ' (forced)' : '');
-        out.push({ key: nm, orig: af ? av + ' (forced)' : av, cur: bv,
+        const nm = 'chat_template_kwargs.' + k + (bf ? ' ' + C.tf('uplift.se.forced', '(forced)') : '');
+        out.push({ key: nm, orig: af ? av + ' ' + C.tf('uplift.se.forced', '(forced)') : av, cur: bv,
                    isSecret: false, display: MM_GLUE.gsDisplay });
     }
     return out;
@@ -434,7 +436,7 @@ function editorNode() {
     const head = document.createElement('div');
     head.className = 'editor-head';
     head.textContent = (seFormModel && seFormModel.model_alias ? seFormModel.model_alias + ' \u2192 ' : '')
-        + seModel + (seFormModel && seFormModel._missing ? '  (missing — stored settings only)' : '');
+        + seModel + (seFormModel && seFormModel._missing ? '  ' + C.tf('uplift.se.missing_head', '(missing - stored settings only)') : '');
     const tabsRow = document.createElement('div');
     tabsRow.className = 'se-tabs';
     // F-013: profile/template management rows need their own container —
@@ -688,8 +690,8 @@ function openGrammarPop(srcTa, btn) {
     const cancel = document.createElement('button');
     cancel.className = 'se-btn'; cancel.textContent = C.tf('uplift.layout.cancel', 'Cancel');
     const stat = document.createElement('span'); stat.className = 'stat-sub';
-    const count = () => { stat.textContent = ta.value.split('\n').length + ' lines · '
-                                   + ta.value.length + ' chars'; };
+    const count = () => { stat.textContent = C.tf('uplift.se.grammar_stat', '{lines} lines · {chars} chars', {
+        lines: ta.value.split('\n').length, chars: ta.value.length }); };
     ta.addEventListener('input', count); count();
     ok.onclick = () => {
         srcTa.value = ta.value;
@@ -1070,7 +1072,7 @@ function seTabChangeCount(t) {
     return n;
 }
 function seTabHasChanges(t) { return seTabChangeCount(t) > 0; }
-function seTabLabel(t) { return t.id === 'base' ? 'BASE' : (t.display_name || t.name || t.id); }
+function seTabLabel(t) { return t.id === 'base' ? C.tf('uplift.se.base', 'BASE') : (t.display_name || t.name || t.id); }
 function seActivateTab(panel, t) {
     // the tab-click activation, shared with the U84 save loop so a
     // not-currently-shown tab can be committed through the very same
@@ -1091,7 +1093,7 @@ function seActivateTab(panel, t) {
 async function commitBaseTab(panel, msg) {
     // the ACTIVE tab must be the base (seActivateTab) — this is the old
     // saveEditor body, minus the close decision (the orchestrator owns it)
-    const errors = window.UpliftModelSpec.validate(seValues, seModelEntry());
+    const errors = window.UpliftModelSpec.validate(seValues, seModelEntry(), C.tf);
     if (errors.length) {
         msg.textContent = errors[0];
         MM_GLUE.toast(errors[0]);
@@ -1359,7 +1361,7 @@ async function saveProfileCommit(panel, t, name, msg) {
     const mergedForValidate = Object.assign({}, seBaseVals,
         JSON.parse(JSON.stringify(t.workVals || {})));
     seNormalizeKwargs(mergedForValidate);   // R10-6
-    const errors = window.UpliftModelSpec.validate(mergedForValidate, seModelEntry());
+    const errors = window.UpliftModelSpec.validate(mergedForValidate, seModelEntry(), C.tf);
     if (errors.length) { msg.textContent = errors[0]; MM_GLUE.toast(errors[0]); return 'invalid'; }
     // R10-6: convert the tab's edited kwargs entries back to the raw
     // settings shape so the inheritance diff below can persist them

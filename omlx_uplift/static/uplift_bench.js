@@ -931,18 +931,29 @@ function copyTextFallback(s) {
 // + one row per result, columns separated by two spaces, right-aligned
 // numbers. Cells arrive pre-formatted (UI shows exactly what copies).
 // U49: Field/Value pairs for the context card's Copy (labels match the
-// rendered rows; the row carries the model_id when the engine stored it)
-function ctxResultPairs(models, r) {
+// rendered rows; the row carries the model_id when the engine stored it).
+// `shown` = translated labels for the card; exports keep the English heads.
+function ctxResultPairs(models, r, shown) {
     var mid = r.model_id || '';
     var pairs = [];
-    if (mid) pairs.push(['Model', mid]);
-    pairs.push(['Target', (r.target_tokens || 0).toLocaleString() + ' tokens']);
-    pairs.push(['Admission boundary', (r.measured_tokens || 0).toLocaleString() + ' tokens']);
-    pairs.push(['Verified prefill', (r.verified_tokens || 0).toLocaleString() + ' tokens']);
-    pairs.push(['Applied to Context Window', (r.applied_tokens || 0).toLocaleString() + ' tokens']);
-    pairs.push(['Capped by', r.capped_by || '\u2014']);
-    pairs.push(['Prefill speed', Math.round(r.prefill_tps || 0).toLocaleString() + ' tok/s']);
-    pairs.push(['Duration', (r.duration_s || 0) + ' s']);
+    var tok = function (n) {
+        var v = (n || 0).toLocaleString();
+        return shown ? t('uplift.bench.n_tokens', '{n} tokens').replace('{n}', v) : v + ' tokens';
+    };
+    if (mid) pairs.push([shown ? t('uplift.bench.ctx_model', 'Model') : 'Model', mid]);
+    pairs.push([shown ? t('uplift.bench.ctx_target', 'Target') : 'Target', tok(r.target_tokens)]);
+    pairs.push([shown ? t('uplift.bench.ctx_measured', 'Admission boundary') : 'Admission boundary',
+        tok(r.measured_tokens)]);
+    pairs.push([shown ? t('uplift.bench.ctx_verified', 'Verified prefill') : 'Verified prefill',
+        tok(r.verified_tokens)]);
+    pairs.push([shown ? t('uplift.bench.ctx_applied', 'Applied to Context Window')
+        : 'Applied to Context Window', tok(r.applied_tokens)]);
+    pairs.push([shown ? t('uplift.bench.ctx_capped_by', 'Capped by') : 'Capped by',
+        shown && r.capped_by ? t('ctx_bench.capped.' + r.capped_by, r.capped_by)
+            : (r.capped_by || '\u2014')]);
+    pairs.push([shown ? t('uplift.bench.ctx_speed', 'Prefill speed') : 'Prefill speed',
+        Math.round(r.prefill_tps || 0).toLocaleString() + ' tok/s']);
+    pairs.push([shown ? t('uplift.bench.ctx_duration', 'Duration') : 'Duration', (r.duration_s || 0) + ' s']);
     return pairs;
 }
 function buildTableText(headerLines, cols, rows) {
@@ -1258,7 +1269,8 @@ function loadHistory(surface, hostId, buildBody, dlOf) {
                 var sum = el('summary', null,
                     benchRunLabel(e) +
                     (e.status && e.status !== 'completed'
-                        ? ' · ' + e.status.toUpperCase() : ''));
+                        ? ' · ' + t('uplift.dl.status.' + e.status.toLowerCase(),
+                            e.status.toUpperCase()) : ''));
                 det.appendChild(sum);
                 det.appendChild(buildBody(e));
                 row.appendChild(det);
@@ -1813,7 +1825,7 @@ function tpBatchDefs(base) {
 function tpOutDef() {
     // uplift-native measured-decode column: 'tg1024' says what was REQUESTED,
     // this says what the model GENERATED (fraction on an early stop)
-    return tpCol(null, 'out', null, 'out', 'uplift.bench.tp.out_hint',
+    return tpCol(null, 'out', 'uplift.label.total_out', 'out', 'uplift.bench.tp.out_hint',
         'Measured output tokens vs the requested tg length.',
         function (r) { return outCell(r); });
 }

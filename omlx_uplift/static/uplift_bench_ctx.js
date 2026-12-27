@@ -57,7 +57,7 @@ function ctxHistoryBody(e) {
     }
     var r = rows[rows.length - 1];   // one result per context run
     var kv = ctxResultPairs(CTX.state && CTX.state.models, r);
-    kv.forEach(function (pair) {
+    ctxResultPairs(CTX.state && CTX.state.models, r, true).forEach(function (pair) {
         var tr = el('div', 'bench-result-row');
         tr.append(el('span', 'bench-label', pair[0]), el('span', null, pair[1]));
         card.appendChild(tr);

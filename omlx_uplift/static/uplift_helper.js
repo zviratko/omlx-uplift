@@ -50,8 +50,8 @@ async function openPruneDialog() {
     sub.textContent = C.tf('uplift.ui.stored_configuration_for_models_that_no_longer_e', 'Stored settings for models that no longer exist on disk.') + ' '
         + C.tf('uplift.ui.profiles_shown_as_base_name', 'Profiles appear as "model:profile". ')
         + (HG.GW_LIVE
-            ? 'Removed entries are deleted from this server\'s model_settings.json.'
-            : 'Removed entries are deleted from the sandbox model_settings.json.');
+            ? C.tf('uplift.helper.prune_note', 'Removed entries are deleted from this server\'s model_settings.json.')
+            : C.tf('uplift.helper.prune_note_shadow', 'Removed entries are deleted from the sandbox model_settings.json.'));
     const list = document.createElement('div');
     list.className = 'prune-list';
     const checks = [];
@@ -251,7 +251,7 @@ async function renderHelperModels() {
     for (const m of mk) {
         const state = document.createElement('span');
         state.className = 'spill ' + (m.loaded ? 'on' : 'off');
-        state.textContent = m.loaded ? 'LOADED' : 'IDLE';
+        state.textContent = m.loaded ? C.tf('uplift.helper.loaded', 'LOADED') : C.tf('uplift.helper.idle', 'IDLE');
         head.append(state);
     }
     mkCard.append(head);
@@ -264,8 +264,8 @@ async function renderHelperModels() {
     enabledInp.onchange = async () => {
         if (await saveIntegration({ markitdown_enabled: enabledInp.checked })) renderHelperModels();
     };
-    mkGrid.append(integField('Enable MarkItDown',
-        'Preprocess supported file attachments before LLM requests.', enabledInp));
+    mkGrid.append(integField(C.tf('uplift.helper.mk_enable', 'Enable MarkItDown'),
+        C.tf('uplift.helper.mk_enable_hint', 'Preprocess supported file attachments before LLM requests.'), enabledInp));
 
     const exposeInp = document.createElement('input');
     exposeInp.type = 'checkbox';
@@ -274,14 +274,14 @@ async function renderHelperModels() {
     exposeInp.onchange = async () => {
         if (await saveIntegration({ markitdown_expose_model: exposeInp.checked })) renderHelperModels();
     };
-    mkGrid.append(integField('Show as model',
-        'Expose MarkItDown in model lists for direct Markdown conversion requests.', exposeInp));
+    mkGrid.append(integField(C.tf('uplift.helper.mk_expose', 'Show as model'),
+        C.tf('uplift.helper.mk_expose_hint', 'Expose MarkItDown in model lists for direct Markdown conversion requests.'), exposeInp));
 
-    mkGrid.append(integField('Max file size (MB)',
-        'Reject larger document attachments before conversion.',
+    mkGrid.append(integField(C.tf('uplift.helper.mk_max_size', 'Max file size (MB)'),
+        C.tf('uplift.helper.mk_max_size_hint', 'Reject larger document attachments before conversion.'),
         integNumber('markitdown_max_file_size_mb', 1, 1024)));
-    mkGrid.append(integField('Max files per request',
-        'Limit document attachments converted in one request.',
+    mkGrid.append(integField(C.tf('uplift.helper.mk_max_files', 'Max files per request'),
+        C.tf('uplift.helper.mk_max_files_hint', 'Limit document attachments converted in one request.'),
         integNumber('markitdown_max_files_per_request', 1, 50)));
 
     // pdf engine: MarkItDown + OCR-capable models (classic: config_model_type contains 'ocr')
@@ -291,8 +291,8 @@ async function renderHelperModels() {
             pdfOpts.push([m.id, m.id]);
     const pdfSel = integSelect(pdfOpts, integ.markitdown_pdf_processing_engine || 'markitdown',
         async v => { if (await saveIntegration({ markitdown_pdf_processing_engine: v })) renderHelperModels(); });
-    const pdfField = integField('PDF processing engine',
-        'Process PDF requests by MarkItDown itself or by an OCR engine.', pdfSel);
+    const pdfField = integField(C.tf('uplift.helper.mk_pdf', 'PDF processing engine'),
+        C.tf('uplift.helper.mk_pdf_hint', 'Process PDF requests by MarkItDown itself or by an OCR engine.'), pdfSel);
     if (integ.markitdown_pdf_processing_engine === 'markitdown') {
         const warn = document.createElement('small');
         warn.className = 'fhint warn';
@@ -335,7 +335,7 @@ async function renderHelperModels() {
         inp.type = 'text'; inp.spellcheck = false;
         inp.setAttribute('list', 'cli-models');
         inp.value = integ[key] || '';
-        inp.placeholder = 'Ask every launch';
+        inp.placeholder = C.tf('uplift.helper.ask_launch', 'Ask every launch');
         inp.onchange = async () => { await saveIntegration({ [key]: inp.value || null }); };
         return inp;
     };
@@ -428,8 +428,8 @@ async function renderHelperModels() {
         [GSPEC.launchCommand('opencode', { cliPrefix: stats.cli_prefix })]);
     cliRow(C.tf('status.integrations.openclaw', 'OpenClaw'),
         [cliPick('openclaw_model'),
-         integField('Tools profile', 'Tool set the launcher passes to openclaw.',
-             integSelect([['minimal','Minimal'],['coding','Coding'],['messaging','Messaging'],['full','Full']],
+         integField(C.tf('uplift.helper.tools_profile', 'Tools profile'), C.tf('uplift.helper.tools_profile_hint', 'Tool set the launcher passes to openclaw.'),
+             integSelect([['minimal',C.tf('uplift.helper.tools_minimal', 'Minimal')],['coding',C.tf('uplift.helper.tools_coding', 'Coding')],['messaging',C.tf('uplift.helper.tools_messaging', 'Messaging')],['full',C.tf('uplift.helper.tools_full', 'Full')]],
                          integ.openclaw_tools_profile || 'coding',
                          v => saveIntegration({ openclaw_tools_profile: v })))],
         [GSPEC.launchCommand('openclaw', { cliPrefix: stats.cli_prefix,
@@ -475,8 +475,8 @@ async function renderHelperModels() {
     ], integ.web_search_provider || 'ddgs', async v => {
         if (await saveIntegration({ web_search_provider: v })) renderHelperModels();
     });
-    wsGrid.append(integField('Search provider',
-        'Backend used by the chat web search tool. DDGS Total queries every available engine and needs no key.',
+    wsGrid.append(integField(C.tf('uplift.helper.ws_provider', 'Search provider'),
+        C.tf('uplift.helper.ws_provider_hint', 'Backend used by the chat web search tool. DDGS Total queries every available engine and needs no key.'),
         provSel));
 
     if (integ.web_search_provider === 'ddgs_custom') {
@@ -487,8 +487,8 @@ async function renderHelperModels() {
         be.onchange = async () => {
             if (await saveIntegration({ web_search_ddgs_backends: be.value })) renderHelperModels();
         };
-        wsGrid.append(integField('Search engines',
-            'Comma-separated engines to query. All of these work without an API key.', be));
+        wsGrid.append(integField(C.tf('uplift.helper.ws_engines', 'Search engines'),
+            C.tf('uplift.helper.ws_engines_hint', 'Comma-separated engines to query. All of these work without an API key.'), be));
     }
     if (integ.web_search_provider === 'brave') {
         const key = document.createElement('input');
@@ -498,8 +498,8 @@ async function renderHelperModels() {
         key.onchange = async () => {
             if (await saveIntegration({ web_search_brave_api_key: key.value })) renderHelperModels();
         };
-        wsGrid.append(integField('Brave API key',
-            'Subscription token from the Brave Search API dashboard. Stored locally, never echoed.', key));
+        wsGrid.append(integField(C.tf('uplift.helper.ws_brave', 'Brave API key'),
+            C.tf('uplift.helper.ws_brave_hint', 'Subscription token from the Brave Search API dashboard. Stored locally, never echoed.'), key));
     }
     if (integ.web_search_provider === 'searxng') {
         const url = document.createElement('input');
@@ -509,21 +509,21 @@ async function renderHelperModels() {
         url.onchange = async () => {
             if (await saveIntegration({ web_search_searxng_url: url.value })) renderHelperModels();
         };
-        wsGrid.append(integField('SearXNG instance URL',
-            'Base URL of a SearXNG instance with the JSON output format enabled.', url));
+        wsGrid.append(integField(C.tf('uplift.helper.ws_searxng', 'SearXNG instance URL'),
+            C.tf('uplift.helper.ws_searxng_hint', 'Base URL of a SearXNG instance with the JSON output format enabled.'), url));
     }
 
-    wsGrid.append(integField('Results per search',
-        'How many sources one web_search call returns (1-10).',
+    wsGrid.append(integField(C.tf('uplift.helper.ws_results', 'Results per search'),
+        C.tf('uplift.helper.ws_results_hint', 'How many sources one web_search call returns (1-10).'),
         integNumber('web_search_max_results', 1, 10)));
 
     const modeSel = integSelect([
-        ['snippet', 'Snippets only'], ['full', 'Full page content'],
+        ['snippet', C.tf('uplift.helper.ws_snippets', 'Snippets only')], ['full', C.tf('uplift.helper.ws_full', 'Full page content')],
     ], integ.web_search_content_mode || 'snippet', async v => {
         if (await saveIntegration({ web_search_content_mode: v })) renderHelperModels();
     });
-    wsGrid.append(integField('Result content',
-        'Snippets keep the prompt small. Full page content fetches and inlines each result page.',
+    wsGrid.append(integField(C.tf('uplift.helper.ws_content', 'Result content'),
+        C.tf('uplift.helper.ws_content_hint', 'Snippets keep the prompt small. Full page content fetches and inlines each result page.'),
         modeSel));
 
     if (integ.web_search_content_mode === 'full') {
@@ -533,11 +533,11 @@ async function renderHelperModels() {
         tr.onchange = async () => {
             if (await saveIntegration({ web_search_content_truncate: tr.checked })) renderHelperModels();
         };
-        wsGrid.append(integField('Truncate page content',
-            'Cut each fetched page at the limit below. Turning this off can flood the model context.', tr));
+        wsGrid.append(integField(C.tf('uplift.helper.ws_truncate', 'Truncate page content'),
+            C.tf('uplift.helper.ws_truncate_hint', 'Cut each fetched page at the limit below. Turning this off can flood the model context.'), tr));
         if (integ.web_search_content_truncate) {
-            wsGrid.append(integField('Content limit (chars)',
-                'Maximum characters kept per fetched page.',
+            wsGrid.append(integField(C.tf('uplift.helper.ws_limit', 'Content limit (chars)'),
+                C.tf('uplift.helper.ws_limit_hint', 'Maximum characters kept per fetched page.'),
                 integNumber('web_search_content_max_chars', 500, 200000)));
         }
     }
@@ -571,8 +571,8 @@ async function renderHelperModels() {
                   body: JSON.stringify(body) });
             const errBody = r.error || {};
             testOut.textContent = r.ok
-                ? `Search OK: ${(r.results || []).length} results`
-                : ('Search test failed: ' + (D.errText(errBody.message || '') || 'unknown'));
+                ? C.tf('uplift.helper.ws_ok', 'Search OK - results: {n}', { n: (r.results || []).length })
+                : (C.tf('uplift.ui.search_test_failed', 'Search test failed: ') + (D.errText(errBody.message || '') || '?'));
         } catch (err) {
             testOut.textContent = C.tf('uplift.ui.search_test_failed', 'Search test failed: ') + D.errText(err);
         }
@@ -630,7 +630,7 @@ async function renderHelperModels() {
         const p = document.createElement('small'); p.className = 'fhint dim';
         p.textContent = eng.path || '';
         const h = document.createElement('small'); h.className = 'fhint dim';
-        h.textContent = eng.auto_detected ? 'Found automatically.' : 'Set by path.';
+        h.textContent = eng.auto_detected ? C.tf('uplift.helper.splash_auto', 'Found automatically.') : C.tf('uplift.helper.splash_path', 'Set by path.');
         const ctl = document.createElement('div'); ctl.className = 'row buttons';
         const badge = document.createElement('span'); badge.className = 'spill on';
         badge.textContent = ((eng.label || 'Splash') + ' ' + (eng.version || '')).trim();
@@ -704,9 +704,8 @@ async function renderHelperModels() {
             integ.splash_kv_format || 'int8',
             async v => { optErr.textContent =
                 await saveIntegrationErr({ splash_kv_format: v }); })));
-    exGrid.append(integField('Activation precision',
-        'bf16 keeps attention in bf16 on M5 and later; auto lets Splash use ' +
-        'int8 where it is faster. Applies to Splash 1.6.1 and later.',
+    exGrid.append(integField(C.tf('uplift.helper.splash_act', 'Activation precision'),
+        C.tf('uplift.helper.splash_act_hint', 'bf16 keeps attention in bf16 on M5 and later; auto lets Splash use int8 where it is faster. Applies to Splash 1.6.1 and later.'),
         integSelect([['bf16', 'bf16'], ['auto', 'auto']],
             integ.splash_activations || 'bf16',
             async v => { optErr.textContent =
@@ -718,14 +717,14 @@ async function renderHelperModels() {
         const inp = document.createElement('input');
         inp.type = 'number'; inp.min = minimum;
         inp.value = integ[key] ?? '';
-        inp.placeholder = 'Auto';
+        inp.placeholder = C.tf('uplift.chat.auto', 'Auto');
         inp.onchange = async () => {
             const previous = integ[key];
             const raw = String(inp.value).trim();
             const value = raw === '' ? null : Number(raw);
             let error = '';
             if (value !== null && !(value >= minimum))
-                error = 'Enter a size in GB, or leave the field empty for automatic.';
+                error = C.tf('uplift.helper.splash_bad_size', 'Enter a size in GB, or leave the field empty for automatic.');
             else error = await saveIntegrationErr({ [key]: value });
             if (error) { integ[key] = previous; inp.value = previous ?? ''; }
             optErr.textContent = error;
@@ -736,16 +735,11 @@ async function renderHelperModels() {
         wrap.append(inp, unit);
         return wrap;
     }
-    exGrid.append(integField('Memory limit',
-        'Empty gives Splash enough for the model\'s full context window. A ' +
-        'larger limit gives its prefix cache more room; on a smaller Mac ' +
-        'Splash fits a shorter context to the memory left. oMLX counts the ' +
-        'memory Splash plans against its own limit.',
+    exGrid.append(integField(C.tf('uplift.helper.splash_mem', 'Memory limit'),
+        C.tf('uplift.helper.splash_mem_hint', 'Empty gives Splash enough for the model\'s full context window. A larger limit gives its prefix cache more room; on a smaller Mac Splash fits a shorter context to the memory left. oMLX counts the memory Splash plans against its own limit.'),
         splashNumber('splash_max_memory_gb', 1)));
-    const ssdField = integField('SSD cache',
-        'Splash\'s own prefix cache in the oMLX SSD cache folder, kept across ' +
-        'restarts. Empty uses the oMLX SSD cache size and 0 turns it off. ' +
-        'Needs the oMLX SSD cache.',
+    const ssdField = integField(C.tf('uplift.se.dflash_ssd_cache', 'SSD cache'),
+        C.tf('uplift.helper.splash_ssd_hint', 'Splash\'s own prefix cache in the oMLX SSD cache folder, kept across restarts. Empty uses the oMLX SSD cache size and 0 turns it off. Needs the oMLX SSD cache.'),
         splashNumber('splash_ssd_cache_gb', 0));
     const ssdWarn = document.createElement('small'); ssdWarn.className = 'fhint warn';
     ssdWarn.textContent = C.tf('uplift.helper.ssd_warn',
@@ -784,9 +778,8 @@ async function renderHelperModels() {
         optErr.textContent =
             await saveIntegrationErr({ splash_ane_prefill: aneInp.checked });
     };
-    exGrid.append(integField('Neural Engine prefill',
-        'Let Splash run part of long prompts on the Neural Engine when that ' +
-        'is faster.', aneInp));
+    exGrid.append(integField(C.tf('uplift.helper.splash_ane', 'Neural Engine prefill'),
+        C.tf('uplift.helper.splash_ane_hint', 'Let Splash run part of long prompts on the Neural Engine when that is faster.'), aneInp));
     // SYNC-1 run 55 (upstream cedeedcf #6183): classic's Splash card gained
     // the "Finish thinking" switch, placed after the ANE toggle (its own
     // card order: sparse KV, concurrent, ANE, strict thinking). Labels ride
@@ -835,8 +828,8 @@ async function renderHelperModels() {
         const row = document.createElement('div'); row.className = 'urow usage';
         const name = HG.cell(m.id); name.className = 'uname';
         name.title = m.model_path || m.id;
-        const kind = /dflash/i.test(m.id) ? 'DFLASH DRAFTER'
-            : /assistant/i.test(m.id) ? 'ASSISTANT (MTP)' : 'HELPER';
+        const kind = /dflash/i.test(m.id) ? C.tf('uplift.helper.kind_dflash', 'DFLASH DRAFTER')
+            : /assistant/i.test(m.id) ? C.tf('uplift.helper.kind_assistant', 'ASSISTANT (MTP)') : C.tf('uplift.helper.kind_helper', 'HELPER');
         // U10 (user round): a drafter rides its consumers' engine — its own
         // loaded flag does not mean anything useful and the load button was
         // wrong. Show WHO uses it and light the lamp from the consumers.
@@ -852,11 +845,11 @@ async function renderHelperModels() {
         const state = document.createElement('span');
         state.className = 'spill ' + (active.length ? 'on' : 'off');
         state.textContent = users.length
-            ? (active.length ? `IN USE ×${active.length}` : `SET FOR ×${users.length}`)
-            : 'UNUSED';
+            ? (active.length ? C.tf('uplift.helper.in_use', 'IN USE') + ' ×' + active.length : C.tf('uplift.helper.set_for', 'ASSIGNED') + ' ×' + users.length)
+            : C.tf('uplift.helper.unused', 'UNUSED');
         state.title = users.length
-            ? 'Used by: ' + users.map(u => u.name + (u.loaded ? ' (loaded)' : '')).join(', ')
-            : 'No model config references this drafter';
+            ? C.tf('uplift.helper.used_by', 'Used by: ') + users.map(u => u.name + (u.loaded ? ' ' + C.tf('uplift.helper.mark_loaded', '(loaded)') : '')).join(', ')
+            : C.tf('uplift.helper.unused_title', 'No model config references this drafter');
         row.append(name, HG.cell(m.model_type || ''), HG.cell(kind),
                    HG.cell(m.actual_size_formatted || C.fmtBytes(m.actual_size || m.estimated_size || 0)), state);
         const act = document.createElement('span'); act.className = 'rowacts';
@@ -864,7 +857,7 @@ async function renderHelperModels() {
             const chip = document.createElement('button');
             chip.className = 'se-btn act' + (u.loaded ? ' on' : '');
             chip.textContent = u.name.split('/').pop().slice(0, 22);
-            chip.title = (u.loaded ? 'loaded — ' : 'not loaded — ') + u.id;
+            chip.title = (u.loaded ? C.tf('uplift.helper.is_loaded', 'loaded') : C.tf('uplift.helper.not_loaded', 'not loaded')) + ' - ' + u.id;
             chip.onclick = () => { location.hash = '#models/manager'; MM.render(true); };
             act.append(chip);
         }

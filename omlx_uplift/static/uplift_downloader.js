@@ -23,7 +23,8 @@ const API = S.API;
 const DG = D;   // FE-1: pure-primitive glue -> domkit itself
 function taskRow(t) {
     const row = document.createElement('div'); row.className = 'urow usage';
-    const st = (t.status || 'unknown').toUpperCase();
+    const st = C.tf('uplift.dl.status.' + (t.status || 'unknown').toLowerCase(),
+        (t.status || 'unknown').toUpperCase());
     // progress arrives as 0..100 already (hf/ms/oq task dicts) — classic does
     // Math.round(task.progress); the old x100 here showed "2280%"
     const pct = Math.round(t.progress || 0);
@@ -97,7 +98,7 @@ function renderTasks(hostId, kind) {
             };
             if (['downloading', 'quantizing', 'uploading', 'queued', 'pending'].includes(t.status)) {
                 active = true;
-                mkAct('CANCEL', 'Stop this task', () => DG.postJson(`${API}/admin/api/${kind}/cancel/${tid}`, {})
+                mkAct(C.tf('uplift.dl.cancel', 'CANCEL'), C.tf('uplift.dl.cancel_title', 'Stop this task'), () => DG.postJson(`${API}/admin/api/${kind}/cancel/${tid}`, {})
                     .then(() => renderTasks(hostId, kind)).catch(e => DG.toast(C.tf('uplift.dl.cancel_fail', 'cancel: ') + D.errText(e))));
                 r.classList.add('with-acts'); r.append(acts);
             } else {
@@ -108,7 +109,7 @@ function renderTasks(hostId, kind) {
                 // /admin/api/{kind}/task/{id}); the ms board inherits this
                 // render when UP-22 lands.
                 if (done || failed) {
-                    mkAct('REMOVE', C.tf('uplift.dl.remove_task_tip',
+                    mkAct(C.tf('uplift.dl.remove', 'REMOVE'), C.tf('uplift.dl.remove_task_tip',
                             'Remove this finished task from the list (files are kept)'),
                         () => DG.deleteJson(`${API}/admin/api/${kind}/task/${tid}`)
                             .then(() => renderTasks(hostId, kind))
@@ -120,7 +121,7 @@ function renderTasks(hostId, kind) {
                     // retryMSDownload) carries ms_token instead of hf_token.
                     // The token is read AT CLICK TIME — a board painted
                     // before the operator pasted a key must not send an empty one
-                    mkAct('RETRY', 'Resume this download from existing files', () => {
+                    mkAct(C.tf('uplift.dl.retry', 'RETRY'), C.tf('uplift.dl.retry_title', 'Resume this download from existing files'), () => {
                         // HF: no token in the body - the server uses the
                         // token stored in Server Settings (upstream #5974)
                         const body = kind === 'ms'
@@ -428,7 +429,7 @@ function openModelFiles(repoId) {
     const h = document.createElement('h3'); h.textContent = repoId;
     const close = document.createElement('button');
     close.type = 'button'; close.className = 'icon-btn';
-    close.setAttribute('aria-label', 'Close'); close.textContent = '×';
+    close.setAttribute('aria-label', C.tf('uplift.ui.close', 'Close')); close.textContent = '×';
     close.onclick = () => overlay.remove();
     h.append(close);
     const body = document.createElement('div'); body.className = 'dl-body';
@@ -919,8 +920,8 @@ function segBtn(id, key, en) {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'se-btn seg'; b.id = id;
     b.textContent = C.tf(key, en);
-    // NO data-i18n: the shipped strip (#dl-tab-trending & co.) is untranslated
-    // chrome and applyI18n would fight the per-source relabel below. The key +
+    // NO data-i18n: the shipped strip (#dl-tab-trending & co.) carries
+    // its own data-i18n, but applyI18n would fight the per-source relabel below. The key +
     // English are remembered instead, so paintProvider() — which runs on every
     // downloader render, i.e. right after a locale load — re-labels the pair.
     b.dataset.segKey = key; b.dataset.segEn = en;
@@ -1672,8 +1673,9 @@ function initDownloader() {
         if (s.page[DL.tab] > pages) s.page[DL.tab] = pages;
         const start = (s.page[DL.tab] - 1) * DL.size;
         // header (sortable, classic parity)
-        const cols = [['rank', '#'], ['name', 'Model'], ['params', 'Params'],
-                      ['size', 'Size'], ['downloads', 'Downloads'], ['likes', 'Likes'], [null, '']];
+        const cols = [['rank', '#'], ['name', C.tf('uplift.dl.col_model', 'Model')], ['params', C.tf('uplift.dl.col_params', 'Params')],
+                      ['size', C.tf('uplift.dl.col_size', 'Size')], ['downloads', C.tf('uplift.dl.col_downloads', 'Downloads')],
+                      ['likes', C.tf('uplift.dl.col_likes', 'Likes')], [null, '']];
         const head = document.createElement('div'); head.className = 'urow usage head';
         for (const [key, label] of cols) {
             const arrow = DL.sort.key === key && key ? (DL.sort.dir === 1 ? ' ▲' : ' ▼') : '';

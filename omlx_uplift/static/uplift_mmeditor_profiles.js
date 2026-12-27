@@ -48,7 +48,7 @@ async function openTemplateEditor(name) {
         const d = await MM_GLUE.fetchJson(`${API}/admin/api/profile-templates`);
         tpl = (d.templates || []).find(t => t.name === name) || null;
     } catch (_) {}
-    if (!tpl) { MM_GLUE.toast('template "' + name + '" not found'); return; }
+    if (!tpl) { MM_GLUE.toast(C.tf('uplift.se.template_missing', 'template "{name}" not found', { name: name })); return; }
     CORE.seModel = null;
     CORE.seFormModel = { id: name, _template: true };
     CORE.seDeferred = {};   // templates never have deferred engine settings
@@ -77,7 +77,7 @@ async function openTemplateEditor(name) {
 }
 async function saveTemplateEditor(tpl, panel) {
     const msg = panel.querySelector('#se-msg');
-    const errors = window.UpliftModelSpec.validate(CORE.seValues, CORE.seFormModel);
+    const errors = window.UpliftModelSpec.validate(CORE.seValues, CORE.seFormModel, C.tf);
     if (errors.length) { msg.textContent = errors[0]; MM_GLUE.toast(errors[0]); return; }
     // BUG-6 doctrine: no intermediate label; the button carries busy state
     const sb = document.getElementById('se-save');
@@ -122,11 +122,11 @@ function seRenderTabs(panel) {
         if (t.profileId && (MM_DATA.divergence || [])
                 .some(d => d.name === t.profileId))
             mark += ' ⚠';
-        const nm = t.id === 'base' ? 'BASE'
+        const nm = t.id === 'base' ? C.tf('uplift.se.base', 'BASE')
             : (t.template ? '\u25f1 ' : '') + (t.display_name || t.name || t.id);
         b.textContent = nm + mark;
-        b.title = t.id === 'base' ? 'Model settings (base)'
-            : (t.template ? 'Global template (copy, unsaved)' : 'Profile: ' + (t.name || ''));
+        b.title = t.id === 'base' ? C.tf('uplift.se.tab_base', 'Model settings (base)')
+            : (t.template ? C.tf('uplift.se.tab_template', 'Global template (copy, unsaved)') : C.tf('uplift.se.tab_profile', 'Profile: {name}', { name: t.name || '' }));
         // UP-30 (classic pill :276-332): an exposed profile carries the API
         // badge on its pill — AMBER when the profile also holds engine-
         // (load-time) fields, green for a request-time-only one. The server
@@ -154,7 +154,7 @@ function seRenderTabs(panel) {
         };
         if (t.id !== 'base' && !t.template) {
             const x = document.createElement('span');
-            x.className = 'se-tab-x'; x.textContent = '✕'; x.title = 'Close this tab (profile stays on server)';
+            x.className = 'se-tab-x'; x.textContent = '✕'; x.title = C.tf('uplift.se.tab_close', 'Close this tab (the profile stays on the server)');
             x.onclick = (ev) => {
                 ev.stopPropagation();
                 CORE.seTabs = CORE.seTabs.filter(z => z.id !== t.id);
@@ -180,26 +180,26 @@ function seRenderTabs(panel) {
     drop.append(ph);
     // grouped: bundled GLOBAL PRESETS (qwen3.5/…, gemma4, llama4 …), then
     // user templates, then copy-from-other-model
-    const g1 = document.createElement('optgroup'); g1.label = 'Global presets';
+    const g1 = document.createElement('optgroup'); g1.label = C.tf('uplift.se.group_presets', 'Global presets');
     for (const p of (MM_DATA.presets || [])) {
         const o = document.createElement('option'); o.value = 'pre:' + p.name;
         o.textContent = '◧ ' + (p.display_name || p.name); g1.append(o);
     }
     if (g1.children.length) drop.append(g1);
-    const g2 = document.createElement('optgroup'); g2.label = 'Model profiles (this model)';
+    const g2 = document.createElement('optgroup'); g2.label = C.tf('uplift.se.group_profiles', 'Model profiles (this model)');
     // U4: this model's own stored profiles live HERE now (apply values into
     // the active tab, no tab of their own). seLoadProfiles fills the list
     // async and re-renders the strip once loaded.
     for (const p of (MM_DATA.profiles || [])) {
         const o = document.createElement('option'); o.value = 'own:' + p.name;
-        o.textContent = '◧ ' + (p.display_name || p.name) + ' (profile)'; g2.append(o);
+        o.textContent = '◧ ' + (p.display_name || p.name) + ' ' + C.tf('uplift.se.mark_profile', '(profile)'); g2.append(o);
     }
     for (const t of (MM_DATA.templates || [])) {
         const o = document.createElement('option'); o.value = 'tpl:' + t.name;
-        o.textContent = '◱ ' + (t.display_name || t.name) + ' (template)'; g2.append(o);
+        o.textContent = '◱ ' + (t.display_name || t.name) + ' ' + C.tf('uplift.se.mark_template', '(template)'); g2.append(o);
     }
     if (g2.children.length) drop.append(g2);
-    const g3 = document.createElement('optgroup'); g3.label = 'Copy settings from model';
+    const g3 = document.createElement('optgroup'); g3.label = C.tf('uplift.se.group_copy', 'Copy settings from model');
     for (const mm of (MM_STATE.adminModels || [])) {
         if (mm.id === CORE.seModel) continue;
         const o = document.createElement('option'); o.value = 'mdl:' + mm.id;
@@ -219,16 +219,16 @@ function seRenderTabs(panel) {
     const idxM = S.settingsIdx || {};
     const missingEnt = (idxM.entries || []).filter(e => !present.has(e.id));
     const g4 = document.createElement('optgroup');
-    g4.label = 'Copy settings from missing model';
+    g4.label = C.tf('uplift.se.group_copy_missing', 'Copy settings from missing model');
     for (const e of missingEnt) {
         const o = document.createElement('option'); o.value = 'msm:' + e.id;
-        o.textContent = '⊕ ' + e.id + ' (missing)'; g4.append(o);
+        o.textContent = '⊕ ' + e.id + ' ' + C.tf('uplift.se.mark_missing', '(missing)'); g4.append(o);
     }
     for (const p of (idxM.profiles || [])) {
         if (!missingEnt.some(e => e.id === p.base)) continue;  // present bases: own-profile group covers them
         const o = document.createElement('option');
         o.value = 'msp:' + encodeURIComponent(p.base) + '|' + p.name;
-        o.textContent = '⊕ ' + p.base + ':' + (p.display_name || p.name) + ' (missing)';
+        o.textContent = '⊕ ' + p.base + ':' + (p.display_name || p.name) + ' ' + C.tf('uplift.se.mark_missing', '(missing)');
         g4.append(o);
     }
     if (g4.children.length) drop.append(g4);
@@ -238,7 +238,7 @@ function seRenderTabs(panel) {
         const kind = v.slice(0, 3), id = v.slice(4);
         if (kind === 'msm') {
             MM_GLUE.fetchJson(`${API}/admin/api/models/${encodeURIComponent(id)}/settings`)
-                .then(d => seApplyIntoActiveTab(d.settings || {}, id + ' (missing)'))
+                .then(d => seApplyIntoActiveTab(d.settings || {}, id + ' ' + C.tf('uplift.se.mark_missing', '(missing)')))
                 .catch(e => MM_GLUE.toast(C.tf('uplift.mm.load_fail', 'Load failed: ') + D.errText(e)));
         } else if (kind === 'msp') {
             const mid = decodeURIComponent(id.slice(0, id.indexOf('|')));
@@ -246,7 +246,7 @@ function seRenderTabs(panel) {
             MM_GLUE.fetchJson(`${API}/uplift/api/models/${encodeURIComponent(mid)}/profiles`)
                 .then(d => {
                     const p = (d.profiles || []).find(x => x.name === pname);
-                    if (p) seApplyIntoActiveTab(p.settings || {}, mid + ':' + pname + ' (missing)');
+                    if (p) seApplyIntoActiveTab(p.settings || {}, mid + ':' + pname + ' ' + C.tf('uplift.se.mark_missing', '(missing)'));
                     else MM_GLUE.toast(C.tf('uplift.mm.profile_missing', 'profile not found: ') + pname);
                 })
                 .catch(e => MM_GLUE.toast(C.tf('uplift.mm.load_fail', 'Load failed: ') + D.errText(e)));
@@ -340,8 +340,8 @@ function seApplyIntoActiveTab(rawSettings, sourceLabel) {
     renderEditorFields(document.getElementById('se-fields'));
     seRenderTabs(document.querySelector('.modal.editor'));
     seUpdateSaveBtn();
-    MM_GLUE.toast(n ? C.t('uplift.toast.applied_review', {source: sourceLabel, target: seIsBaseTab() ? 'BASE' : (t.display_name || t.name), n: n})
-            : `${sourceLabel}: nothing to change on this tab`);
+    MM_GLUE.toast(n ? C.t('uplift.toast.applied_review', {source: sourceLabel, target: seIsBaseTab() ? C.tf('uplift.se.base', 'BASE') : (t.display_name || t.name), n: n})
+            : C.tf('uplift.se.nothing_to_change', '{source}: nothing to change on this tab', { source: sourceLabel }));
 }
 
 function seNextAutoName() {
@@ -385,7 +385,7 @@ function seOpenProfileTab(panel, name) {
     // Open (or reuse) + activate the tab for a stored profile so the
     // alias-line EDIT button lands directly on the thing it edits.
     const p = (MM_DATA.profiles || []).find(x => x.name === name);
-    if (!p) { MM_GLUE.toast('profile "' + name + '" not found'); return; }
+    if (!p) { MM_GLUE.toast(C.tf('uplift.mm.profile_missing', 'profile not found: ') + name); return; }
     const t = seAddProfileTab(p);
     seCaptureTab();
     CORE.seActiveTab = t.id;

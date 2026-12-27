@@ -181,7 +181,8 @@ async function renderModelAdmin(force) {
         '{n} models not present', { n: missingAll.length });
     const memUsed = MM_GLUE.stats ? MM_GLUE.stats.memUsed : null;
     $('ma-mem').textContent = memUsed !== null
-        ? `memory ${C.fmtBytes(memUsed)} / ${C.fmtBytes(MM_GLUE.stats.memMax)}` : '';
+        ? C.tf('uplift.mm.memory', 'memory {used} / {max}', {
+            used: C.fmtBytes(memUsed), max: C.fmtBytes(MM_GLUE.stats.memMax) }) : '';
     if (typeSel.dataset.built !== '1') {
         const types = [...new Set(models.map(m => m.model_type).filter(Boolean))].sort();
         for (const t of types) {
@@ -220,11 +221,11 @@ async function renderModelAdmin(force) {
         }
         return c;
     };
-    leftChips.append(chip('model', 'name'), chip('type', 'type'));
-    const ageChip = chip('age', 'age');
+    leftChips.append(chip(C.tf('uplift.mm.sort_model', 'model'), 'name'), chip(C.tf('uplift.mm.sort_type', 'type'), 'type'));
+    const ageChip = chip(C.tf('uplift.mm.sort_age', 'age'), 'age');
     ageChip.title = C.tf('uplift.mm.age_sort_title',
         'Sort by model folder date (newest first)');
-    rightChips.append(ageChip, chip('size', 'size'), chip('state', 'state'));
+    rightChips.append(ageChip, chip(C.tf('uplift.mm.sort_size', 'size'), 'size'), chip(C.tf('uplift.mm.sort_state', 'state'), 'state'));
     hcL.append(leftChips, rightChips);
     const hcR = document.createElement('span');
     head.append(hcL, hcR);
@@ -237,8 +238,8 @@ async function renderModelAdmin(force) {
         name.className = 'uname';
         name.title = (m.model_path || m.id)
             + (m.folder_mtime
-                ? '\nfolder date: ' + new Date(m.folder_mtime * 1000)
-                    .toISOString().slice(0, 10) : '');   // AGE-SORT visibility
+                ? '\n' + C.tf('uplift.mm.folder_date', 'folder date: {date}', {
+                    date: new Date(m.folder_mtime * 1000).toISOString().slice(0, 10) }) : '');   // AGE-SORT visibility
         /* CARD-1 (user 2026-10-09) row order: line 1 = model NAME (top-left,
            bigger) with the type badge to its right and the copy icon after the
            badge; line 2 = the lamps (FAVOURITE/PINNED/DEFAULT/ALIAS) below the
@@ -263,7 +264,8 @@ async function renderModelAdmin(force) {
             return b;
         };
         lamps.append(
-            lamp('FAVOURITE', !!m.is_favorite, m.is_favorite ? 'Unfavorite' : 'Favorite',
+            lamp(C.tf('uplift.mm.favourite', 'FAVOURITE'), !!m.is_favorite,
+                m.is_favorite ? C.tf('uplift.mm.fav_off', 'Remove from favourites') : C.tf('uplift.mm.fav_on', 'Add to favourites'),
                 () => flagWrite(m.id, { is_favorite: !m.is_favorite },
                     () => MM_GLUE.putModelSettings(m.id, { is_favorite: !m.is_favorite }))
                     // ACHIEVEMENTS: only a successful write earns a verdict
@@ -277,13 +279,14 @@ async function renderModelAdmin(force) {
                         } catch (_) { /* verdicts never break the lamp */ }
                     })),
 
-            lamp('PINNED', !!m.pinned, m.pinned ? 'Unpin (allow unload)' : 'Keep loaded (pin)',
+            lamp(C.tf('uplift.mm.pinned', 'PINNED'), !!m.pinned,
+                m.pinned ? C.tf('uplift.mm.unpin', 'Unpin (allow unload)') : C.tf('uplift.mm.pin', 'Keep loaded (pin)'),
                 // R10-B1: classic-compat write path — is_pinned via PUT
                 // settings (the pin/unpin POSTs were mock-only sugar)
                 () => flagWrite(m.id, { pinned: !m.pinned },
                     () => MM_GLUE.putModelSettings(m.id, { is_pinned: !m.pinned }))),
-            lamp('DEFAULT', !!m.is_default,
-                m.is_default ? 'Clear default model' : 'Make default model',
+            lamp(C.tf('uplift.mm.default', 'DEFAULT'), !!m.is_default,
+                m.is_default ? C.tf('uplift.mm.default_clear', 'Clear default model') : C.tf('uplift.mm.default_set', 'Make default model'),
                 () => {
                     if (!m.is_default) for (const o of S.adminModels)
                         if (o.id !== m.id && o.is_default) flagSet(o.id, { is_default: false });
@@ -292,12 +295,12 @@ async function renderModelAdmin(force) {
                 }));
         if (m.settings && m.settings.model_alias) {
             const a = m.settings.model_alias;
-            const al = lamp('ALIAS:' + a, true, 'Serves this model on the API under the name "'
-                + a + '" — click to copy', () => copyText(a));
+            const al = lamp(C.tf('uplift.mm.alias_chip', 'ALIAS:{alias}', { alias: a }), true,
+                C.tf('uplift.mm.serves_as', 'Serves this model on the API under the name "{name}"', { name: a }) + ' - ' + C.tf('uplift.ui.click_to_copy', 'click to copy'), () => copyText(a));
             al.classList.add('alias-lamp');
             // round 6 item 9: the lamp itself copies on click, but it reads
             // as a status light — a visible copy icon makes it discoverable
-            lamps.append(al, copyBtn(a, 'Copy alias "' + a + '"'));
+            lamps.append(al, copyBtn(a, C.tf('uplift.mm.copy_name', 'Copy "{name}"', { name: a })));
         }
         // type badge: colour-coded, fixed-width like the lamps above, sits
         // left of the model name on line 2 (round 5). Unknown types stay
@@ -326,13 +329,13 @@ async function renderModelAdmin(force) {
             // unload control (same pattern as PRESENT being the load control)
             const lo = document.createElement('button');
             lo.className = 'lsw-seg on'; lo.textContent = C.tf('models.status.loaded', 'Loaded').toUpperCase();
-            lo.title = 'Model is loaded — click to unload';
+            lo.title = C.tf('uplift.mm.loaded_title', 'Model is loaded - click to unload');
             tapBtn(lo, () => MM_GLUE.postModelAction(m.id, 'unload'));
             sw.append(lo);
         } else {
             const pr = document.createElement('button');
             pr.className = 'lsw-seg present'; pr.textContent = C.tf('uplift.mm.present', 'PRESENT');
-            pr.title = 'On disk, not loaded — click to load';
+            pr.title = C.tf('uplift.mm.present_title', 'On disk, not loaded - click to load');
             tapBtn(pr, () => {
                 // The native load POST BLOCKS until the engine is ready and it
                 // runs inside S.trackWrite, so pendingWrites freezes the 8 s
@@ -340,7 +343,7 @@ async function renderModelAdmin(force) {
                 // never reach the row on a click-fired load. Paint LOADING
                 // optimistically; PRESENT comes back if the load fails, the
                 // forced re-render shows LOADED when it succeeds.
-                const undoLoading = paintLoading(sw, `${m.id} is loading`);
+                const undoLoading = paintLoading(sw, C.tf('uplift.mm.is_loading', '{model} is loading', { model: m.id }));
                 return MM_GLUE.postModelAction(m.id, 'load')
                     .catch(err => { undoLoading(); throw err; });
             });
@@ -360,7 +363,7 @@ async function renderModelAdmin(force) {
         // label ellipsises inside the fixed box rather than widening it.
         // CARD-1: badge sits between the name and its copy icon — the row's
         // first line reads NAME · TYPE · COPY, lamps moved below.
-        nmain.append(typeC, copyBtn(m.id, 'Copy model id'));
+        nmain.append(typeC, copyBtn(m.id, C.tf('uplift.mm.copy_id', 'Copy model id')));
         name.append(nmain, head1);
         requestAnimationFrame(() => {
             const fav = lamps.querySelector('.lamp');
@@ -399,14 +402,14 @@ async function renderModelAdmin(force) {
             tog('SPECPREFILL', !!s.specprefill_enabled);
             tog('DFLASH', !!s.dflash_enabled);
         }
-        if (m.is_hidden) bits.push({ txt: 'HIDDEN', cls: '' });
+        if (m.is_hidden) bits.push({ txt: C.tf('uplift.mm.hidden', 'HIDDEN'), cls: '' });
         appendChips(chips, bits);
-        const btn = (label, fn, title, noRerender) => {
+        const btn = (label, fn, title, noRerender, kind) => {
             const b = document.createElement('button');
             b.className = 'se-btn act';
-            if (label.indexOf('DELETE') === 0) b.classList.add('danger');
+            if (kind === 'danger') b.classList.add('danger');
             // EDIT is the row's one primary action; HIDE/SHOW stay plain
-            if (label === 'EDIT') b.classList.add('edit');
+            if (kind === 'edit') b.classList.add('edit');
             b.textContent = label; b.title = title || label;
             b.onclick = async () => {
                 b.disabled = true;    // no double-toggle while the write is in flight
@@ -420,20 +423,23 @@ async function renderModelAdmin(force) {
         // deletes: leftmost column, one per line; HIDE/EDIT: rightmost column
         const aDel = document.createElement('span'); aDel.className = 'act-col';
         const aEdit = document.createElement('span'); aEdit.className = 'act-col right';
-        aDel.append(btn('DELETE SETTINGS', () => confirmDialog('Delete settings',
-            `Remove the stored configuration of ${m.id}? The model stays on disk; its `
-            + 'settings return to server defaults when saved again. This cannot be undone.',
-            () => deleteStoredSettings(m.id), `Settings deleted: ${m.id}`),
-            'Delete stored settings (model stays on disk)', true));
-        aDel.append(btn('DELETE MODEL', () => confirmDialog('Delete model',
-            `Delete ${m.id} from disk? A loaded instance is unloaded first, then the `
-            + 'model directory and its stored settings are removed. This cannot be undone.',
-            () => deleteModelFromDisk(m.id), `Deleted ${m.id}`), 'Delete model from disk'));
-        aEdit.append(btn(m.is_hidden ? 'SHOW' : 'HIDE',
+        aDel.append(btn(C.tf('uplift.mm.delete_settings', 'DELETE SETTINGS'), () => confirmDialog(
+            C.tf('uplift.mm.del_settings_title', 'Delete settings'),
+            C.tf('uplift.mm.del_settings_ask', 'Remove the stored configuration of {model}? The model stays on disk; its settings return to server defaults when saved again. This cannot be undone.', { model: m.id }),
+            () => deleteStoredSettings(m.id),
+            C.tf('uplift.mm.del_settings_done', 'Settings deleted: {model}', { model: m.id })),
+            C.tf('uplift.mm.del_settings_hint', 'Delete stored settings (model stays on disk)'), true, 'danger'));
+        aDel.append(btn(C.tf('uplift.mm.del_model', 'DELETE MODEL'), () => confirmDialog(
+            C.tf('uplift.mm.del_model_title', 'Delete model'),
+            C.tf('uplift.mm.del_model_ask', 'Delete {model} from disk? A loaded instance is unloaded first, then the model directory and its stored settings are removed. This cannot be undone.', { model: m.id }),
+            () => deleteModelFromDisk(m.id),
+            C.tf('uplift.mm.del_model_done', 'Deleted {model}', { model: m.id })),
+            C.tf('uplift.mm.del_model_hint', 'Delete model from disk'), false, 'danger'));
+        aEdit.append(btn(m.is_hidden ? C.tf('uplift.mm.show', 'SHOW') : C.tf('uplift.mm.hide', 'HIDE'),
             () => flagWrite(m.id, { is_hidden: !m.is_hidden },
                 () => MM_GLUE.putModelSettings(m.id, { is_hidden: !m.is_hidden })),
-            m.is_hidden ? 'Unhide' : 'Hide from pickers'));
-        aEdit.append(btn('EDIT', () => MMF.openEditor(m.id), 'Edit settings', true));
+            m.is_hidden ? C.tf('uplift.mm.show_hint', 'Show in pickers again') : C.tf('uplift.mm.hide_hint', 'Hide from pickers')));
+        aEdit.append(btn(C.tf('uplift.voices.edit', 'EDIT'), () => MMF.openEditor(m.id), C.tf('uplift.mm.edit_settings', 'Edit settings'), true, 'edit'));
         box.append(aDel, chips, aEdit);
         row.append(name, box);
         mbox.append(row);
@@ -455,9 +461,9 @@ async function renderModelAdmin(force) {
             const uid = MM_GLUE.cell(e.id); uid.className = 'uid';
             // CARD-1: name first; missing rows have no type badge to place
             // between the name and its copy icon.
-            nmain.append(uid, copyBtn(e.id, 'Copy model id'));
+            nmain.append(uid, copyBtn(e.id, C.tf('uplift.mm.copy_id', 'Copy model id')));
             const st = document.createElement('span');
-            st.textContent = orphan.has(e.id) ? 'MISSING' : 'EXTERNAL';
+            st.textContent = orphan.has(e.id) ? C.tf('uplift.mm.missing', 'MISSING') : C.tf('uplift.mm.external', 'EXTERNAL');
             st.className = orphan.has(e.id) ? 'spill miss' : 'dim umeta';  // caution amber
             // round 9 (user 2026-09-21): state label belongs in the RIGHT
             // box, aligned with DELETE SETTINGS — not at the right edge of
@@ -466,9 +472,9 @@ async function renderModelAdmin(force) {
             if (e.alias) {
                 const al = document.createElement('button');
                 al.className = 'lamp alias-lamp on'; al.textContent = C.tf('uplift.mm.alias_chip', 'ALIAS:{alias}').replace('{alias}', e.alias);
-                al.title = 'API name "' + e.alias + '" — click to copy';
+                al.title = C.tf('uplift.mm.serves_as', 'Serves this model on the API under the name "{name}"', { name: e.alias }) + ' - ' + C.tf('uplift.ui.click_to_copy', 'click to copy');
                 tapBtn(al, () => copyText(e.alias));
-                head1.append(al, copyBtn(e.alias, 'Copy alias "' + e.alias + '"'));
+                head1.append(al, copyBtn(e.alias, C.tf('uplift.mm.copy_name', 'Copy "{name}"', { name: e.alias })));
             }
             const gap = document.createElement('span'); gap.className = 'nrow-gap';
             head1.append(gap);
@@ -482,11 +488,10 @@ async function renderModelAdmin(force) {
             const ds = document.createElement('button');
             ds.className = 'se-btn act danger'; ds.textContent = C.tf('uplift.mm.delete_settings', 'DELETE SETTINGS');
             ds.title = C.tf('uplift.ui.delete_stored_settings_for_this_missing_model', 'Delete stored settings for this missing model');
-            ds.onclick = () => confirmDialog('Delete settings',
-                `Remove stored configuration for ${e.id}? The model is not on disk; `
-                + 'its settings record is deleted. This cannot be undone.',
+            ds.onclick = () => confirmDialog(C.tf('uplift.mm.del_settings_title', 'Delete settings'),
+                C.tf('uplift.mm.del_missing_ask', 'Remove the stored configuration of {model}? The model is not on disk; its settings record is deleted. This cannot be undone.', { model: e.id }),
                 async () => { await deleteStoredSettings(e.id); },
-                `Deleted settings for ${e.id}`);
+                C.tf('uplift.mm.del_settings_done', 'Settings deleted: {model}', { model: e.id }));
             acts.append(ds);
             const aEdit = document.createElement('span'); aEdit.className = 'act-col right';
             const ed = document.createElement('button');

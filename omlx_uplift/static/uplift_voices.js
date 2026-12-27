@@ -181,7 +181,7 @@ function readFileB64(file) {
                 'reference audio exceeds 14 MiB')));
         const fr = new FileReader();
         fr.onload = () => res(String(fr.result).split(',')[1] || '');
-        fr.onerror = () => rej(new Error('read failed'));
+        fr.onerror = () => rej(new Error(C.tf('uplift.ui.read_failed', 'read failed')));
         fr.readAsDataURL(file);
     });
 }
@@ -1079,7 +1079,7 @@ function voiceForm(models, sttSelf) {
                         langVal() ? { language: langVal() } : {}))).blob();
                 const fr = new FileReader();
                 await new Promise((res, rej) => {
-                    fr.onload = () => res(); fr.onerror = () => rej(new Error('read failed'));
+                    fr.onload = () => res(); fr.onerror = () => rej(new Error(C.tf('uplift.ui.read_failed', 'read failed')));
                     fr.readAsDataURL(blob);
                 });
                 extras.ref_audio_b64 = String(fr.result).split(',')[1] || '';

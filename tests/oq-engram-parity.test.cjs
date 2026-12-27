@@ -57,7 +57,7 @@ test('row gates off for table-less sources and the switch resets', () => {
         'updateConditional must gate the row by the table-type set');
     assert.match(
         src,
-        /qzGate\(rowNgram, isNgram,[\s\S]{0,140}?\);\s*if \(!isNgram\) cbNgram\.checked = false;/,
+        /qzGate\(rowNgram, isNgram,[\s\S]{0,260}?\);\s*if \(!isNgram\) cbNgram\.checked = false;/,
         'the gate must dim the row and clear a stale check');
     assert.doesNotMatch(src, /rowNgram\.hidden/,
         'negative pin: the Engram row must never go back to hidden (reflow)');
@@ -68,8 +68,8 @@ test('row swaps the PLE label pair for non-deepseek_v41 tables (run 55)', () => 
         /C\.tf\('models\.oq\.preserve_ngram_qwen4', 'Keep original PLE table'\)/,
         'non-DeepSeek sources ride classic preserve_ngram_qwen4 (EN fallback byte-equal)');
     assert.match(src,
-        /C\.tf\('models\.oq\.preserve_ngram', 'Keep original Engram tables'\)/,
-        'DeepSeek sources ride classic preserve_ngram');
+        /C\.tf\('uplift\.mo\.keep_ngram', 'Keep original Engram tables'\)/,
+        'DeepSeek sources use the overlay key (classic leaves it English in most locales)');
 });
 
 test('toggling the switch re-arms the estimate (classic x-effect parity)', () => {

@@ -126,11 +126,11 @@ function open(id, rebuild) {
     const note = document.createElement('span'); note.className = 'chart-pop-note';
     const btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'chart-pop-x'; btn.textContent = '\u00d7';
-    btn.setAttribute('aria-label', 'Close');
+    btn.setAttribute('aria-label', C.tf('uplift.ui.close', 'Close'));
     head.append(title, note, btn);
     const tsRow = document.createElement('div');
     tsRow.className = 'ts-row chart-pop-ts';
-    tsRow.setAttribute('role', 'group'); tsRow.setAttribute('aria-label', 'Timespan');
+    tsRow.setAttribute('role', 'group'); tsRow.setAttribute('aria-label', C.tf('uplift.chart.timespan', 'Timespan'));
     const host = document.createElement('div'); host.className = 'chart-pop-plot';
     box.append(head, tsRow, host);
     overlay.append(box);

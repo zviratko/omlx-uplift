@@ -346,12 +346,12 @@ function aliasTree(m) {
         // into a right-aligned box that keeps 2 rows until "and X more".
         const lab = document.createElement('span'); lab.className = 'alias-lab';
         const mk = MM_GLUE.cell(alias); mk.className = 'alias-name';
-        mk.title = tip || ('Serves this model on the API under the name "' + alias + '"');
+        mk.title = tip || (C.tf('uplift.mm.serves_as', 'Serves this model on the API under the name "{name}"', { name: alias }));
         const edit = document.createElement('button');
         edit.type = 'button'; edit.className = 'se-btn act edit alias-edit';
         edit.textContent = C.tf('uplift.voices.edit', 'EDIT');
         edit.title = profileName ? C.tf('uplift.ui.edit_profile', 'Edit this profile')
-                                 : 'Edit settings';
+                                 : C.tf('uplift.mm.edit_settings', 'Edit settings');
         edit.onclick = (e) => { e.stopPropagation(); MMF.openEditor(m.id, profileName); };
         // profiles copy as "mainModel:profileName" using the FRIENDLY name
         // (what you actually serve), not the stored slug (round 5); profiles
@@ -364,7 +364,7 @@ function aliasTree(m) {
         } else lab0 = null;
         const copyTarget = profileName ? m.id + ':' + alias : alias;
         if (lab0) lab.append(lab0, mk); else lab.append(mk);
-        lab.append(copyBtn(copyTarget, 'Copy "' + copyTarget + '"'), labBreak(), edit);
+        lab.append(copyBtn(copyTarget, C.tf('uplift.mm.copy_name', 'Copy "{name}"', { name: copyTarget })), labBreak(), edit);
         const host = foldHost(2);
         host.classList.add('alias-chips');
         appendChips(host, chips.map(t => ({ txt: t, cls: '' })));
@@ -375,7 +375,7 @@ function aliasTree(m) {
     // profile — it shows as an ALIAS lamp next to FAVOURITE/PINNED/DEFAULT
     for (const p of (m.exposed_profiles || []))
         line(p.api_name || p.name, aliasDiffChips(p.settings, m.settings),
-             'Serves this model on the API under the name "' + (p.api_name || p.name) + '"',
+             C.tf('uplift.mm.serves_as', 'Serves this model on the API under the name "{name}"', { name: p.api_name || p.name }),
              p.name);
     // stored (not-yet-exposed) profiles: dim chips so they are not invisible.
     // Cached briefly; invalidated whenever the editor writes a profile.
@@ -390,14 +390,14 @@ function aliasTree(m) {
             const pre = document.createElement('span');
             pre.className = 'alias-name dim'; pre.textContent = m.id + ':';
             const mk = MM_GLUE.cell(p.display_name || p.name); mk.className = 'alias-name';
-            mk.title = 'Stored profile — expose it as an API model from the editor to serve requests under its name';
+            mk.title = C.tf('uplift.mm.stored_profile', 'Stored profile - expose it as an API model from the editor to serve requests under its name');
             const edit = document.createElement('button');
             edit.type = 'button'; edit.className = 'se-btn act edit alias-edit';
             edit.textContent = C.tf('uplift.voices.edit', 'EDIT');
             edit.title = C.tf('uplift.ui.edit_profile', 'Edit this profile');
             edit.onclick = (e) => { e.stopPropagation(); MMF.openEditor(m.id, p.name); };
             const copyT = m.id + ':' + (p.display_name || p.name);   // friendly, not slug
-            lab.append(pre, mk, copyBtn(copyT, 'Copy "' + copyT + '"'), labBreak(), edit);
+            lab.append(pre, mk, copyBtn(copyT, C.tf('uplift.mm.copy_name', 'Copy "{name}"', { name: copyT })), labBreak(), edit);
             const host = foldHost(2);
             host.classList.add('alias-chips');
             appendChips(host, aliasDiffChips(p.settings, m.settings).map(t => ({ txt: t, cls: '' })));

@@ -427,7 +427,7 @@ test('the effort enters the U78 turn snapshot and the provenance chip', async ()
     assert.equal(ai.params && ai.params.reasoning_effort, 'medium',
                  'effort rides the per-turn provenance snapshot');
     // classic prints effort in the per-turn summary (chat.html:7144)
-    assert.match(SRC, /bits\.push\('effort ' \+ pp\.reasoning_effort\)/);
+    assert.match(SRC, /bits\.push\(t\('uplift\.chat\.prov_effort', 'effort \{level\}'\)\s*\.replace\('\{level\}', pp\.reasoning_effort\)\)/);
     assert.match(SRC, /if \(effort\) body\.reasoning_effort = effort;/);
 });
 

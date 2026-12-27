@@ -491,7 +491,11 @@
     /* ---- client-side validation (mirrors validateQwenOqA8Settings /
        validateQwenAneSettings + server __post_init__ conflicts) ---- */
     const num = v => Number(v);
-    function validate(ms, model) {
+    /* `tr` is the host's C.tf(key, english, vars); without it (node tests)
+       the English text is used. */
+    function validate(ms, model, tr) {
+        const T = tr || ((key, en, vars) => en.replace(/\{(\w+)\}/g,
+            (m, k) => (vars && vars[k] !== undefined ? String(vars[k]) : m)));
         const errors = [];
         // MT-1: every check below validates a type-gated (LLM/VLM) family.
         // A non-LLM model's stale hidden values must not block an unrelated
@@ -506,29 +510,29 @@
             if (v === null || v === undefined || v === '') return;
             const n = num(v);
             if (!Number.isFinite(n) || n < lo || n > hi)
-                errors.push(label + ' must be between ' + lo + ' and ' + hi + '.');
+                errors.push(T('uplift.se.err.range', '{field} must be between {lo} and {hi}.', { field: label, lo: lo, hi: hi }));
         };
-        rng('Temperature', ms.temperature, 0, 2);
-        rng('Top P', ms.top_p, 0, 1);
-        rng('Min P', ms.min_p, 0, 1);
-        rng('Repetition Penalty', ms.repetition_penalty, 0.5, 2);
-        rng('Presence Penalty', ms.presence_penalty, -2, 2);
+        rng(T('uplift.se.temperature', 'Temperature'), ms.temperature, 0, 2);
+        rng(T('uplift.se.top_p', 'Top P'), ms.top_p, 0, 1);
+        rng(T('uplift.se.min_p', 'Min P'), ms.min_p, 0, 1);
+        rng(T('uplift.se.repetition_penalty', 'Repetition Penalty'), ms.repetition_penalty, 0.5, 2);
+        rng(T('uplift.se.presence_penalty', 'Presence Penalty'), ms.presence_penalty, -2, 2);
         if (ms.top_k !== null && ms.top_k !== undefined && ms.top_k !== '') {
             const n = num(ms.top_k);
             if (!Number.isInteger(n) || n < 0)
-                errors.push('Top K must be an integer of at least 0.');
+                errors.push(T('uplift.se.err.top_k', 'Top K must be an integer of at least 0.'));
         }
         // SYNC-1 fire 18: classic gates the whole A8 check on the row being
         // shown (validateA8PrefillSettings) — a family the row never renders
         // for cannot block a save.
         if (ms.a8_prefill_enabled && showsA8Prefill(model, ms)) {
             if (ms.qwen35_ane_prefill_enabled)
-                errors.push('ANE prefill and INT8 activation prefill cannot both be enabled; they accelerate the same projections. Turn one off.');
+                errors.push(T('uplift.se.err.ane_a8', 'ANE prefill and INT8 activation prefill cannot both be enabled; they accelerate the same projections. Turn one off.'));
             const mt = num(ms.a8_prefill_min_tokens);
-            if (!Number.isInteger(mt) || mt < 1) errors.push('A8 minimum prompt tokens must be a positive integer.');
+            if (!Number.isInteger(mt) || mt < 1) errors.push(T('uplift.se.err.a8_min', 'A8 minimum prompt tokens must be a positive integer.'));
         }
         if (ms.mtp_enabled && ms.dflash_enabled)
-            errors.push('Lightning MTP and DFlash cannot both be enabled; choose one speculative-decoding path.');
+            errors.push(T('uplift.se.err.mtp_dflash', 'Lightning MTP and DFlash cannot both be enabled; choose one speculative-decoding path.'));
         // MTP-HEAD (user 2026-10-21): the editor locks the toggle when the
         // DTO says the model has no MTP head; this mirror stops a stale/
         // hand-crafted state from ever PUTting it. Only the EXPLICIT false
@@ -538,65 +542,65 @@
         if (ms.mtp_enabled && model && !model._template && !model._missing
                 && model.mtp_compatible === false)
             errors.push(model.mtp_compatibility_reason
-                || 'Lightning MTP is not compatible with this model — it has no built-in MTP head.');
+                || T('uplift.se.err.mtp_head', 'Lightning MTP is not compatible with this model - it has no built-in MTP head.'));
         if (ms.vlm_mtp_enabled) {
             for (const [label, on] of [['DFlash', ms.dflash_enabled], ['SpecPrefill', ms.specprefill_enabled],
-                                       ['Lightning MTP', ms.mtp_enabled], ['KV cache compression', ms.turboquant_kv_enabled]])
-                if (on) errors.push(`VLM MTP and ${label} cannot both be enabled; choose one speculative path per model.`);
+                                       ['Lightning MTP', ms.mtp_enabled], [T('uplift.se.turboquant_kv_enabled', 'KV cache compression'), ms.turboquant_kv_enabled]])
+                if (on) errors.push(T('uplift.se.err.vlm_with', 'VLM MTP and {feature} cannot both be enabled; choose one speculative path per model.', { feature: label }));
             if (ms.guided_grammar_enabled || ms.repetition_penalty != null || ms.presence_penalty != null)
-                errors.push('VLM MTP cannot be combined with guided grammar or repetition/presence penalties (per-request logits processors).');
+                errors.push(T('uplift.se.err.vlm_grammar', 'VLM MTP cannot be combined with guided grammar or repetition/presence penalties (per-request logits processors).'));
         }
         if (ms.moe_expert_offload_enabled && (ms.vlm_mtp_enabled || ms.dflash_enabled))
-            errors.push('MoE expert offload cannot be combined with VLM MTP or DFlash; disable speculative decoding first.');
+            errors.push(T('uplift.se.err.moe_spec', 'MoE expert offload cannot be combined with VLM MTP or DFlash; disable speculative decoding first.'));
         // UP-18 (1): Lightning MTP rides MoE offload on models the server
         // vouches for (moe_offload_allows_mtp — deepseek_v41/glm5_next/
         // qwen4_exp). The old blanket block falsely denied those.
         if (ms.moe_expert_offload_enabled && ms.mtp_enabled && !ms.moe_offload_allows_mtp)
-            errors.push('MoE expert offload cannot be combined with Lightning MTP on this model; disable one of them.');
+            errors.push(T('uplift.se.err.moe_mtp', 'MoE expert offload cannot be combined with Lightning MTP on this model; disable one of them.'));
         // SYNC-1 (upstream 95e0fd6 #4819): offload slots live outside the
         // module tree, so the recast leaves them bf16 — the server refuses
         // the pair outright (model_settings.py validate_moe_expert_offload).
         if (ms.moe_expert_offload_enabled && ms.activation_fp16_enabled)
-            errors.push('MoE expert offload cannot be combined with the float16 activation recast; disable one of them first.');
+            errors.push(T('uplift.se.err.moe_fp16', 'MoE expert offload cannot be combined with the float16 activation recast; disable one of them first.'));
         // SYNC-1 (upstream d59d797 #4855): classic's save-time range check
         // (validateGpuPowerLimit) — the server clamps <=0 to None, and the
         // 2..1000 W ladder is the UI contract.
         if (ms.enableGpuPowerLimit) {
             const gw = num(ms.gpu_power_limit_w);
             if (!Number.isInteger(gw) || gw < 2 || gw > 1000)
-                errors.push('GPU power limit must be a whole number from 2 to 1000 W.');
+                errors.push(T('uplift.se.err.gpu_w', 'GPU power limit must be a whole number from 2 to 1000 W.'));
         }
         // UP-18 (2): a PAROQUANT checkpoint cannot carry KV compression,
         // VLM MTP, SpecPrefill or Index Cache (classic disables the rows).
         if (ms.is_paroquant && (ms.turboquant_kv_enabled || ms.vlm_mtp_enabled
                 || ms.specprefill_enabled || ms.enableIndexCache))
             errors.push(ms.paroquant_reason
-                || 'Paroquant checkpoint: KV compression, VLM MTP, SpecPrefill and Index Cache are unavailable.');
+                || T('uplift.se.err.paroquant', 'Paroquant checkpoint: KV compression, VLM MTP, SpecPrefill and Index Cache are unavailable.'));
         // UP-18 (7): classic keeps resident experts in 5..95 % (the API
         // accepts fractions outside; the UI ladder does not ship them)
         const frac = num(ms.moe_expert_offload_resident_fraction);
         if (!(frac >= 0.05 && frac <= 0.95))
-            errors.push('MoE resident experts must be between 5% and 95%.');
+            errors.push(T('uplift.se.err.moe_frac', 'MoE resident experts must be between 5% and 95%.'));
         // UP-18 (4): classic's index-cache frequency ladder (min 2, max 16)
         if (ms.enableIndexCache) {
             const f = num(ms.index_cache_freq);
             if (!Number.isInteger(f) || f < 2 || f > 16)
-                errors.push('Index Cache frequency must be an integer between 2 and 16.');
+                errors.push(T('uplift.se.err.index_freq', 'Index Cache frequency must be an integer between 2 and 16.'));
         }
         if (ms.qwen35_ane_prefill_enabled) {
             const seq = num(ms.qwen35_ane_prefill_sequence_length);
-            if (!Number.isInteger(seq) || seq < 1024) errors.push('ANE prompt block must be an integer of at least 1024.');
-            else if (seq % 64 !== 0) errors.push('ANE prompt block must be a multiple of 64.');
+            if (!Number.isInteger(seq) || seq < 1024) errors.push(T('uplift.se.err.ane_block', 'ANE prompt block must be an integer of at least 1024.'));
+            else if (seq % 64 !== 0) errors.push(T('uplift.se.err.ane_block64', 'ANE prompt block must be a multiple of 64.'));
             const tp = num(ms.qwen35_ane_prefill_tail_padding_min_tokens);
-            if (!Number.isInteger(tp) || tp < 0) errors.push('ANE tail padding threshold must be an integer of at least 0.');
+            if (!Number.isInteger(tp) || tp < 0) errors.push(T('uplift.se.err.ane_tail', 'ANE tail padding threshold must be an integer of at least 0.'));
             if (ms.qwen35_ane_prefill_gdn) {
                 const gf = num(ms.qwen35_ane_prefill_gdn_fraction);
-                if (!(gf > 0 && gf <= 1)) errors.push('ANE GDN fraction must be in (0, 1].');
+                if (!(gf > 0 && gf <= 1)) errors.push(T('uplift.se.err.ane_gdn', 'ANE GDN fraction must be in (0, 1].'));
             }
         }
         if (ms.specprefill_enabled) {
             const keep = num(ms.specprefill_keep_pct);
-            if (!(keep >= 0.1 && keep <= 0.5)) errors.push('SpecPrefill keep percentage must be between 0.1 and 0.5.');
+            if (!(keep >= 0.1 && keep <= 0.5)) errors.push(T('uplift.se.err.keep_pct', 'SpecPrefill keep percentage must be between 0.1 and 0.5.'));
         }
         // SYNC-1 run 29 (upstream f50cd819 #5449): the adapter runs the
         // targeted projections from the checkpoint weights, so every setting
@@ -607,13 +611,13 @@
         if (ms.lora_adapter) {
             const conflict = [['DFlash', ms.dflash_enabled],
                               ['VLM MTP', ms.vlm_mtp_enabled],
-                              ['ANE prefill', ms.qwen35_ane_prefill_enabled],
-                              ['MoE expert offload', ms.moe_expert_offload_enabled],
-                              ['a Prefill Accelerator', !!ms.prefill_helper_node_id],
-                              ['an external engine', !!ms.external_engine]]
+                              [T('uplift.se.err.f_ane', 'ANE prefill'), ms.qwen35_ane_prefill_enabled],
+                              [T('uplift.se.err.f_moe', 'MoE expert offload'), ms.moe_expert_offload_enabled],
+                              [T('uplift.se.err.f_helper', 'a Prefill Accelerator'), !!ms.prefill_helper_node_id],
+                              [T('uplift.se.err.f_engine', 'an external engine'), !!ms.external_engine]]
                 .find(pair => pair[1]);
             if (conflict)
-                errors.push('A LoRA adapter cannot be combined with ' + conflict[0] + '.');
+                errors.push(T('uplift.se.err.lora', 'A LoRA adapter cannot be combined with {feature}.', { feature: conflict[0] }));
         }
         return errors;
     }

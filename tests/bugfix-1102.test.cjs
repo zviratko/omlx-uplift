@@ -248,7 +248,8 @@ test('BUG1: the retired card renders the shipped chip text', () => {
     const scell = { append: x => appended.push(x) };
     const ptChip = (label, cls, title) => ({ label, cls, title });
     const ptMsg = (key, fallback) => en[key] || fallback;
-    const run = new Function('p', 'scell', 'ptChip', 'ptMsg', block);
+    const run = new Function('p', 'scell', 'ptChip', 'ptMsg',
+        'const ptDetail = s => s || \'\';' + block);
 
     run({ delisted: '2026-11-02T20:00:00+00:00',
           delisted_prune_at: '2026-11-16',

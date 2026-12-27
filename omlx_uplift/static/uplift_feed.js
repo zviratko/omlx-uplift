@@ -278,7 +278,7 @@ function renderReqFeed() {
         feedOrder = rows.slice(0, MAX_REQFEED).map(r => r.id);
         const activeN = rows.filter(isActive).length;
         $('reqfeed-sub').textContent = rows.length
-            ? `${rows.length} tracked · ${activeN} active` : '';
+            ? C.tf('uplift.feed.counts', '{n} tracked · {active} active', { n: rows.length, active: activeN }) : '';
     }
     const sorted = feedOrder;
     // ISSUE-7 (overflow + pagination): draw only what fits the card box —
@@ -359,8 +359,8 @@ function makeFeedRow(r, locale) {
     const row = document.createElement('div'); row.className = 'model-row';
     const badge = document.createElement('span');
     badge.className = `badge ${r.state.charAt(0).toUpperCase() + r.state.slice(1)}`;
-    badge.textContent = r.state;
-    if (r.origin === 'real') { badge.title = 'real traffic'; }
+    badge.textContent = C.tf('uplift.inflight.' + r.state, r.state);
+    if (r.origin === 'real') { badge.title = C.tf('uplift.feed.real', 'real traffic'); }
     // ISSUE-8: start time BEFORE the request id (user ask). HH:MM:SS,
     // server-side birth when known, first-seen time otherwise.
     const born = document.createElement('span');
@@ -378,8 +378,8 @@ function makeFeedRow(r, locale) {
     const meta = document.createElement('span');
     meta.className = 'model-meta';
     const bits = [];
-    if (r.prompt) bits.push(`in ${C.fmtCompact(r.prompt)}`);
-    if (r.completion) bits.push(`out ${C.fmtCompact(r.completion)}`);
+    if (r.prompt) bits.push(C.tf('uplift.label.total_in', 'in') + ' ' + C.fmtCompact(r.prompt));
+    if (r.completion) bits.push(C.tf('uplift.label.total_out', 'out') + ' ' + C.fmtCompact(r.completion));
     if (r.tps) bits.push(`${r.tps.toFixed(0)} t/s`);
     meta.textContent = bits.join(' · ');
     row.append(badge, born, name, meta);
@@ -397,7 +397,7 @@ function makeFeedRow(r, locale) {
     row.append(insp);
     if (['queued', 'prefilling', 'generating'].includes(r.state)) {
         const x = document.createElement('button');
-        x.className = 'se-btn'; x.textContent = '✕'; x.title = 'Cancel request';
+        x.className = 'se-btn'; x.textContent = '✕'; x.title = C.tf('uplift.req.cancel', 'CANCEL REQUEST');
         x.onclick = async () => {
             try {
                 await D.postJson(`${API}/admin/api/requests/${encodeURIComponent(r.id)}/cancel`, {});

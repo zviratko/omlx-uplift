@@ -63,7 +63,7 @@ function build(kind, o) {
             if (cur && ![...input.options].some(el => el.value === cur)) {
                 const el = document.createElement('option');
                 el.value = cur;
-                el.textContent = cur + ' (current)';
+                el.textContent = cur + ' ' + wt('uplift.w.mark_current', '(current)');
                 el.selected = true;
                 input.prepend(el);
             }
@@ -86,17 +86,17 @@ function build(kind, o) {
         // empty = inherit, placeholder shows the base value.
         // U3: never a blind empty — base value, else the server's own default
         input = buildNumber(o);
-        input.placeholder = o.baseVal != null ? String(o.baseVal) + ' (inherited)'
-                                              : (o.effHint || '(default)');
+        input.placeholder = o.baseVal != null ? String(o.baseVal) + ' ' + wt('uplift.w.mark_inherited', '(inherited)')
+                                              : (o.effHint || wt('uplift.w.mark_default', '(default)'));
         kind = 'number';
     } else if (kind === 'inheritable-text') {
         input = document.createElement('input');
         input.type = 'text';
         input.value = o.value == null ? '' : o.value;
         if (o.baseVal != null && o.baseVal !== '') {
-            input.placeholder = String(o.baseVal) + ' (inherited)';
+            input.placeholder = String(o.baseVal) + ' ' + wt('uplift.w.mark_inherited', '(inherited)');
         } else {
-            input.placeholder = o.effHint || '(default)';
+            input.placeholder = o.effHint || wt('uplift.w.mark_default', '(default)');
         }
         kind = 'text';
     } else if (kind === 'inheritable-bool') {
@@ -124,7 +124,7 @@ function build(kind, o) {
         // explicitly (including '' = never hint) to opt into the U3 rule.
         if (o.placeholder) input.placeholder = o.placeholder;
         if (input.value === '' && o.effHint !== undefined) {
-            input.placeholder = o.effHint || '(default)';
+            input.placeholder = o.effHint || wt('uplift.w.mark_default', '(default)');
         }
     } else {
         return null;                       // bespoke control stays with host

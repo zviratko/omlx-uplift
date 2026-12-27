@@ -351,7 +351,7 @@ var DEC = {
                 if (total) {
                     this.renderStatus(String(a.model_id || ''));
                     setBar('bench-dec-status', done / total * 100,
-                        done + '/' + total + ' packs');
+                        t('uplift.bench.n_packs', '{n} packs').replace('{n}', done + '/' + total));
                 }
                 this.startStream(a.run_id);
             }

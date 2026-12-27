@@ -10,13 +10,13 @@ test('UP-24: terminal task rows get REMOVE on every board kind', () => {
     const d = S('uplift_downloader.js');
     const i = d.indexOf("if (['downloading', 'quantizing'");
     const seg = d.slice(i, d.indexOf('host.append(r);', i));
-    assert.match(seg, /mkAct\('REMOVE'/);
+    assert.match(seg, /mkAct\(C\.tf\('uplift\.dl\.remove', 'REMOVE'\)/);
     assert.match(seg, /DG\.deleteJson\(`\$\{API\}\/admin\/api\/\$\{kind\}\/task\/\$\{tid\}`\)/);
     // REMOVE lives on the terminal branch, NOT the active one
     const activeEnd = seg.indexOf("r.classList.add('with-acts'); r.append(acts);\n            } else {");
     assert.ok(activeEnd > 0, 'active branch closes before the terminal else');
-    assert.ok(seg.indexOf("mkAct('REMOVE'") > activeEnd);
-    assert.ok(seg.indexOf("'RETRY'") > seg.indexOf('mkAct(\'REMOVE\''), 'retry still offered for hf failures');
+    assert.ok(seg.indexOf("mkAct(C.tf('uplift.dl.remove'") > activeEnd);
+    assert.ok(seg.indexOf("'RETRY'") > seg.indexOf("mkAct(C.tf('uplift.dl.remove'"), 'retry still offered for hf failures');
     assert.match(seg, /if \(acts\.childNodes\.length\)/);   // one append, no dupes
 });
 

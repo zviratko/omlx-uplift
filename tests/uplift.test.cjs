@@ -1024,6 +1024,7 @@ test('U42: ifPaint renders "(draft selected / generated)" and never the classic 
 
     const C = {
         t: k => k,
+        tf: (k, en, v) => en.replace(/\{(\w+)\}/g, (m, n) => (v && v[n] !== undefined ? v[n] : m)),
         fmtCompact: n => (n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(n)),
         fmtDuration: s => s + 's',
     };

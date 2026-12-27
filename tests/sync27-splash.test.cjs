@@ -50,7 +50,7 @@ test('the path editor machine survives re-renders and mirrors classic', () => {
 
 test('detected state shows path, hint, version badge and Change', () => {
     assert.match(src, /if \(eng\.available && !_splashUI\.editing\) \{/);
-    assert.match(src, /'Found automatically.' : 'Set by path.'/,
+    assert.match(src, /C\.tf\('uplift\.helper\.splash_auto', 'Found automatically\.'\) : C\.tf\('uplift\.helper\.splash_path', 'Set by path\.'\)/,
         'classic detected_hint/configured_hint pair');
     assert.match(src, /badge\.textContent = \(\(eng\.label \|\| 'Splash'\) \+ ' ' \+ \(eng\.version \|\| ''\)\)\.trim\(\);/);
     assert.match(src, /_splashUI\.draft = integ\.splash_path \|\| eng\.path \|\| '';/,
@@ -84,9 +84,9 @@ test('the two selects carry classic option order and defaults', () => {
 
 test('GB numbers: empty=Auto, min rule, rollback, shared error line', () => {
     const sn = src.slice(src.indexOf('function splashNumber(key, minimum)'),
-        src.indexOf("exGrid.append(integField('Memory limit'"));
+        src.indexOf("exGrid.append(integField(C.tf('uplift.helper.splash_mem'"));
     assert.match(sn, /inp\.value = integ\[key\] \?\? '';/);
-    assert.match(sn, /inp\.placeholder = 'Auto';/);
+    assert.match(sn, /inp\.placeholder = C\.tf\('uplift\.chat\.auto', 'Auto'\);/);
     assert.match(sn, /const value = raw === '' \? null : Number\(raw\);/);
     assert.match(sn, /if \(value !== null && !\(value >= minimum\)\)/);
     assert.match(sn, /integ\[key\] = previous; inp\.value = previous \?\? '';/);

@@ -49,7 +49,7 @@ const oqLevelsFor = t => {
 const NGRAM_TABLE_TYPES = new Set(['deepseek_v41', 'qwen4_exp', 'qwen4_moe']);
 // classic's models.oq.preserve_ngram_help, byte-equal (the row's EN hint,
 // swapped for the PLE copy when a Qwen4 model is selected)
-const NGRAM_EN_HINT = 'Copy the Engram tables in their original FP8 storage instead of quantizing them to 4 bits. The output takes more disk space, but memory use stays the same with SSD N-gram Offload. Output name gets a -ngram suffix.';
+const ngramHint = () => C.tf('uplift.mo.keep_ngram_hint', 'Copy the Engram tables in their original FP8 storage instead of quantizing them to 4 bits. The output takes more disk space, but memory use stays the same with SSD N-gram Offload. Output name gets a -ngram suffix.');
 function oqMtpFamily(t) {
     if (!t) return null;
     if (t.startsWith('qwen3_6')) return 'qwen3_6';
@@ -123,11 +123,11 @@ function renderQuantizer() {
         host.append(g);
 
         const st = { all: [], models: [] };
-        const selModel = qzSelect('Select a model...');
-        qzField(g, 'Source Model', selModel, 'full precision only', 'src');
-        const rowSens = qzField(g, 'Sensitivity Model', null,
-            'Use a quantized version of the source model to analyze layer sensitivity with ~4x less memory.', 'sens');
-        const selSens = qzSelect('None (use source model)');
+        const selModel = qzSelect(C.tf('uplift.mo.pick_model', 'Select a model...'));
+        qzField(g, C.tf('uplift.mo.source_model', 'Source Model'), selModel, C.tf('uplift.mo.full_precision', 'full precision only'), 'src');
+        const rowSens = qzField(g, C.tf('uplift.mo.sens_model', 'Sensitivity Model'), null,
+            C.tf('uplift.mo.sens_hint', 'Use a quantized version of the source model to analyze layer sensitivity with ~4x less memory.'), 'sens');
+        const selSens = qzSelect(C.tf('uplift.mo.sens_none', 'None (use source model)'));
         rowSens.insertBefore(selSens, rowSens.querySelector('small'));
         const selLevel = qzSelect(null);
         selLevel.remove(0);
@@ -136,7 +136,7 @@ function renderQuantizer() {
             o.value = l; selLevel.append(o);
         }
         selLevel.value = '4';
-        qzField(g, 'oQ Level', selLevel, null, 'lvl');
+        qzField(g, C.tf('uplift.mo.level', 'oQ Level'), selLevel, null, 'lvl');
         const start = document.createElement('button');
         start.className = 'se-btn'; start.textContent = C.tf('models.oq.start_button', 'Start');
 
@@ -192,14 +192,14 @@ function renderQuantizer() {
         rowEnhOnly.append(rowOqhWarn);
         const helpers = { rows: [], picked: new Set() };
         const cbReuse = document.createElement('input'); cbReuse.type = 'checkbox'; cbReuse.checked = true;
-        qzField(rowEnhOnly, 'Reuse imatrix cache', cbReuse,
-            'Use a compatible cached imatrix when available; otherwise collect a new one.');
+        qzField(rowEnhOnly, C.tf('uplift.mo.im_reuse', 'Reuse imatrix cache'), cbReuse,
+            C.tf('uplift.mo.im_reuse_hint', 'Use a compatible cached imatrix when available; otherwise collect a new one.'));
         const inpCache = document.createElement('input');
-        inpCache.type = 'text'; inpCache.placeholder = 'Automatic';
-        qzField(rowEnhOnly, 'Imatrix cache path', inpCache);
+        inpCache.type = 'text'; inpCache.placeholder = C.tf('uplift.mo.im_auto', 'Automatic');
+        qzField(rowEnhOnly, C.tf('uplift.mo.im_path', 'Imatrix cache path'), inpCache);
         const cbStrict = document.createElement('input'); cbStrict.type = 'checkbox';
-        qzField(rowEnhOnly, 'Strict imatrix coverage', cbStrict,
-            'Fail when a quantized tensor has no matching imatrix entry instead of falling back.');
+        qzField(rowEnhOnly, C.tf('uplift.mo.im_strict', 'Strict imatrix coverage'), cbStrict,
+            C.tf('uplift.mo.im_strict_hint', 'Fail when a quantized tensor has no matching imatrix entry instead of falling back.'));
         g.append(rowEnhOnly);
 
         // advanced block: framed panel with an inset header strip (the old
@@ -228,23 +228,23 @@ function renderQuantizer() {
             };
             dtypes.append(b);
         }
-        const rowDtype = qzField(advBody, 'Non-quant weight dtype', dtypes,
-            'float16 gives ~20% faster prefill on M1/M2 Apple Silicon (native fp16). bfloat16 is safer for newer models.', 'dt');
+        const rowDtype = qzField(advBody, C.tf('uplift.mo.dtype', 'Non-quant weight dtype'), dtypes,
+            C.tf('uplift.mo.dtype_hint', 'float16 gives ~20% faster prefill on M1/M2 Apple Silicon (native fp16). bfloat16 is safer for newer models.'), 'dt');
         rowDtype.dataset.k = 'dtype';
-        const rowMtp = qzCheck(advBody, 'Preserve MTP weights',
-            'Keep mtp.* tensors and config fields in the output model so the Lightning MTP drafter still works.', 'mtp');
+        const rowMtp = qzCheck(advBody, C.tf('uplift.mo.keep_mtp', 'Preserve MTP weights'),
+            C.tf('uplift.mo.keep_mtp_hint', 'Keep mtp.* tensors and config fields in the output model so the Lightning MTP drafter still works.'), 'mtp');
         const cbMtp = rowMtp._cb;
         // Models with an n-gram/PLE table (classic oqSelectedModelHasNgramTable):
         // keep those tables at source precision (-ngram suffix)
-        const rowNgram = qzCheck(advBody, 'Keep original Engram tables',
-            NGRAM_EN_HINT, 'eng');
+        const rowNgram = qzCheck(advBody, C.tf('uplift.mo.keep_ngram', 'Keep original Engram tables'),
+            ngramHint(), 'eng');
         const cbNgram = rowNgram._cb;
         rowNgram._hint.classList.add('h3');   // 3-line copy holds its slot
-        const selCombine = qzSelect('None');
+        const selCombine = qzSelect(C.tf('uplift.mo.none', 'None'));
         const rowCombine = qzField(advBody, C.tf('models.oq.combine_mtp_donor', 'Combine other model\'s MTP head'), selCombine,
-            'Graft the MTP head from a same-architecture donor checkpoint (e.g. the base model of a fine-tune).', 'comb');
-        const rowText = qzCheck(advBody, 'Text Only',
-            'Excludes vision encoder weights. Output is a text-only model (~2-3% smaller).', 'txt');
+            C.tf('uplift.mo.graft_hint', 'Graft the MTP head from a same-architecture donor checkpoint (e.g. the base model of a fine-tune).'), 'comb');
+        const rowText = qzCheck(advBody, C.tf('uplift.mo.text_only', 'Text Only'),
+            C.tf('uplift.mo.text_only_hint', 'Excludes vision encoder weights. Output is a text-only model (~2-3% smaller).'), 'txt');
         const cbText = rowText._cb;
         const setTextHint = warn => {
             rowText._hint.textContent = warn
@@ -374,8 +374,8 @@ function renderQuantizer() {
             opt.disabled = !ok;
             const base = C.tf('models.oq.precision_oqh', 'oQh (high precision)');
             opt.textContent = ok || !m ? base : base + ' - ' + (m.oqh_supported
-                ? 'needs a level below oQ' + m.oqh_max_level
-                : 'not for this model');
+                ? C.tf('uplift.mo.oqh_level', 'needs a level below oQ{n}', { n: m.oqh_max_level })
+                : C.tf('uplift.mo.oqh_no_model', 'not for this model'));
             if (!ok && selPrec.value === 'oqh') {
                 selPrec.value = 'oqe';
                 onPrecision();
@@ -389,8 +389,8 @@ function renderQuantizer() {
                 x.model_type === m.model_type) : [];
             fill(selSens, sens, x => `${x.name} (${x.size_formatted})`);
             qzGate(rowSens, sens.length > 0, m
-                ? 'No quantized build of this model to reuse.'
-                : 'Select a source model first.');
+                ? C.tf('uplift.mo.no_quant_build', 'No quantized build of this model to reuse.')
+                : C.tf('uplift.mo.pick_source', 'Select a source model first.'));
             if (!sens.length) selSens.value = '';
             // preserve MTP availability (reason takes the hint line,
             // replacing the old free-floating mtp-na warning). SYNC-1 run 45
@@ -411,13 +411,13 @@ function renderQuantizer() {
                 cbMtp.checked = hasMtp;
             }
             qzGate(rowMtp, hasMtp && !hasDspark, !m
-                ? 'Select a source model first.'
+                ? C.tf('uplift.mo.pick_source', 'Select a source model first.')
                 : (hasDspark
                     ? C.tf('models.oq.bundled_dspark', 'Bundled DSpark drafter')
                       + ' · '
                       + C.tf('models.oq.bundled_dspark_help',
                           'Automatically preserved during quantization.')
-                    : 'Source model has no MTP heads.'));
+                    : C.tf('uplift.mo.no_mtp', 'Source model has no MTP heads.')));
             if (!hasMtp || hasDspark) cbMtp.checked = false;
             // Engram/PLE-tables switch: the three types that carry such a
             // table (mirror classic x-show oqSelectedModelHasNgramTable).
@@ -428,13 +428,13 @@ function renderQuantizer() {
             const isV41 = !!(m && m.model_type === 'deepseek_v41');
             rowNgram.querySelector('span').textContent = isNgram && !isV41
                 ? C.tf('models.oq.preserve_ngram_qwen4', 'Keep original PLE table')
-                : C.tf('models.oq.preserve_ngram', 'Keep original Engram tables');
+                : C.tf('uplift.mo.keep_ngram', 'Keep original Engram tables');
             rowNgram._hintEn = isNgram && !isV41
-                ? 'Copy the n-gram PLE table at its original precision instead of quantizing it. The output takes more disk space, but memory use stays the same with SSD N-gram Offload. Output name gets a -ngram suffix.'
-                : NGRAM_EN_HINT;
+                ? C.tf('models.oq.preserve_ngram_qwen4_help', 'Copy the n-gram PLE table at its original precision instead of quantizing it. The output takes more disk space, but memory use stays the same with SSD N-gram Offload. Output name gets a -ngram suffix.')
+                : ngramHint();
             qzGate(rowNgram, isNgram, m
-                ? 'This model has no n-gram table to preserve.'
-                : 'Select a source model first.');
+                ? C.tf('uplift.mo.no_ngram', 'This model has no n-gram table to preserve.')
+                : C.tf('uplift.mo.pick_source', 'Select a source model first.'));
             if (!isNgram) cbNgram.checked = false;
             // MTP donor / gemma4 assistant candidates (mirror the classic filter)
             let comb = [];
@@ -442,19 +442,19 @@ function renderQuantizer() {
                 comb = st.all.filter(x => x.model_type === 'gemma4_assistant');
                 rowCombine.querySelector('span').textContent = C.tf('models.oq.combine_assistant', 'Combine assistant model as MTP head');
                 rowCombine._hintEn =
-                    'Merge a separate gemma4_assistant checkpoint into the output as a Lightning MTP head.';
+                    C.tf('uplift.mo.merge_assistant_hint', 'Merge a separate gemma4_assistant checkpoint into the output as a Lightning MTP head.');
             } else if (m && oqMtpFamily(m.model_type) && !(hasMtp && cbMtp.checked)) {
                 comb = st.all.filter(x => x.path !== m.path && x.has_mtp_heads &&
                     oqMtpFamily(x.model_type) === oqMtpFamily(m.model_type) &&
                     (!x.hidden_size || !m.hidden_size || x.hidden_size === m.hidden_size));
                 rowCombine.querySelector('span').textContent = C.tf('models.oq.combine_mtp_donor', 'Combine other model\'s MTP head');
                 rowCombine._hintEn =
-                    'Graft the MTP head from a same-architecture donor checkpoint (e.g. the base model of a fine-tune).';
+                    C.tf('uplift.mo.graft_hint', 'Graft the MTP head from a same-architecture donor checkpoint (e.g. the base model of a fine-tune).');
             }
             fill(selCombine, comb, x => `${x.name} (${x.size_formatted})`);
             qzGate(rowCombine, comb.length > 0, m
-                ? 'No matching donor checkpoints found for this model.'
-                : 'Select a source model first.');
+                ? C.tf('uplift.mo.no_donor', 'No matching donor checkpoints found for this model.')
+                : C.tf('uplift.mo.pick_source', 'Select a source model first.'));
             if (!comb.length) selCombine.value = '';
             // V4.1 policy (mirror classic oqApplyModelPolicy +
             // oqAvailableLevels): level list per model type, forced
@@ -564,7 +564,8 @@ function renderQuantizer() {
             }
             if (payload.hadamard) payload.search_helpers = [...helpers.picked];
             QG.postJson(`${API}/admin/api/oq/start`, payload).then(() => {
-                QG.toast(`quantize queued${QG.GW_LIVE ? '' : ' (shadow)'}: ` + m.name);
+                QG.toast(C.tf('uplift.mo.quantize_queued', 'quantization queued: ') + m.name
+                    + (QG.GW_LIVE ? '' : ' ' + C.tf('uplift.mode.shadow', '(shadow)')));
                 MO.tasks('qz-tasks', 'oq');
             }).catch(e => QG.toast(C.tf('uplift.mo.quantize_fail', 'quantize: ') + D.errText(e)))
               .finally(() => { start.disabled = false; });
@@ -665,7 +666,7 @@ function renderUploader() {
         const h = document.createElement('h3'); h.textContent = C.tf('models.uploader.modal_title', 'Upload to HuggingFace');
         const repo = document.createElement('input');
         repo.type = 'text'; repo.value = st.ns + '/' + m.name;
-        const readme = qzSelect('Auto-generate basic README');
+        const readme = qzSelect(C.tf('uplift.mo.readme_auto', 'Auto-generate basic README'));
         const rdSel = document.createElement('div');
         rdSel.append(readme);   // only auto-README is meaningful in the sandbox
         const cbRe = document.createElement('input'); cbRe.type = 'checkbox';
@@ -682,7 +683,8 @@ function renderUploader() {
                 readme_source_path: '', auto_readme: true,
                 redownload_notice: cbRe.checked, private: cbPr.checked,
             }).then(() => {
-                QG.toast(`upload queued${QG.GW_LIVE ? '' : ' (shadow)'}: ` + repo.value.trim());
+                QG.toast(C.tf('uplift.mo.upload_queued', 'upload queued: ') + repo.value.trim()
+                    + (QG.GW_LIVE ? '' : ' ' + C.tf('uplift.mode.shadow', '(shadow)')));
                 overlay.remove();
                 MO.tasks('up-tasks', 'upload');
             }).catch(e => QG.toast(C.tf('uplift.mo.upload_fail', 'upload: ') + D.errText(e)))
@@ -691,11 +693,11 @@ function renderUploader() {
         const bar = document.createElement('div');
         bar.className = 'row buttons';
         bar.append(document.createElement('span'), bCancel, bGo);
-        qzField(box, 'Repository Name', repo);
-        qzField(box, 'README Source', rdSel);
-        qzField(box, 'Show re-download notice', cbRe,
-            'Add a notice at the top of README asking previous users to re-download');
-        qzField(box, 'Private Repository', cbPr);
+        qzField(box, C.tf('uplift.mo.repo_name', 'Repository Name'), repo);
+        qzField(box, C.tf('uplift.mo.readme_source', 'README Source'), rdSel);
+        qzField(box, C.tf('uplift.mo.redl', 'Show re-download notice'), cbRe,
+            C.tf('uplift.mo.redl_hint', 'Add a notice at the top of README asking previous users to re-download'));
+        qzField(box, C.tf('uplift.mo.private', 'Private Repository'), cbPr);
         box.append(h, bar);
         overlay.append(box);
         overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };

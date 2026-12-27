@@ -161,12 +161,12 @@ async function openInspector(reqId) {
         const bits = [r.model, r.state];
         if (r.model_alias) bits.push(C.t('uplift.mm.alias_chip', { alias: r.model_alias }));
         if (r.client_ip) bits.push(`IP: ${r.client_ip}`);
-        if (r.prompt_tokens) bits.push(`in ${C.fmtCompact(r.prompt_tokens)}`);
-        if (r.completion_tokens) bits.push(`out ${C.fmtCompact(r.completion_tokens)}`);
+        if (r.prompt_tokens) bits.push(C.tf('uplift.label.total_in', 'in') + ' ' + C.fmtCompact(r.prompt_tokens));
+        if (r.completion_tokens) bits.push(C.tf('uplift.label.total_out', 'out') + ' ' + C.fmtCompact(r.completion_tokens));
         if (r.tps) bits.push(`${r.tps.toFixed(1)} t/s`);
         if (d.timings && d.timings.total_s !== undefined) bits.push(`${d.timings.total_s.toFixed(1)}s`);
-        if (r.error) bits.push(`error: ${r.error}`);
-        if (r.finish) bits.push(`finish: ${r.finish}`);
+        if (r.error) bits.push(C.tf('uplift.se.error', 'error: {msg}', { msg: r.error }));
+        if (r.finish) bits.push(C.tf('uplift.req.finish', 'finish: {reason}', { reason: r.finish }));
         if (d.source) bits.push(C.t('uplift.req.source.' + d.source));
         head.textContent = bits.filter(Boolean).join(' · ');
         setPrompt(d);

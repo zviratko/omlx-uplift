@@ -690,7 +690,7 @@ function dvWatchRestart() {
     h.textContent = ptMsg('uplift.patches.dev_restarting', 'omlx-dev restarting…');
     const close = document.createElement('button');
     close.type = 'button'; close.className = 'icon-btn';
-    close.setAttribute('aria-label', 'Close');
+    close.setAttribute('aria-label', C.tf('uplift.ui.close', 'Close'));
     close.textContent = '×';
     h.append(close);
     const line = document.createElement('p');
