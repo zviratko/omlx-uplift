@@ -248,7 +248,10 @@ function renderEditorFields(container) {
         if (!gguf) g.append(typeRow());   // UP-18 (3): GGUF hides Model Type
         if (CORE.seValues.reasoning_parser !== undefined || m.reasoning_parsers) {
             const seen = new Set();
-            const rp = [{ value: '', label: 'None' }];
+            // RUN 81 (upstream 200db5b30): classic renamed the empty-option
+            // label key reasoning_parser_none -> reasoning_parser_auto and
+            // the text None -> Auto; ride the classic key.
+            const rp = [{ value: '', label: C.tf('modal.model_settings.reasoning_parser_auto', 'Auto') }];
             const addp = (value, label) => {
                 if (!value || seen.has(value)) return;
                 seen.add(value); rp.push({ value, label: label != null ? label : value });
@@ -585,7 +588,7 @@ function renderEditorFields(container) {
         // the hint EN text now names MiniMax M3 too, and unset A8 reads as
         // OFF on the server - buildState mirrors the rule.
         const a8Hint = C.tf('modal.model_settings.qwen_oq_a8_hint',
-            'Runs prefill with INT8 activations on supported Qwen, DeepSeek V4.1, MiniMax M3 and Muse Glimmer models. Requires M5 or newer and the native kernels. Output quality may change, and it cannot be combined with ANE prefill. Applies after the model reloads.');
+            'Runs prefill with INT8 activations on supported Qwen, DeepSeek V4.1, MiniMax M3, Muse Glimmer and Mistral Large 5 models. Requires M5 or newer and the native kernels. Output quality may change, and it cannot be combined with ANE prefill. Applies after the model reloads.');
         const a8HelperOnly = !!((m && m.a8_prefill_supported !== true)
                                 && CORE.seValues.prefill_helper_node_id);
         seFam(g, 'a8_prefill_enabled',
@@ -1127,7 +1130,10 @@ function renderEditorFields(container) {
                 // R10-7: classic fills this list from /admin/api/grammar/parsers
                 // (xgrammar builtin registry); model-reported list is usually empty.
                 const seen = new Set();
-                const rp = [{ value: '', label: 'None' }];
+                // RUN 81 (upstream 200db5b30): classic renamed the empty-option
+                // label key reasoning_parser_none -> reasoning_parser_auto and
+                // the text None -> Auto; ride the classic key.
+                const rp = [{ value: '', label: C.tf('modal.model_settings.reasoning_parser_auto', 'Auto') }];
                 const add = (value, label) => {
                     if (!value || seen.has(value)) return;
                     seen.add(value); rp.push({ value, label: label != null ? label : value });
@@ -1280,13 +1286,13 @@ function renderEditorFields(container) {
                         : C.tf('uplift.se.vlm_sp_lock', 'VLM MTP cannot be combined with SpecPrefill.');
                 const spDraft = seBind('select', 'specprefill_draft_model',
                     { label: C.tf('uplift.ui.draft_model', 'Drafter model'), options: [{ value: '', label: C.tf('uplift.se.pick_drafter', 'Select draft model…') }, ...pool], picker: true });
-                const spKeep = seBind('select', 'specprefill_keep_pct', { label: 'Keep Rate', options: [
-                    { value: '0.1', label: '10% - Aggressive (~5-7x, some quality loss)' },
-                    { value: '0.2', label: '20% - Balanced (~3x, recommended)' },
-                    { value: '0.25', label: '25% - Conservative+ (~2.5x)' },
-                    { value: '0.3', label: '30% - Conservative (~2.2x)' },
-                    { value: '0.4', label: '40% - Mild (~1.8x)' },
-                    { value: '0.5', label: '50% - Minimal (~1.5x)' }], picker: true });
+                const spKeep = seBind('select', 'specprefill_keep_pct', { label: C.tf('modal.model_settings.specprefill_keep_rate', 'Keep Rate'), options: [
+                    { value: '0.1', label: C.tf('modal.model_settings.specprefill_keep_rate_10', '10% — Aggressive (~5-7x, some quality loss)') },
+                    { value: '0.2', label: C.tf('modal.model_settings.specprefill_keep_rate_20', '20% — Balanced (~3x, recommended)') },
+                    { value: '0.25', label: C.tf('modal.model_settings.specprefill_keep_rate_25', '25% — Conservative+ (~2.5x)') },
+                    { value: '0.3', label: C.tf('modal.model_settings.specprefill_keep_rate_30', '30% — Conservative (~2.2x)') },
+                    { value: '0.4', label: C.tf('modal.model_settings.specprefill_keep_rate_40', '40% — Mild (~1.8x)') },
+                    { value: '0.5', label: C.tf('modal.model_settings.specprefill_keep_rate_50', '50% — Minimal (~1.5x)') }], picker: true });
                 const spThr = seBind('number', 'specprefill_threshold',
                     { label: C.tf('modal.model_settings.specprefill_threshold', 'Threshold (tokens)'), min: 1024, max: 131072, step: 1024 });
                 // SYNC-1 run 34 (upstream 69abd86f #5562): the native split
@@ -1390,7 +1396,7 @@ function renderAne(container, g) {
         { label: C.tf('uplift.ui.cpu_workers_0_automatic', 'CPU workers (0 = automatic)'), min: 0, step: 1 }));
     sbC.append(seBind('bool', 'qwen35_ane_prefill_cpu_shared_resource',
         { label: C.tf('uplift.ui.performance_aware_scheduling', 'Performance-aware scheduling'),
-          hint: C.tf('uplift.se.shared_resource_hint', 'Uses Apple\'s shared-resource scheduler hint and falls back automatically.') }));
+          hint: C.tf('modal.model_settings.qwen_ane_cpu_scheduler_hint', 'Uses Apple\'s shared-resource scheduler hint and falls back automatically when unsupported. Eight workers is the measured starting point.') }));
     sbA.append(sbC);
     // SYNC-1 run 59 (upstream 8599069c #6414): classic's causal-pipeline
     // force + lock. ON arms dual ANE and GDN, clears CPU sharing and the

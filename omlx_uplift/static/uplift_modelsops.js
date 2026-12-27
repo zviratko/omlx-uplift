@@ -199,7 +199,7 @@ function renderQuantizer() {
         qzField(rowEnhOnly, C.tf('uplift.mo.im_path', 'Imatrix cache path'), inpCache);
         const cbStrict = document.createElement('input'); cbStrict.type = 'checkbox';
         qzField(rowEnhOnly, C.tf('uplift.mo.im_strict', 'Strict imatrix coverage'), cbStrict,
-            C.tf('uplift.mo.im_strict_hint', 'Fail when a quantized tensor has no matching imatrix entry instead of falling back.'));
+            C.tf('models.oq.imatrix_strict_help', 'Fail when a quantized tensor has no matching imatrix entry instead of falling back to standard oQ.'));
         g.append(rowEnhOnly);
 
         // advanced block: framed panel with an inset header strip (the old
@@ -229,10 +229,10 @@ function renderQuantizer() {
             dtypes.append(b);
         }
         const rowDtype = qzField(advBody, C.tf('uplift.mo.dtype', 'Non-quant weight dtype'), dtypes,
-            C.tf('uplift.mo.dtype_hint', 'float16 gives ~20% faster prefill on M1/M2 Apple Silicon (native fp16). bfloat16 is safer for newer models.'), 'dt');
+            C.tf('models.oq.dtype_help', 'float16 gives ~20% faster prefill on M1/M2 Apple Silicon (native fp16). bfloat16 is safer on M3/M4 and for numerical stability. Output name appends \'-fp16\' when float16 is selected.'), 'dt');
         rowDtype.dataset.k = 'dtype';
         const rowMtp = qzCheck(advBody, C.tf('uplift.mo.keep_mtp', 'Preserve MTP weights'),
-            C.tf('uplift.mo.keep_mtp_hint', 'Keep mtp.* tensors and config fields in the output model so the Lightning MTP drafter still works.'), 'mtp');
+            C.tf('models.oq.preserve_mtp_help', 'Keep mtp.* tensors and config fields in the output model so the Lightning MTP toggle works after quantization. Output name gets a -mtp suffix.'), 'mtp');
         const cbMtp = rowMtp._cb;
         // Models with an n-gram/PLE table (classic oqSelectedModelHasNgramTable):
         // keep those tables at source precision (-ngram suffix)
@@ -242,7 +242,7 @@ function renderQuantizer() {
         rowNgram._hint.classList.add('h3');   // 3-line copy holds its slot
         const selCombine = qzSelect(C.tf('uplift.mo.none', 'None'));
         const rowCombine = qzField(advBody, C.tf('models.oq.combine_mtp_donor', 'Combine other model\'s MTP head'), selCombine,
-            C.tf('uplift.mo.graft_hint', 'Graft the MTP head from a same-architecture donor checkpoint (e.g. the base model of a fine-tune).'), 'comb');
+            C.tf('models.oq.combine_mtp_donor_help', 'Graft the MTP head from a same-architecture donor checkpoint (e.g. the base model of a fine-tune) into the quantized output. Tokenizer and geometry must match exactly; the output name gets a -mtp suffix.'), 'comb');
         const rowText = qzCheck(advBody, C.tf('uplift.mo.text_only', 'Text Only'),
             C.tf('uplift.mo.text_only_hint', 'Excludes vision encoder weights. Output is a text-only model (~2-3% smaller).'), 'txt');
         const cbText = rowText._cb;
@@ -442,14 +442,14 @@ function renderQuantizer() {
                 comb = st.all.filter(x => x.model_type === 'gemma4_assistant');
                 rowCombine.querySelector('span').textContent = C.tf('models.oq.combine_assistant', 'Combine assistant model as MTP head');
                 rowCombine._hintEn =
-                    C.tf('uplift.mo.merge_assistant_hint', 'Merge a separate gemma4_assistant checkpoint into the output as a Lightning MTP head.');
+                    C.tf('models.oq.combine_assistant_help', 'Merge a separate gemma4_assistant checkpoint into the output as a Lightning MTP head. The output name gets a -mtp suffix and the Lightning MTP toggle works on the result.');
             } else if (m && oqMtpFamily(m.model_type) && !(hasMtp && cbMtp.checked)) {
                 comb = st.all.filter(x => x.path !== m.path && x.has_mtp_heads &&
                     oqMtpFamily(x.model_type) === oqMtpFamily(m.model_type) &&
                     (!x.hidden_size || !m.hidden_size || x.hidden_size === m.hidden_size));
                 rowCombine.querySelector('span').textContent = C.tf('models.oq.combine_mtp_donor', 'Combine other model\'s MTP head');
                 rowCombine._hintEn =
-                    C.tf('uplift.mo.graft_hint', 'Graft the MTP head from a same-architecture donor checkpoint (e.g. the base model of a fine-tune).');
+                    C.tf('models.oq.combine_mtp_donor_help', 'Graft the MTP head from a same-architecture donor checkpoint (e.g. the base model of a fine-tune) into the quantized output. Tokenizer and geometry must match exactly; the output name gets a -mtp suffix.');
             }
             fill(selCombine, comb, x => `${x.name} (${x.size_formatted})`);
             qzGate(rowCombine, comb.length > 0, m

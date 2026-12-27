@@ -114,6 +114,30 @@ ALLOW = {
         "uplift-only say TTS engine",
     "direct repo id, e.g. mlx-community/Llama-3-8B-4bit":
         "uplift downloader placeholder, own 'direct repo id, e.g.' prefix",
+    "ANE prompt block must be an integer of at least 1024.":
+        "uplift's own ANE prompt-block validation error (uplift.se.err.ane_block); "
+        "classic's js.error.ane_prompt_block_multiple states a different rule "
+        "(multiple of 64) - own wording, not a stale copy",
+    "ANE tail padding threshold must be an integer of at least 0.":
+        "uplift's own ANE tail-padding validation error (uplift.se.err.ane_tail); "
+        "classic's js.error.ane_tail_padding_lt_prompt_block states a different "
+        "rule (less than the prompt block) - own wording, not a stale copy",
+    "Comma-separated engines to query. All of these work without an API key.":
+        "uplift's own websearch engines hint (uplift.helper.ws_engines_hint); "
+        "classic's ddgs_backends_hint opens with 'Pick at least one engine' - "
+        "uplift reworded for its comma-separated list control",
+    "MoE expert offload cannot be combined with Lightning MTP on this model; disable one of them.":
+        "uplift's own client-side moe/mtp conflict error (uplift.se.err.moe_mtp); "
+        "classic's server message was reworded in run 81's range and names VLM MTP "
+        "or DFlash - uplift's error is its own sentence over the DTO lock",
+    "Process PDF requests by MarkItDown itself or by an OCR engine.":
+        "uplift's own MarkItDown PDF hint (uplift.helper.mk_pdf_hint); classic's "
+        "pdf_processing_engine_hint opens with 'Select whether' - uplift states "
+        "the choice directly",
+    "Subscription token from the Brave Search API dashboard. Stored locally, never echoed.":
+        "uplift's own Brave key hint (uplift.helper.ws_brave_hint); classic's "
+        "brave_api_key_hint stops after 'dashboard.' - uplift appends its own "
+        "storage sentence",
 }
 
 # (payload_key, field) -> why the row may keep uplift text (check 2)
