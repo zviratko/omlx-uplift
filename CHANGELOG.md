@@ -11,6 +11,12 @@ fixed annoyance, changed behavior, new command), add one bullet under an
 `Unreleased` into a version section. Not a commit dump — skip refactors
 users never see.
 
+## [5.2] - 2026-12-30
+
+*Verified against omlx up to v0.8.9.*
+
+*Curated catalog: hy4-wide-copies joined the default tier.*
+
 ## Unreleased
 
 ## [5.1] - 2026-12-27
