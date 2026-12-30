@@ -1673,6 +1673,7 @@
  "uplift.se.presence_penalty": "Postih za přítomnost",
  "uplift.se.err.range": "{field}: hodnota musí být mezi {lo} a {hi}.",
  "uplift.se.err.top_k": "Top K musí být celé číslo, alespoň 0.",
+ "uplift.se.err.max_concurrent_requests": "Max. souběžných požadavků musí být celé číslo alespoň 1.",
  "uplift.se.err.ane_a8": "Prefill na ANE a prefill s INT8 aktivacemi nemohou být zapnuté současně; zrychlují stejné projekce. Vypněte jedno z nich.",
  "uplift.se.err.a8_min": "Minimální počet prompt tokenů A8 musí být kladné celé číslo.",
  "uplift.se.err.mtp_dflash": "Lightning MTP a DFlash nelze zapnout současně; vyberte jeden způsob spekulativního dekódování.",

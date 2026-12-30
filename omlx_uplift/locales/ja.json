@@ -1673,6 +1673,7 @@
  "uplift.se.presence_penalty": "存在ペナルティ",
  "uplift.se.err.range": "{field} は {lo} から {hi} の範囲で指定してください。",
  "uplift.se.err.top_k": "Top K は 0 以上の整数で指定してください。",
+ "uplift.se.err.max_concurrent_requests": "同時処理数㛺㢡㐽㛳㠛は 1 以上の整数で指定してください。",
  "uplift.se.err.ane_a8": "ANE プリフィルと INT8 アクティベーションプリフィルは同じ射影を高速化するため、同時に有効にできません。どちらかを無効にしてください。",
  "uplift.se.err.a8_min": "A8 の最小プロンプトトークン数は正の整数で指定してください。",
  "uplift.se.err.mtp_dflash": "Lightning MTP と DFlash は同時に有効にできません。投機的デコードの方式を 1 つ選んでください。",

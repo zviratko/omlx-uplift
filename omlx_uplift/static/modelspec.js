@@ -149,6 +149,10 @@
         // llm/vlm non-diffusion gate as its Index Cache neighbour
         // (_modal_model_settings.html:1418) - so a type flip strips the pair.
         'loopcd_enabled', 'loopcd_skip_thinking',
+        // SYNC-1 run 91 (upstream 271ff8779 #7312): the per-model request
+        // limit row sits behind classic's ms_llm_non_diffusion gate right
+        // under TTL, so a type flip strips it like its neighbours.
+        'max_concurrent_requests',
     ]);
     /* UP-54 (upstream 153aaee #4826; the embedding twin predates it):
        classic's ms-basic rows the context window for EMBEDDING and
@@ -391,6 +395,9 @@
             reasoning_parser: s.reasoning_parser || '',
             cache_reasoning_output: s.cache_reasoning_output ?? null,
             ttl_seconds: s.ttl_seconds ?? null,
+            // SYNC-1 run 91 (upstream 271ff8779 #7312): per-model request
+            // limit; null = the global scheduler limit (dashboard.js:357).
+            max_concurrent_requests: s.max_concurrent_requests ?? null,
             enableIndexCache: !!s.index_cache_freq,
             index_cache_freq: s.index_cache_freq || null,
             // UP-18 (2): classic zeroes the KV-compression family on a
@@ -536,6 +543,14 @@
             const mt = num(ms.a8_prefill_min_tokens);
             if (!Number.isInteger(mt) || mt < 1) errors.push(T('uplift.se.err.a8_min', 'A8 minimum prompt tokens must be a positive integer.'));
         }
+        // SYNC-1 run 91 (upstream 271ff8779 #7312): the server rejects a
+        // limit below 1 (ModelSettingsRequest ge=1 + ModelSettings.validate),
+        // so mirror the rule client-side like the top_k one.
+        if (ms.max_concurrent_requests !== null && ms.max_concurrent_requests !== undefined && ms.max_concurrent_requests !== '') {
+            const n = num(ms.max_concurrent_requests);
+            if (!Number.isInteger(n) || n < 1)
+                errors.push(T('uplift.se.err.max_concurrent_requests', 'Max Concurrent Requests must be an integer of at least 1.'));
+        }
         if (ms.mtp_enabled && ms.dflash_enabled)
             errors.push(T('uplift.se.err.mtp_dflash', 'Lightning MTP and DFlash cannot both be enabled; choose one speculative-decoding path.'));
         // MTP-HEAD (user 2026-10-21): the editor locks the toggle when the
@@ -672,6 +687,9 @@
             force_sampling: !!ms.force_sampling,
             reasoning_parser: ms.reasoning_parser || null,
             ttl_seconds: ms.ttl_seconds || null,
+            // SYNC-1 run 91 (upstream 271ff8779 #7312): always sent, 0/empty
+            // folded to null = the global limit (dashboard.js:3698).
+            max_concurrent_requests: ms.max_concurrent_requests || null,
             index_cache_freq: ms.enableIndexCache ? (ms.index_cache_freq || 4) : 0,
             enable_thinking: model && model.thinking_forced ? null : ms.enable_thinking,
             qwen4_ple_ssd_offload: !!ms.qwen4_ple_ssd_offload,
@@ -1474,6 +1492,14 @@
         if (key === 'max_tokens')
             return (!ocr && s.max_tokens != null)
                 ? { kind: 'global_default', value: s.max_tokens } : null;
+        // SYNC-1 run 91 (upstream 271ff8779 #7312): classic's placeholder for
+        // the per-model request limit IS the global scheduler limit
+        // (_modal_model_settings.html:441), so claim that as the fallback.
+        if (key === 'max_concurrent_requests') {
+            const sch = (gs && gs.scheduler) || {};
+            return sch.max_concurrent_requests != null
+                ? { kind: 'global_default', value: sch.max_concurrent_requests } : null;
+        }
         if (key === 'ttl_seconds') {
             if (model && model.pinned) return { kind: 'pinned' };
             const t = gs && gs.idle_timeout && gs.idle_timeout.idle_timeout_seconds;

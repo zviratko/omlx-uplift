@@ -393,6 +393,16 @@ function renderEditorFields(container) {
         min: 0, step: 60, disabled: !!(m && m.pinned),   // UP-18 (6): classic MO:385
         effHint: seEffHint('ttl_seconds'),
         hint: C.tf('modal.model_settings.ttl_seconds_hint', 'Unloads the model automatically after it stays idle this long.') }));
+    // SYNC-1 run 91 (upstream 271ff8779 #7312): classic's per-model request
+    // limit sits directly under TTL, behind ms_llm_non_diffusion AND
+    // !effectiveExternalEngine() (_modal_model_settings.html:437). Empty =
+    // the global scheduler limit, which the placeholder claims.
+    if (llm && !S.isDiffusion(m) && !extEngActive())
+        g.append(seBind('number', 'max_concurrent_requests', {
+            label: C.tf('modal.model_settings.max_concurrent_requests', 'Max Concurrent Requests'),
+            min: 1, step: 1, effHint: seEffHint('max_concurrent_requests'),
+            hint: C.tf('modal.model_settings.max_concurrent_requests_hint',
+                'How many requests this model works on at once. The rest wait their turn. Empty = the global limit.') }));
 
     /* ---- generation defaults: context, length, sampling (classic ms-generation) ---- */
     section('Generation Defaults');

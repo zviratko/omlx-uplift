@@ -1673,6 +1673,7 @@
  "uplift.se.presence_penalty": "Penalità di presenza",
  "uplift.se.err.range": "{field} deve essere compreso tra {lo} e {hi}.",
  "uplift.se.err.top_k": "Top K deve essere un intero pari almeno a 0.",
+ "uplift.se.err.max_concurrent_requests": "Numero massimo di richieste simultanee: deve essere un intero pari almeno a 1.",
  "uplift.se.err.ane_a8": "Il prefill ANE e il prefill con attivazioni INT8 non possono essere attivi insieme: accelerano le stesse proiezioni. Disattivane uno.",
  "uplift.se.err.a8_min": "I token minimi del prompt per A8 devono essere un numero intero positivo.",
  "uplift.se.err.mtp_dflash": "Lightning MTP e DFlash non possono essere attivi insieme; scegli un solo percorso di decodifica speculativa.",

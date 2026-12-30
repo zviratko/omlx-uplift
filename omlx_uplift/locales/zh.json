@@ -1673,6 +1673,7 @@
  "uplift.se.presence_penalty": "存在惩罚",
  "uplift.se.err.range": "{field} 必须介于 {lo} 和 {hi} 之间。",
  "uplift.se.err.top_k": "Top K 必须是不小于 0 的整数。",
+ "uplift.se.err.max_concurrent_requests": "最大并发请求数必须是不小于 1 的整数。",
  "uplift.se.err.ane_a8": "ANE 预填充与 INT8 激活预填充不能同时启用，二者加速的是同一批投影。请关闭其中一个。",
  "uplift.se.err.a8_min": "A8 最小提示词 Token 数必须为正整数。",
  "uplift.se.err.mtp_dflash": "Lightning MTP 和 DFlash 不能同时启用；请选择一种推测解码方式。",

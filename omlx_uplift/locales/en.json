@@ -1673,6 +1673,7 @@
  "uplift.se.presence_penalty": "Presence Penalty",
  "uplift.se.err.range": "{field} must be between {lo} and {hi}.",
  "uplift.se.err.top_k": "Top K must be an integer of at least 0.",
+ "uplift.se.err.max_concurrent_requests": "Max Concurrent Requests must be an integer of at least 1.",
  "uplift.se.err.ane_a8": "ANE prefill and INT8 activation prefill cannot both be enabled; they accelerate the same projections. Turn one off.",
  "uplift.se.err.a8_min": "A8 minimum prompt tokens must be a positive integer.",
  "uplift.se.err.mtp_dflash": "Lightning MTP and DFlash cannot both be enabled; choose one speculative-decoding path.",

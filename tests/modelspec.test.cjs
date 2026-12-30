@@ -1201,3 +1201,54 @@ test('lora: classic hides the row for diffusion only, so a type flip keeps it', 
     assert.strictEqual(p.lora_adapter, '/a/b');
 });
 
+
+/* SYNC-1 run 91 (upstream 271ff8779 #7312): the per-model request limit.
+   Classic reads it with `?? null` into the form and sends it always with
+   `|| null`, so an empty box means the global scheduler limit. The row sits
+   behind ms_llm_non_diffusion AND !effectiveExternalEngine(), and the server
+   does NOT sign the key in _engine_runtime_signature. */
+test('run91: buildState/buildPayload carry max_concurrent_requests like classic', () => {
+    const st = S.buildState(base(), { max_concurrent_requests: 4 });
+    assert.strictEqual(st.max_concurrent_requests, 4);
+    assert.strictEqual(S.buildPayload(st, base()).max_concurrent_requests, 4);
+    const blank = S.buildState(base(), {});
+    assert.strictEqual(blank.max_concurrent_requests, null, 'absent stores as null');
+    assert.strictEqual(S.buildPayload(blank, base()).max_concurrent_requests, null,
+        'empty box sends null = the global limit');
+    const zero = S.buildState(base(), { max_concurrent_requests: 0 });
+    assert.strictEqual(S.buildPayload(zero, base()).max_concurrent_requests, null,
+        '0 folds to null like classic\'s || null');
+});
+test('run91: a type flip strips max_concurrent_requests', () => {
+    assert.ok(S.TYPE_ONLY_KEYS.has('max_concurrent_requests'),
+        'classic hides the row behind ms_llm_non_diffusion');
+    const p = S.buildPayload(
+        S.buildState(base(), { max_concurrent_requests: 3, model_type_override: 'embedding' }),
+        base());
+    assert.ok(!('max_concurrent_requests' in p), 'key survived non-llm strip');
+});
+test('run91: validate rejects a limit below 1 and passes a clean one', () => {
+    const bad = S.buildState(base(), { max_concurrent_requests: 0 });
+    assert.match(ok(bad).join('|'), /Max Concurrent Requests must be an integer of at least 1\./);
+    const good = S.buildState(base(), { max_concurrent_requests: 2 });
+    assert.ok(!ok(good).some(e => /Max Concurrent Requests/.test(e)), 'a clean limit passes');
+    const empty = S.buildState(base(), {});
+    assert.ok(!ok(empty).some(e => /Max Concurrent Requests/.test(e)),
+        'an empty box claims nothing');
+});
+test('run91: the empty box shows the global scheduler limit as its fallback', () => {
+    const gs = { scheduler: { max_concurrent_requests: 8 } };
+    assert.deepStrictEqual(S.effDefault('max_concurrent_requests', base(), gs),
+        { kind: 'global_default', value: 8 });
+    assert.strictEqual(S.effDefault('max_concurrent_requests', base(), {}), null,
+        'no global limit: claim nothing');
+});
+test('run91: the server does not sign the limit, so it stays out of the signature', () => {
+    assert.ok(!S.RUNTIME_SETTING_KEYS.has('max_concurrent_requests'));
+    const a = S.runtimeSignature(
+        S.buildPayload(S.buildState(base(), { max_concurrent_requests: 1 }), base()), base());
+    const b = S.runtimeSignature(
+        S.buildPayload(S.buildState(base(), { max_concurrent_requests: 9 }), base()), base());
+    assert.deepStrictEqual(S.runtimeDiff(b, a, base()), [],
+        'the limit applies live, so a change must not raise the RELOAD badge');
+});

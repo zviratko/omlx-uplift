@@ -1673,6 +1673,7 @@
  "uplift.se.presence_penalty": "존재 페널티",
  "uplift.se.err.range": "{field} 값은 {lo}에서 {hi} 사이여야 합니다.",
  "uplift.se.err.top_k": "Top K는 0 이상의 정수여야 합니다.",
+ "uplift.se.err.max_concurrent_requests": "최대 동시요청 수는 1 이상의 정수여야 합니다.",
  "uplift.se.err.ane_a8": "ANE 프리필과 INT8 활성화 프리필은 같은 투영을 가속하므로 함께 켤 수 없습니다. 하나를 끄세요.",
  "uplift.se.err.a8_min": "A8 최소 프롬프트 토큰은 양의 정수여야 합니다.",
  "uplift.se.err.mtp_dflash": "Lightning MTP와 DFlash는 함께 켤 수 없습니다. 추측 디코딩 방식을 하나만 선택하세요.",
