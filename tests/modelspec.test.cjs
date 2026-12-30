@@ -625,6 +625,22 @@ test('buildPayload: embedding audio pair only for supported models', () => {
     const q = S.buildPayload(st, emb());
     assert.ok(!('embedding_audio_enabled' in q), 'unsupported model: key not sent');
 });
+// SYNC-1 run 88 (upstream 4e9790c35 #6957): the embedding instruction pair.
+// Classic sends it ONLY for the embedding family and folds '' to null so an
+// empty box clears a stored prompt.
+test('buildPayload: embedding instruction pair only for embedding models', () => {
+    const st = S.buildState(emb(), { embedding_query_prompt: 'Query: ',
+                                     embedding_document_prompt: '' });
+    const p = S.buildPayload(st, emb());
+    assert.strictEqual(p.embedding_query_prompt, 'Query: ');
+    assert.strictEqual(p.embedding_document_prompt, null, 'empty box clears');
+    const q = S.buildPayload(st, emb({ model_type_override: 'reranker' }));
+    assert.ok(!('embedding_query_prompt' in q), 'reranker: key not sent');
+    const r = S.buildPayload(st, emb({ model_type_override: 'llm' }));
+    assert.ok(!('embedding_document_prompt' in r), 'llm: key not sent');
+    const blank = S.buildState(emb(), {});
+    assert.strictEqual(blank.embedding_query_prompt, '', 'absent stores as empty');
+});
 test('validate: non-LLM model skips hidden-family rules', () => {
     const st = S.buildState(emb(), { mtp_enabled: true, dflash_enabled: true,
         specprefill_enabled: true, temperature: 99 });

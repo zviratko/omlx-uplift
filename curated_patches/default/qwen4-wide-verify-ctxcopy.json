@@ -1,9 +1,0 @@
-{
-  "description": "ContextCopy drafts from JSON-escaped, line-numbered tool results. Drafts from the normalized text go through the same verification, so output does not change. Upstream PR jundot/omlx#6663; the #6161 wide-copy work merged upstream as f3ddf6c6e.",
-  "source": {
-    "kind": "github_pr",
-    "repo": "jundot/omlx",
-    "pr": 6663
-  },
-  "scope": "dev"
-}

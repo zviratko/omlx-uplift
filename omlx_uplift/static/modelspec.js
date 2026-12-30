@@ -321,6 +321,10 @@
             // config_model_type == 'embedding_gemma2', routes.py:2228)
             embedding_audio_enabled: s.embedding_audio_enabled === true,
             embedding_audio_max_seconds: s.embedding_audio_max_seconds ?? null,
+            // SYNC-1 run 88 (upstream 4e9790c35 #6957): the per-model
+            // instruction prompts, classic's own '' = "use the model's own".
+            embedding_query_prompt: s.embedding_query_prompt || '',
+            embedding_document_prompt: s.embedding_document_prompt || '',
             max_context_window: s.max_context_window || null,
             max_tokens: s.max_tokens || null,
             temperature: isOcr ? 0.0 : (s.temperature ?? null),
@@ -812,6 +816,15 @@
             const sec = Number(ms.embedding_audio_max_seconds);
             payload.embedding_audio_enabled = !!ms.embedding_audio_enabled;
             payload.embedding_audio_max_seconds = sec > 0 ? sec : null;
+        }
+        // SYNC-1 run 88 (upstream 4e9790c35 #6957, classic dashboard.js
+        // buildModelSettingsPayload): the instruction pair rides the
+        // embedding type gate, always sent for that family, '' folded to
+        // null so an empty box CLEARS a stored prompt.
+        if (model && normType(String((model.model_type_override ||
+                model.model_type) || '')) === 'embedding') {
+            payload.embedding_query_prompt = ms.embedding_query_prompt || null;
+            payload.embedding_document_prompt = ms.embedding_document_prompt || null;
         }
         // SYNC-1 run 66 (upstream a41aff67 #6581, classic dashboard.js:3791):
         // Mistral 5 vision-encoder skip is sent ONLY for models the server

@@ -278,6 +278,30 @@ function renderEditorFields(container) {
                         ? 'Longer inputs are truncated to this length when a request does not set max_length.'
                         : 'Used when a request does not set max_length. Jina rerankers read documents together up to this many tokens, other rerankers cut each query-document pair to this length.'),
                 min: 1, step: 1, effHint: seEffHint('max_context_window') }));
+        // SYNC-1 run 88 (upstream 4e9790c35 #6957): classic's two instruction
+        // prompts sit right after the embedding context-window row, gated on
+        // the embedding type, as font-mono textareas. Empty = the model's own
+        // prompt, if it ships one.
+        if (effT === 'embedding') {
+            const promptRow = (key, labelKey, hintKey, fallback, hint) => {
+                const w = seBind('textarea', key, {
+                    label: C.tf(labelKey, fallback),
+                    hint: C.tf(hintKey, hint) });
+                const ta = w.querySelector('textarea');
+                if (ta) ta.classList.add('font-mono');
+                g.append(w);
+            };
+            promptRow('embedding_query_prompt',
+                'modal.model_settings.embedding_query_prompt',
+                'modal.model_settings.embedding_query_prompt_hint',
+                'Query Instruction',
+                'Put in front of each input of a request with input_type query. Leave empty to use the model\'s own query prompt, if it ships one.');
+            promptRow('embedding_document_prompt',
+                'modal.model_settings.embedding_document_prompt',
+                'modal.model_settings.embedding_document_prompt_hint',
+                'Document Instruction',
+                'Put in front of each input of a request with input_type document. Leave empty to use the model\'s own document prompt, if it ships one.');
+        }
         g.append(seBind('number', 'ttl_seconds', { label: 'TTL (Seconds)',
             min: 0, step: 60, disabled: !!(m && m.pinned),   // UP-18 (6)
             effHint: seEffHint('ttl_seconds') }));
