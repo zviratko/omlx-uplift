@@ -118,10 +118,8 @@ async function openPruneDialog() {
     // Escape is handled by the global modal handler (uplift_state.js)
     document.body.append(overlay);
 }
-$('btn-prune').onclick = openPruneDialog;
-
-
-
+// #btn-prune sits on Models/Manager; uplift_modelmgr.js binds it and loads
+// this file on the first click.
 
 /* ---------------- models sub-page: helper models -------- */
 /* used_by resolver: overlay route provides row.used_by; vanilla rows lack
@@ -1102,5 +1100,5 @@ function renderTransformersCard(box, integ, status) {
 }
 
 window.Uplift = window.Uplift || {};
-window.Uplift.helper = { renderHelperModels, INTEG_PREFIXED };
+window.Uplift.helper = { renderHelperModels, openPruneDialog, INTEG_PREFIXED };
 })();

@@ -183,14 +183,13 @@ async function renderModelAdmin(force) {
     $('ma-mem').textContent = memUsed !== null
         ? C.tf('uplift.mm.memory', 'memory {used} / {max}', {
             used: C.fmtBytes(memUsed), max: C.fmtBytes(MM_GLUE.stats.memMax) }) : '';
-    if (typeSel.dataset.built !== '1') {
-        const types = [...new Set(models.map(m => m.model_type).filter(Boolean))].sort();
-        for (const t of types) {
-            const o = document.createElement('option');
-            o.value = t; o.textContent = t;
-            typeSel.append(o);
-        }
-        typeSel.dataset.built = '1';
+    // additive: a rescan can bring in a type the list did not have yet
+    const listed = new Set([...typeSel.children].map(o => o.value));
+    for (const t of [...new Set(models.map(m => m.model_type).filter(Boolean))].sort()) {
+        if (listed.has(t)) continue;
+        const o = document.createElement('option');
+        o.value = t; o.textContent = t;
+        typeSel.append(o);
     }
 
     const table = $('model-admin');

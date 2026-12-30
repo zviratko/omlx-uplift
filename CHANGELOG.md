@@ -19,6 +19,9 @@ users never see.
 
 ## Unreleased
 
+- Models > Manager has a **Rescan model folder** button. It finds models added to or removed from disk without a server restart. It unloads all models first and asks you if any are loaded.
+- **Prune model settings** opens its dialog again when you go straight to the Manager page.
+
 ## [5.1] - 2026-12-27
 
 - Much more of the dashboard follows the selected language. Model settings, their error messages, benchmarks and patch states are now translated in all 10 languages. Some messages from the server stay in English.
