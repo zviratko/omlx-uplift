@@ -2340,6 +2340,13 @@ const GS_SPEC = [
 
     {sec: 'cache', lab: 'cache.enabled', hint: 'cache.enabled_hint', ctl: {
         k: 'tog', sec: 'cache', field: 'enabled', flat: 'cache_enabled'}},
+    // SYNC-1 run 90 (upstream ee62120f4 #7305): classic's lossless cache
+    // compression switch, at classic's template position (directly under
+    // Cache Enabled, above Hot Cache Only). Label + hint ride classic's own
+    // catalog keys so every locale translates with zero uplift locale edits.
+    {sec: 'cache', lab: () => C.tf('settings.cache.compression', 'Lossless Cache Compression'),
+     hint: () => C.tf('settings.cache.compression_hint', 'Compresses the stored cache. Writes about 15–30% less to the SSD and fits more in the hot cache, but loading a cached prompt takes about 0.1–0.2 s longer per GB.'), ctl: {
+        k: 'tog', sec: 'cache', field: 'cache_compression', flat: 'cache_compression'}},
     {sec: 'cache', lab: 'cache.hot_only', hint: 'cache.hot_only_hint', ctl: {
         k: 'tog', field: 'hot_cache_only', flat: 'hot_cache_only'}},
     {sec: 'cache', lab: 'cache.ssd_dir', ctl: {k: 'text', field: 'ssd_cache_dir', flat: 'ssd_cache_dir'}},

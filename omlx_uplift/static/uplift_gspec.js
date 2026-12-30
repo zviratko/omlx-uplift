@@ -54,6 +54,9 @@ const GS_MAP = {
     // the decode_fairness on/off form (classic dropped it from its payload).
     concurrent_priority: ['scheduler','concurrent_priority'],
     cache_enabled: ['cache','enabled'],
+    // SYNC-1 run 90 (upstream ee62120f4 #7305): lossless SSD-cache
+    // compression toggle.
+    cache_compression: ['cache','cache_compression'],
     ssd_cache_dir: ['cache','ssd_cache_dir'],
     hot_cache_only: ['cache','hot_cache_only'],
     hot_cache_write_through: ['cache','hot_cache_write_through'],
@@ -473,6 +476,7 @@ function updateNudge(d) {
 const GS_MODEL_UNLOAD_FLATS = new Set([
     'cache_enabled', 'ssd_cache_dir', 'ssd_cache_max_size',
     'hot_cache_only', 'hot_cache_max_size', 'hot_cache_write_through',
+    'cache_compression',
     'gdn_snapshot_storage', 'gdn_ssd_split_enabled',
     'gdn_ssd_pending_max_size', 'gdn_sidecar_precision',
     'initial_cache_blocks',

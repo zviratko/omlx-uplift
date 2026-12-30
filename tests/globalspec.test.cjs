@@ -459,6 +459,42 @@ test('run 57: save_logs_to_disk mirror matches classic shape', { skip: !HAS_CLAS
         'GlobalSettingsRequest save_logs_to_disk shape moved');
 });
 
+// SYNC-1 run 90 (upstream ee62120f4 #7305): the lossless SSD-cache
+// compression switch. Flat request key -> nested cache GET section, rides the
+// full-flat save, and joins the cache-changed unload set (the server flags
+// cache_changed on it). Labels ride classic's own catalog keys.
+test('run 90: cache_compression mirror matches classic shape', { skip: !HAS_CLASSIC && 'no classic checkout (set OMLX_SRC or create ~/git/omlx-upstream)' }, () => {
+    assert.deepStrictEqual(GSPEC.GS_MAP['cache_compression'], ['cache', 'cache_compression'],
+        'cache_compression GS_MAP entry');
+    assert.ok(!GSPEC.GS_PAYLOAD_SKIP.has('cache_compression'),
+        'cache_compression must stay reachable in the full-flat save');
+    assert.ok(GSPEC.GS_MODEL_UNLOAD_FLATS.has('cache_compression'),
+        'cache_compression missing from GS_MODEL_UNLOAD_FLATS');
+    const gsys = fs.readFileSync(
+        path.join(__dirname, '..', 'omlx_uplift', 'static', 'uplift_gsys.js'), 'utf8');
+    const row = gsys.match(/C\.tf\('settings\.cache\.compression', '((?:[^'\\]|\\.)*)'\)[\s\S]{0,600}?k: 'tog', sec: 'cache', field: 'cache_compression', flat: 'cache_compression'/);
+    assert.ok(row, 'GS_SPEC cache_compression row shape moved');
+    const hintLit = gsys.match(/C\.tf\('settings\.cache\.compression_hint', '((?:[^'\\]|\\.)*)'\)/);
+    assert.ok(hintLit, 'cache_compression hint literal present');
+    // Classic template order: Cache Enabled, then compression, then Hot Cache
+    // Only. Pin the relative position so a re-order is caught.
+    const atComp = gsys.indexOf("flat: 'cache_compression'}");
+    const atEnabled = gsys.indexOf("flat: 'cache_enabled'}");
+    const atHotOnly = gsys.indexOf("flat: 'hot_cache_only'}");
+    assert.ok(atEnabled < atComp && atComp < atHotOnly,
+        'cache_compression row must sit between Cache Enabled and Hot Cache Only');
+    const cat = JSON.parse(fs.readFileSync(
+        path.join(ROOT, 'apps', 'omlx-web', 'omlx_web', 'i18n', 'en.json'), 'utf8'));
+    assert.strictEqual(row[1].replace(/\\(['\\])/g, '$1'), cat['settings.cache.compression'],
+        'cache_compression fallback drifted from classic EN');
+    assert.strictEqual(hintLit[1].replace(/\\(['\\])/g, '$1'), cat['settings.cache.compression_hint'],
+        'cache_compression_hint fallback drifted from classic EN');
+    assert.ok(/"cache_compression": global_settings\.cache\.cache_compression/.test(routes),
+        'GS GET cache section shape moved');
+    assert.ok(/cache_compression: bool \| None = None/.test(routes),
+        'GlobalSettingsRequest cache_compression shape moved');
+});
+
 /* ---- SYNC-1 run 58: oQh trellis badge on downloader rows (upstream 3196ce3f #6396) ---- */
 /* Classic added model.oqh_trellis to the HF recommended/search row DTOs and
    renders models.browse.oqh_trellis_badge on those rows. Uplift re-implements
