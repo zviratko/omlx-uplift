@@ -685,6 +685,41 @@ async def test_the_wave_publishes_memory_and_steady_fields(fake_world,
         assert agg["steady_window_s"] > 0
 
 
+async def test_the_wave_reads_peak_memory_through_the_metal_sync_wrappers(
+        fake_world, monkeypatch):
+    """SYNC-1 run 93 (upstream 8d0ed701d, #7345): the scheduler now resets
+    MLX's process-wide peak around every prefill chunk, so a raw
+    mx.get_peak_memory() read after the wave reports only the LAST chunk.
+    classic moved both ends onto omlx.utils.metal_sync and so do we."""
+    calls = []
+    utils = types.ModuleType("omlx.utils")
+    ms = types.ModuleType("omlx.utils.metal_sync")
+    ms.reset_peak_memory = lambda: calls.append("reset")
+    ms.get_peak_memory = lambda: (calls.append("get"), 12345)[1]
+    utils.metal_sync = ms
+    names = ["omlx.utils", "omlx.utils.metal_sync"]
+    saved = {n: sys.modules.get(n) for n in names}
+    sys.modules["omlx.utils"] = utils
+    sys.modules["omlx.utils.metal_sync"] = ms
+    try:
+        sched = _sched_stub()
+        core = PinCore(sched, tokens=24, step_s=0.01)
+        pool = FakePool(core)
+        monkeypatch.setattr(PF, "WATCH_S", 0.01)
+        out = await PF.start(_body(prefill_tokens=1024, parallel=1,
+                                   generation_tokens=24), pool)
+        run = await _finish(PF.get_run(out["bench_id"]))
+    finally:
+        for n, old in saved.items():
+            if old is None:
+                sys.modules.pop(n, None)
+            else:
+                sys.modules[n] = old
+    assert calls == ["reset", "get"], (
+        "the wave must reset and read through the wrappers, not mx directly")
+    assert run.aggregate["memory"]["peak_gpu_bytes"] == 12345
+
+
 def test_watch_wave_measures_a_clean_tail_shorter_than_one_slow_tick():
     """Sweep case wide8 (2026-10-28): every prefill landed at t=14.1 and the
     whole wave finished 1.8 s later — on the old 1 s heartbeat with

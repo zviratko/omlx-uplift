@@ -985,12 +985,18 @@ async def _probe(run: PrefillRun, pool: Any) -> None:
         wall_start = time.perf_counter()
         for i in range(req.parallel):
             _state(run, i)                  # every line visible from t=0
-        # classic's own peak-memory method (benchmark.py:1145-1156): reset the
-        # device counter at the wave edge, read it at the far edge. Guarded:
+        # classic's own peak-memory method (benchmark.py:1037-1041, 1105-1108):
+        # reset the device counter at the wave edge, read it at the far edge.
+        # Since upstream 8d0ed701d (#7345) both ends go through the
+        # omlx.utils.metal_sync wrappers, NOT mx directly: the scheduler now
+        # resets MLX's process-wide peak around every prefill chunk
+        # (metal_sync.chunk_peak), so a raw mx.get_peak_memory() read after the
+        # wave reports only the LAST chunk and understates the wave. The
+        # wrapper keeps the pre-chunk baseline and returns the max. Guarded:
         # without mlx (CI) the memory block simply stays absent.
         try:
-            import mlx.core as mx
-            mx.reset_peak_memory()
+            from omlx.utils.metal_sync import reset_peak_memory
+            reset_peak_memory()
             have_mx = True
         except Exception:
             have_mx = False
@@ -1022,8 +1028,8 @@ async def _probe(run: PrefillRun, pool: Any) -> None:
         peak_gpu = 0
         if have_mx:
             try:
-                import mlx.core as mx
-                peak_gpu = int(mx.get_peak_memory())
+                from omlx.utils.metal_sync import get_peak_memory
+                peak_gpu = int(get_peak_memory())
             except Exception:
                 peak_gpu = 0
         failures = [o for o in outcomes if isinstance(o, BaseException)]

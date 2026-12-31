@@ -292,6 +292,18 @@ test('Escape: the sheet first, THEN the stream — and never while typing', asyn
     press(win, win.composerEv('?'));
     assert.equal(sheet(win), null,
                  'but a ? typed INTO the composer never opens the sheet');
+
+    // 5. SYNC-1 run 93 (upstream c70b03a50, classic chat.html:8054): an IME
+    //    Escape cancels the COMPOSITION, it is not a command. Uplift's stop
+    //    rule fires inside the shadow composer, so without the guard every
+    //    cancelled diacritic composition would also cut the reply.
+    await win.M.shapeRequest({ body: { messages: [] }, headers: {} });
+    press(win, Object.assign(win.composerEv('Escape'), { isComposing: true }));
+    assert.equal(clicks, 3, 'a composing Escape never stops the stream');
+    press(win, Object.assign(win.keyEv('Escape'), { keyCode: 229 }));
+    assert.equal(clicks, 3, 'nor does the legacy keyCode 229 form');
+    press(win, win.composerEv('Escape'));
+    assert.equal(clicks, 4, 'the next plain Escape stops normally');
 });
 
 test('the key handler is ONE window listener and owns no per-dialog Escape', async () => {

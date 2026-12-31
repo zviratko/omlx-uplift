@@ -1017,6 +1017,14 @@ function chatGlobalKey(ev) {
     if (ev.key === 'Escape') {
         if (_helpEscapeTaken) { _helpEscapeTaken = false; return; }
         if (closeShortcutsHelp()) return;
+        // SYNC-1 run 93 (upstream c70b03a50, classic chat.html:8054): an IME
+        // Escape CANCELS THE COMPOSITION, it is not a command. classic gates
+        // its stop rule on `e.isComposing || e.keyCode === 229` for exactly
+        // that reason, and the composer is the one place the operator hits it
+        // (Czech diacritics). Uplift's stop rule already fires inside the
+        // shadow composer (UP-40(3)), so without this guard every cancelled
+        // composition would also cut the streaming reply.
+        if (ev.isComposing || ev.keyCode === 229) return;
         if (!CORE._streaming || isTypingTarget(ev, false)) return;
         stopAndSettle();   // UP-34/40: settle through the component's stop
         return;
