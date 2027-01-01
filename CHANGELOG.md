@@ -15,6 +15,8 @@ users never see.
 
 - A patch you uploaded yourself stays yours when the catalog has one with the same name. You can remove it, or press **Use catalog version** (`omlx-uplift patch use-catalog ID`) to get automatic updates. Before, such a patch got stuck on its old version.
 
+*Curated catalog: hy4-wide-copies is retired. omlx 0.8.10rc1 has the part that upstream accepted.*
+
 ## [5.3] - 2027-01-01
 
 - Uplift matches omlx 0.8.10rc1. The model editor has the new limit for requests running at the same time, and the throughput benchmark runs on cluster deployments.
