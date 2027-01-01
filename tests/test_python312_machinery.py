@@ -211,3 +211,24 @@ def test_carry_parent_delegates_to_child_interpreter():
     ok = devsrc._carry_uplift_keg(lambda s, t: outs.append((s, t)),
                                   runner=runner)
     assert ok and outs == [("out", "uplift carry: done")]
+
+
+def test_switching_to_a_build_on_another_python_carries_uplift(
+        monkeypatch, capsys):
+    """dev use / dev rollback: the old advice (install --formula omlx-dev)
+    is refused by the minor guard, so the switch must rebuild uplift."""
+    from omlx_uplift import cli_dev
+
+    carried = []
+    monkeypatch.setattr(devsrc, "_carry_uplift_keg",
+                        lambda emit: carried.append(1) or True)
+    monkeypatch.setattr(devsrc, "_uplift_carry_needed",
+                        lambda: ((3, 12), (3, 14)))
+    cli_dev._connect_switched_build({"pth": True})
+    assert not carried
+    cli_dev._connect_switched_build({"pth": None})
+    assert carried == [1] and "WARNING" not in capsys.readouterr().err
+    monkeypatch.setattr(devsrc, "_uplift_carry_needed", lambda: None)
+    cli_dev._connect_switched_build({"pth": None})
+    assert carried == [1]
+    assert "install --formula omlx-dev" in capsys.readouterr().err

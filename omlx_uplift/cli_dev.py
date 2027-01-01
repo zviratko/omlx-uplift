@@ -33,6 +33,32 @@ def _warn_link_sync(r: dict) -> None:
               file=sys.stderr)
 
 
+def _connect_switched_build(r: dict) -> None:
+    """After `dev use` / `dev rollback`: a build on another python minor
+    cannot load this uplift install, so rebuild uplift to match - the same
+    carry a `dev install` python switch runs. Anything else that left the
+    build unconnected keeps the warning."""
+    from . import devsrc
+
+    if r["pth"]:
+        return
+    if devsrc._uplift_carry_needed():
+        print("this build runs another Python version - rebuilding Uplift "
+              "to match", flush=True)
+        if devsrc._carry_uplift_keg(
+                lambda stream, text: print(
+                    text, flush=True,
+                    file=sys.stderr if stream == "err" else sys.stdout)):
+            return
+        print("WARNING: Uplift is not connected to this build - finish by "
+              "hand: brew uninstall omlx-uplift && brew install --HEAD "
+              "omlx-uplift && omlx-uplift install", file=sys.stderr)
+        return
+    print("WARNING: Uplift is not connected to this build - connect "
+          "it with: omlx-uplift install --formula omlx-dev",
+          file=sys.stderr)
+
+
 def cmd_dev_setup(args) -> int:
     """omlx-uplift dev setup [--yes] - lane questionnaire + dev-src clone +
     dev.json + uplift-dev formula branch (aliases: dev bootstrap,
@@ -343,10 +369,7 @@ def cmd_dev(argv=None) -> int:
         # going back to manual — auto-update must not undo it on next boot.
         _dev11_disable_auto_update("dev use")
         print(f"omlx-dev now uses build {r['name']}")
-        if not r["pth"]:
-            print("WARNING: Uplift is not connected to this build - connect "
-                  "it with: omlx-uplift install --formula omlx-dev",
-                  file=sys.stderr)
+        _connect_switched_build(r)
         print("automatic rebuilds are now off (you chose a specific build)")
         _warn_link_sync(r)
         if args.restart:
@@ -401,10 +424,7 @@ def cmd_dev(argv=None) -> int:
                   "remove base_pin in dev.json",
                   file=sys.stderr)
         print(f"rolled back: omlx-dev now uses build {r['name']}")
-        if not r["pth"]:
-            print("WARNING: Uplift is not connected to this build - connect "
-                  "it with: omlx-uplift install --formula omlx-dev",
-                  file=sys.stderr)
+        _connect_switched_build(r)
         print("automatic rebuilds: " + ("off" if off else
                                          "unchanged (no dev.json found)"))
         _warn_link_sync(r)
