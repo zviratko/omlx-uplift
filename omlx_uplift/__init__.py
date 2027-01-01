@@ -63,8 +63,6 @@ def register(app) -> None:
         # scheduler's own completion point (independent of the above).
         instrument.install_decode_finish_hook()
     except Exception:  # never break the server for a capture failure
-        import logging
-
         logging.getLogger("omlx_uplift").exception(
             "instrument install failed (tick-based capture only)")
     # VOICE-15: wake the stats feed on engine activity begin/end so
@@ -75,8 +73,6 @@ def register(app) -> None:
 
         activity_hooks.install()
     except Exception:
-        import logging
-
         logging.getLogger("omlx_uplift").exception(
             "activity hooks install failed (status rows stay on the 2 Hz tick)")
     # Keep request attribution independent of the engine and authentication.
@@ -89,14 +85,12 @@ def register(app) -> None:
         if server is not None and getattr(server, "app", None) is app:
             request_context.observe_model(server)
     except Exception:
-        import logging
         logging.getLogger("omlx_uplift").debug("request labels unavailable", exc_info=True)
     app._omlx_uplift_mounted = True
 
 
 def _wrap_lifespan(app) -> None:
     import asyncio
-    import logging
     from contextlib import asynccontextmanager
 
     from .collector import get_collector
