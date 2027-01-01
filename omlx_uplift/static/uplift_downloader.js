@@ -181,7 +181,15 @@ function dlSortModels(list, key, dir, fallbackKey) {
         let x = a[key], y = b[key];
         if (key === 'name') { x = (x || '').toLowerCase(); y = (y || '').toLowerCase();
             return dir * (x < y ? -1 : x > y ? 1 : 0); }
-        if (key === 'size') { x = a.size || 0; y = b.size || 0; }
+        // SYNC-1 run 94 (upstream 70a72fc8 #7326): an unknown size sorts LAST
+        // in BOTH directions, so a row with no size never jumps to the top of
+        // a "smallest first" list. classic's dashboard.js size branch and
+        // hf_downloader.py's unknown_size sentinel are the same rule.
+        if (key === 'size') {
+            const aKnown = a.size > 0, bKnown = b.size > 0;
+            if (aKnown !== bKnown) return aKnown ? -1 : 1;
+            return dir * (a.size - b.size);
+        }
         if (key === 'params') { x = a.params || 0; y = b.params || 0; }
         if (x == null) x = -Infinity; if (y == null) y = -Infinity;
         return dir * (x - y);

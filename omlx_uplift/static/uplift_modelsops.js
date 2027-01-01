@@ -46,7 +46,11 @@ const oqLevelsFor = t => {
 // SYNC-1 run 55 (upstream a86dcbe5 #6105): the preserve-table switch is no
 // longer DeepSeek-only - Qwen4 checkpoints carry the n-gram PLE table.
 // Mirror classic's oqSelectedModelHasNgramTable() set.
-const NGRAM_TABLE_TYPES = new Set(['deepseek_v41', 'qwen4_exp', 'qwen4_moe']);
+// SYNC-1 run 94 (upstream 6f9defff #7385): Agnes 3.1 Pro runs on the
+// Qwen4-Exp path and carries a PLE table, so it joins the three types that
+// show the keep-ngram-table row (mirror classic oqSelectedModelHasNgramTable).
+const NGRAM_TABLE_TYPES = new Set(['deepseek_v41', 'qwen4_exp', 'qwen4_moe',
+    'agnes_pro']);
 // classic's models.oq.preserve_ngram_help, byte-equal (the row's EN hint,
 // swapped for the PLE copy when a Qwen4 model is selected)
 const ngramHint = () => C.tf('uplift.mo.keep_ngram_hint', 'Copy the Engram tables in their original FP8 storage instead of quantizing them to 4 bits. The output takes more disk space, but memory use stays the same with SSD N-gram Offload. Output name gets a -ngram suffix.');

@@ -935,7 +935,11 @@
        rope tables when the engine is built, so engine_pool carries it in the
        runtime signature and the server unloads the model to re-apply it.
        Exact family match, same as upstream (no prefix rules). ---- */
-    const YARN_MODEL_TYPES = new Set(['qwen3_5', 'qwen3_5_moe', 'qwen4_exp']);
+    /* SYNC-1 run 94 (upstream 6f9defff #7385): QWEN4_EXP_MODEL_TYPES gained
+       agnes_pro, and qwen35_yarn.py builds YARN_MODEL_TYPES from it, so the
+       family set here grows with it. */
+    const YARN_MODEL_TYPES = new Set(['qwen3_5', 'qwen3_5_moe', 'qwen4_exp',
+        'qwen4_moe', 'agnes_pro']);
     const yarnFamily = m => YARN_MODEL_TYPES.has(normType(m && m.config_model_type));
     function yarnFactor(model, window) {
         if (!yarnFamily(model)) return null;

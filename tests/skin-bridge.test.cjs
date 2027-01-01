@@ -296,10 +296,16 @@ test('classic chat still draws the send icon the disabled rule targets',
     const chat = path.join(CT_FILE, '..', '..', '..', 'templates', 'chat.html');
     if (!fs.existsSync(chat)) return;          // older layout: nothing to pin
     const src = fs.readFileSync(chat, 'utf8');
-    assert.ok(/disabled:bg-surface-muted[^>]*>\s*<i data-lucide="arrow-up" class="[^"]*text-accent-fg/.test(src),
+    // SYNC-1 run 94 (upstream e215a94d #7399) moved the send button onto the
+    // shared .btn component: the disabled background now comes from
+    // :is(.btn,...):disabled { opacity: .5 } and the icon keeps its
+    // text-accent-fg class, which is what DISABLED_ICON_RULE targets.
+    assert.ok(/btn--primary[^>]*>\s*<i data-lucide="arrow-up" class="[^"]*text-accent-fg/.test(src),
         'send button markup moved — re-check DISABLED_ICON_RULE (UP-68)');
-    const dash = path.join(CT_FILE, '..', '..', 'css', 'dashboard.css');
-    if (fs.existsSync(dash))
-        assert.ok(/--surface-scale-200:\s*var\(--palette-night-700\)/.test(fs.readFileSync(dash, 'utf8')),
-            'dashboard.css no longer pins surface-scale-200 to the tertiary step — re-check EXTRA_CHANNELS');
+    // The dark-theme surface ramp moved out of dashboard.css into theme.css in
+    // the same commit; the pin follows the file, not the old path.
+    const theme = path.join(CT_FILE, '..', '..', 'css', 'theme.css');
+    if (fs.existsSync(theme))
+        assert.ok(/--surface-scale-200:\s*var\(--palette-night-700\)/.test(fs.readFileSync(theme, 'utf8')),
+            'theme.css no longer pins surface-scale-200 to the tertiary step — re-check EXTRA_CHANNELS');
 });

@@ -1,9 +1,7 @@
 {
-  "description": "Hy4 and Hy4-flash: a verbatim copy taken from the context verifies in one wide window of up to 128 rows instead of being clipped to the shortest proposal in the batch, as Qwen4 and Mistral Large 5 already do. The model declares _omlx_mtp_max_verify_rows, _omlx_mtp_wide_copy_rows and _omlx_mtp_wide_after_one_window, and the batched verify cycle skips the shared-window clip for a model that verifies each row on its own. A request that verifies alone no longer has its wide copy cut to another request's drafts. Upstream PR jundot/omlx#7302.",
+  "description": "Hy4 and Hy4-flash: a verbatim copy taken from the context verifies in one wide window of up to 128 rows instead of being clipped to the shortest proposal in the batch. The model declares _omlx_mtp_max_verify_rows, _omlx_mtp_wide_copy_rows and _omlx_mtp_wide_after_one_window (upstream PR jundot/omlx#7302, merged as a59dd0b3), and this patch adds the half the maintainer took out of that PR: the batched verify cycle skips the shared-window clip for a model that declares wide-copy rows, has no shared verify width and verifies each row on its own, so a request that verifies alone no longer has its wide copy cut to another request's drafts. Vendored as a file seed because the PR merged and its head no longer carries this half.",
   "source": {
-    "kind": "github_pr",
-    "repo": "jundot/omlx",
-    "pr": 7302
+    "kind": "file"
   },
   "scope": "dev"
 }

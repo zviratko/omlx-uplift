@@ -1092,6 +1092,11 @@ var TP = {
             // hid the cause.
             lora_adapter: ['bench.upload_skipped.reason_lora_adapter',
                 'Results with a LoRA adapter are not uploaded to omlx.ai community benchmarks because the leaderboard lists them under the base model.'],
+            // SYNC-1 run 94 (upstream ae961517 #6012): the throughput bench
+            // runs on a cluster deployment now, and the upload is the part
+            // that skips - the leaderboard lists each result under one Mac.
+            cluster: ['bench.upload_skipped.reason_cluster',
+                'Cluster results are not uploaded to omlx.ai community benchmarks because the leaderboard lists each result under a single Mac.'],
         };
         var k = keys[reason] || ['bench.upload_skipped.reason_default',
             'These results were not uploaded to omlx.ai community benchmarks.'];

@@ -1,6 +1,7 @@
 /* SYNC-1 run 46 (2026-12-03) pins.
    Upstream 95c0d58f #5844 (experimental Transformers engine on PyTorch MPS)
-   and 364dfd7d #5851 (bench refuses a cluster deployment up front).
+   and 364dfd7d #5851 (bench refuses a cluster deployment up front - that
+   refusal was removed by ae961517 #6012 in SYNC-1 run 94).
    The GS_MAP fields are also covered by the globalspec gate; these pins hold
    the mmeditor row shapes the gate cannot see. The bench_engine behaviour pin
    lives in tests/test_repl1_bench_engine.py (pytest lane). */

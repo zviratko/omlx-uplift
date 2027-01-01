@@ -1,0 +1,63 @@
+diff --git a/omlx/patches/mlx_lm_mtp/batch_generator.py b/omlx/patches/mlx_lm_mtp/batch_generator.py
+index 40d82abce..59f5aafc5 100644
+--- a/omlx/patches/mlx_lm_mtp/batch_generator.py
++++ b/omlx/patches/mlx_lm_mtp/batch_generator.py
+@@ -4178,7 +4178,7 @@ def _shares_rows(gen_batch, states) -> bool:
+ 
+ 
+ def _run_verify_cycle_batched(gen_batch: Any, batch_state: _MtpBatchState) -> Any:
+-    from .fused_batch import advance
++    from .fused_batch import _independent_verify, advance
+ 
+     states = [batch_state.states[uid] for uid in gen_batch.uids]
+     policy = getattr(gen_batch, "_omlx_mtp_batch_policy", None)
+@@ -4228,7 +4228,14 @@ def _run_verify_cycle_batched(gen_batch: Any, batch_state: _MtpBatchState) -> An
+                         else state.depth
+                     ),
+                 )
+-    _clip_to_shared_window(states)
++    # Rows that verify alone anyway gain nothing from a common width, and it
++    # would cut a wide copy to another request's drafts.
++    if not (
++        _wide_copy_rows(gen_batch.model) is not None
++        and not _shared_verify_width(gen_batch.model)
++        and _independent_verify(gen_batch.model)
++    ):
++        _clip_to_shared_window(states)
+     sync = _cluster_mtp(gen_batch.model)
+     started = time.perf_counter()
+     try:
+diff --git a/tests/test_hy_v4.py b/tests/test_hy_v4.py
+index c93df3ea3..da7e3a6b9 100644
+--- a/tests/test_hy_v4.py
++++ b/tests/test_hy_v4.py
+@@ -986,6 +986,29 @@ def test_concurrent_mtp_rows_verify_at_one_buffer_size(monkeypatch):
+     assert set(widths) == {768}
+ 
+ 
++def test_wide_copy_keeps_its_width_beside_another_request(monkeypatch):
++    assert apply_mlx_lm_mtp_patch()
++    model = _quantized_model("flash", None, dfly=True, calm=True, dtype=mx.float32)
++    prompts = [_ids(11, n=26), _ids(12, n=19)]
++    expected = [_generate(model, [p], 60, use_mtp=False)[0] for p in prompts]
++    copy = expected[0][:40]
++    widths = set()
++    verify = bg._run_verify_cycle
++
++    def proposed(self, limit, wide_limit=None):
++        return copy if self._ids[0] == prompts[0][0] else []
++
++    def tracked(row, state):
++        if state.batch_rows == 2 and state.copy_drafts:
++            widths.add(state.drafts.shape[0])
++        verify(row, state)
++
++    monkeypatch.setattr(bg._context_copy.ContextCopy, "propose", proposed)
++    monkeypatch.setattr(bg, "_run_verify_cycle", tracked)
++    assert _generate(model, prompts, 60, use_mtp=True) == expected
++    assert widths == {40}
++
++
+ def _checkpoint(path, cfg, model):
+     """Save a tiny model as an oMLX-layout BF16 checkpoint."""
+     weights = {

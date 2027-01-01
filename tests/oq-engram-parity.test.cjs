@@ -27,9 +27,12 @@ test('quantizer carries the Engram-tables switch', () => {
 });
 
 test('the n-gram table set mirrors classic oqSelectedModelHasNgramTable', () => {
+    // run 55 listed the three table-carrying types; SYNC-1 run 94 (upstream
+    // 6f9defff #7385) added agnes_pro, which runs on the Qwen4-Exp path and
+    // carries a PLE table. classic's list is the authority.
     assert.match(src,
-        /const NGRAM_TABLE_TYPES = new Set\(\['deepseek_v41', 'qwen4_exp', 'qwen4_moe'\]\);/,
-        'the three table-carrying types must be listed exactly (run 55)');
+        /const NGRAM_TABLE_TYPES = new Set\(\['deepseek_v41', 'qwen4_exp', 'qwen4_moe',\s*'agnes_pro'\]\);/,
+        'the four table-carrying types must be listed exactly (run 55, run 94)');
 });
 
 test('estimate params send preserve_ngram_table gated by model type', () => {
