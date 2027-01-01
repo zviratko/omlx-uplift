@@ -833,14 +833,16 @@ def _run_dev_build_body(res, cfg, build_patches, patchsource, brewutil,
     # the engine. Runs in a child (the swap deletes THIS CLI's keg
     # mid-flight). Failure is loud but never fails the engine build: the
     # keg switch already happened; the emitted lines name the manual fix.
+    carried = False
     try:
         need = _ds._uplift_carry_needed(brewutil)
         if need:
             _ds._emit(res, "out", f"engine python {need[0][0]}.{need[0][1]} != "
                               f"uplift keg {need[1][0]}.{need[1][1]} — "
                               "carrying the uplift keg over")
-            if not _ds._carry_uplift_keg(
-                    lambda s, t: _ds._emit(res, s, t)):
+            carried = _ds._carry_uplift_keg(
+                lambda s, t: _ds._emit(res, s, t))
+            if not carried:
                 _ds._emit(res, "err", "uplift carry incomplete — finish by "
                                   "hand: brew uninstall omlx-uplift && "
                                   "HOMEBREW_NO_INSTALL_CLEANUP=1 brew "
@@ -853,7 +855,8 @@ def _run_dev_build_body(res, cfg, build_patches, patchsource, brewutil,
     # SYNC-1 fire stop at 'dev install' now, so the proof that used to
     # live in the trailing 'omlx-uplift install' runs here — after the
     # carry, which may just have healed a minor mismatch.
-    if _ds._mount_proof(brewutil, lambda s, t: _ds._emit(res, s, t)) is False:
+    if _ds._mount_proof(brewutil, lambda s, t: _ds._emit(res, s, t),
+                        carried=carried) is False:
         res.ok, res.returncode, res.stage = False, 1, "mount"
         return res
     res.ok, res.returncode, res.stage = True, 0, "ok"

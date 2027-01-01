@@ -458,19 +458,24 @@ def _ensure_tap_formula(emit=None) -> str | None:
             "versions")
 
 
-def _mount_proof(brewutil, emit) -> bool | None:
+def _mount_proof(brewutil, emit, *, carried: bool = False) -> bool | None:
     """Mount retry + import proof at build close. True proved, None
     nothing to prove (no keg python resolvable — test/CI harnesses),
     False broken mount (emit names the fix). The .pth alone proves
     nothing: probe the target env the way the server boots it, same
-    contract as cmd_install's mount check."""
+    contract as cmd_install's mount check.
+
+    carried: the uplift carry just rebuilt uplift on the engine's new
+    python and its own install step wrote the .pth. THIS process still
+    runs the old python, so a mount retry from here always reads as a
+    minor mismatch - only the import proof can judge."""
     dtp = getattr(brewutil, "default_target_python", None)
     eng_py = dtp("omlx-dev") if dtp else None
     if eng_py is None:
         emit("warn", "mount proof skipped: no omlx-dev keg python "
                      "resolvable from this process")
         return None
-    if not brewutil.mount_into_dev_keg():
+    if not carried and not brewutil.mount_into_dev_keg():
         emit("err", "uplift .pth NOT mounted into the new keg (python "
                     "minor mismatch survived the carry) — connect Uplift "
                     "by hand: omlx-uplift install --formula omlx-dev")

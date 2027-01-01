@@ -168,6 +168,17 @@ def test_mount_proof_unmounted_after_carry():
     assert any("NOT mounted" in t for _, t in seen)
 
 
+def test_mount_proof_after_a_carry_trusts_the_import_proof(monkeypatch):
+    # the old-python process cannot remount after the carry; a good build
+    # exited 1 and skipped --restart on every python switch (2027-01-01)
+    verdict = (True, "")
+    monkeypatch.setattr(cli, "_verify_mount", lambda exe: verdict)
+    seen, emit = _collect()
+    assert devsrc._mount_proof(_BU(mounts=False), emit, carried=True) is True
+    verdict = (False, "boom")
+    assert devsrc._mount_proof(_BU(mounts=False), emit, carried=True) is False
+
+
 # ---- honest preview on the dev carrier ---------------------------------------
 
 def test_preview_dev_tree_marks_both_scope_as_branch_ride(tmp_path):
