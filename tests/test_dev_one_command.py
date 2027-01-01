@@ -26,7 +26,7 @@ def _dev_args(**kw):
     base = dict(action="install", name=None, keep=None, force=False,
                 scope=None, yes=False, src=None, origin=None,
                 sync_ref=None, fetch=False, with_custom_kernel=False,
-                with_grammar=False, with_python312=False, dry_run=False,
+                with_grammar=False, python_minor=None, dry_run=False,
                 restart=False, port=None, base_path=None, share=[],
                 no_share=[], interactive=False)
     base.update(kw)

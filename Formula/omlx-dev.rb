@@ -135,11 +135,9 @@ class OmlxDev < Omlx
   option "with-custom-kernel",
          "Build native custom kernels for Bonsai, GLM-5.2, MiniMax M3 and Qwen3.5/3.6/4 acceleration"
   option "with-grammar", "Install xgrammar for structured output (requires torch, ~2GB)"
-  option "with-python312", "EXPERIMENT: build the libexec venv on python " \
-    "3.12 (inside upstream's own >=3.11,<3.14 support) instead of the " \
-    "hardcoded python3.11. 3.13+ is NOT possible for the engine: " \
-    "mlx-audio[all] -> misaki requires python <3.13. Opt-in trial until " \
-    "upstream moves (jundot/omlx#3074, PR #3075 closed unmerged)."
+  option "with-python312", "Build the libexec venv on python 3.12 instead of 3.11"
+  option "with-python313", "Build the libexec venv on python 3.13 instead of 3.11"
+  option "with-python314", "Build the libexec venv on python 3.14 instead of 3.11"
 
   depends_on "rust" => :build
   # Mirror of the parent's #6566 line: Homebrew resets the DSL on
@@ -150,13 +148,14 @@ class OmlxDev < Omlx
   depends_on arch: :arm64
   depends_on macos: :sequoia
   depends_on "python@3.11"
-  # --with-python312: REQUIRED to be a DECLARED depends_on (conditional:
-  # build.with? works in the class body — verified on brew 7.0.11), not
-  # just a PATH pick — Homebrew superenv strips -I include paths of
-  # UNDECLARED formulae, and omlx's nanobind C++ wheel then dies on
-  # 'Python.h not found' (proven the hard way, 2026-10-27 trial).
-  # Conditional so option-off / vanilla-only machines pull NOTHING new.
+  # --with-python3XX: REQUIRED to be DECLARED depends_on (conditional:
+  # build.with? works in the class body), not just a PATH pick - Homebrew
+  # superenv strips -I include paths of UNDECLARED formulae, and omlx's
+  # nanobind C++ wheel then dies on 'Python.h not found' (proven the hard
+  # way, 2026-10-27 trial). Conditional so a 3.11 build pulls NOTHING new.
   depends_on "python@3.12" if build.with?("python312")
+  depends_on "python@3.13" if build.with?("python313")
+  depends_on "python@3.14" if build.with?("python314")
 
   on_macos do
     skip_clean "libexec" if MacOS.version >= "27"
@@ -236,6 +235,43 @@ class OmlxDev < Omlx
                           OMLX_SUPERVISED: "launchd"
   end
 
+  # The python minor picked by --with-python3XX, nil for upstream's 3.11.
+  def engine_python_choice
+    picked = %w[3.12 3.13 3.14].select { |m| build.with?("python#{m.delete(".")}") }
+    odie "pick only one --with-python3XX option, got #{picked.join(", ")}" if picked.length > 1
+    picked.first
+  end
+
+  # jundot's install() creates the venv with a literal
+  # `system "python3.11", "-m", "venv", libexec`. A PATH shim of that name
+  # retargets it WITHOUT forking their build code; with no option this is a
+  # no-op and the build is upstream's own. Upstream supports >=3.11,<3.15
+  # since jundot/omlx#7396.
+  def retarget_engine_python
+    minor = engine_python_choice
+    return if minor.nil?
+
+    python = formula_opt_bin("python@#{minor}")/"python#{minor}"
+    shim = buildpath/"uplift-py-shim"
+    shim.mkpath
+    File.symlink(python, shim/"python3.11")
+    ENV.prepend_path "PATH", shim.to_s
+    return if minor == "3.12"
+
+    # misaki (Kokoro TTS) is the ONE dependency whose metadata refuses 3.13+:
+    # 0.9.4, its last release, declares <3.13, so the [audio] extra cannot
+    # resolve. Upstream CI does not see it (it installs [mcp] only). misaki is
+    # pure python and its English G2P output is identical on 3.12, 3.13 and
+    # 3.14 (checked 2027-01-02). Install that one pinned package first and let
+    # the parent's pip step accept it as already satisfied; its `-m venv` over
+    # this venv keeps site-packages. The override stays on this single package:
+    # never set PIP_IGNORE_REQUIRES_PYTHON for the whole resolve.
+    # Drop this block when misaki ships a release without the ceiling.
+    system python, "-m", "venv", libexec
+    system libexec/"bin/pip", "install", "--no-deps",
+           "--ignore-requires-python", "misaki==0.9.4"
+  end
+
   def install
     if Dir[buildpath/"omlx/*"].none?
       odie "dev-src checkout missing at #{self.class.dev_src} — run: omlx-uplift dev bootstrap"
@@ -270,26 +306,7 @@ class OmlxDev < Omlx
     # sdist builds with the same Rust toolchain watchfiles already needs. The list
     # holds maturin/Rust wheels without header padding — add the next one here.
     ENV["PIP_NO_BINARY"] = "watchfiles,llguidance"
-    # --with-python312 (EXPERIMENT; option OFF = byte-identical upstream
-    # build): jundot's parent creates the venv with a literal
-    # `system "python3.11", "-m", "venv", libexec`; a PATH shim named
-    # python3.11 pointing at 3.12 retargets it WITHOUT forking their
-    # build code. 3.12 sits INSIDE upstream's own >=3.11,<3.14 support —
-    # no source patch. 3.13+ is impossible for the ENGINE: mlx-audio[all]
-    # -> misaki requires python <3.13 (the 3.14 trial died exactly there).
-    # The declared depends_on "python@3.12" is LOAD-BEARING: superenv
-    # strips -I paths of undeclared formulae and omlx's nanobind wheel
-    # then fails on 'Python.h not found' (include pins kept as belt).
-    if build.with?("python312")
-      shim = buildpath/"uplift-py-shim"
-      shim.mkpath
-      File.symlink("/opt/homebrew/opt/python@3.12/bin/python3.12",
-                   shim/"python3.11")
-      ENV.prepend_path "PATH", shim.to_s
-      py312_inc = Formula["python@3.12"].opt_libexec/"include/python3.12"
-      ENV.append "CFLAGS", "-I#{py312_inc}"
-      ENV.append "CXXFLAGS", "-I#{py312_inc}"
-    end
+    retarget_engine_python
     super
     ENV.delete("PIP_NO_BINARY")
     # The parent links bin/omlx; this keg must NOT, or linking both formulas

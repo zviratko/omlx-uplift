@@ -198,11 +198,18 @@ def cmd_dev(argv=None) -> int:
     ap.add_argument("--with-grammar", action="store_true",
                     help="install: include xgrammar support (saved to "
                          "dev.json for future builds)")
-    ap.add_argument("--with-python312", action="store_true",
-                    help="install: experimental - build omlx-dev with Python "
-                         "3.12 instead of 3.11 (Python 3.13+ is unsupported "
-                         "by mlx-audio). Uplift follows the Python version "
-                         "automatically; omit this flag to return to 3.11.")
+    from .devsrc_carry import PYTHON_MINORS
+    py = ap.add_mutually_exclusive_group()
+    for minor in PYTHON_MINORS:
+        py.add_argument("--with-python" + minor.replace(".", ""),
+                        action="store_const", const=minor,
+                        dest="python_minor",
+                        help=f"install: build omlx-dev with Python {minor}"
+                             + (" (the upstream default)"
+                                if minor == "3.11" else "")
+                             + ". Saved to dev.json for future builds; your "
+                               "other build options stay as they are. Uplift "
+                               "follows automatically.")
     ap.add_argument("--dry-run", action="store_true",
                     help="install: check patches and print the brew command "
                          "without building")
@@ -797,7 +804,7 @@ def cmd_dev_install(args) -> int:
     res = devsrc.run_dev_build(
         with_custom_kernel=bool(getattr(args, 'with_custom_kernel', False)),
         with_grammar=bool(getattr(args, 'with_grammar', False)),
-        with_python312=bool(getattr(args, 'with_python312', False)),
+        python_minor=getattr(args, 'python_minor', None),
         dry_run=bool(getattr(args, 'dry_run', False)),
         conditional=conditional,
         skip_guard=bool(getattr(args, "force", False)),

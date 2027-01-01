@@ -21,9 +21,9 @@ class OmlxUplift < Formula
   # AUTO-FOLLOW (python312 trial 2026-10-27): the .pth mount joins THIS
   # keg's libexec site-packages to the ENGINE interpreter's sys.path, so
   # this venv is built on the engine keg's python minor (see
-  # engine_python_minor). Only 3.11 is a hard dep: a 3.12 engine implies
-  # --with-python312 was used, and the dev formula's CONDITIONAL
-  # dependency already pulled python@3.12 - machines staying on 3.11
+  # engine_python_minor). Only 3.11 is a hard dep: a newer engine implies
+  # --with-python3XX was used, and the dev formula's CONDITIONAL
+  # dependency already pulled that python - machines staying on 3.11
   # never see it. Missing python at probe time = engine never built with
   # the option; the venv step below names the fix.
   depends_on "python@3.11"
@@ -64,9 +64,7 @@ class OmlxUplift < Formula
     venv_py = formula_opt_bin("python@#{minor}")/"python#{minor}"
     unless venv_py.exist?
       odie "engine keg runs python #{minor} but brew python@#{minor} is " \
-           "absent - build the engine with it first: omlx-uplift dev " \
-           "install --with-python312 (pulls python@3.12), or brew " \
-           "install python@#{minor}"
+           "absent - run: brew install python@#{minor}"
     end
     system venv_py, "-m", "venv", libexec
     # REL-1: STABLE builds pin the exact dependency set the release was

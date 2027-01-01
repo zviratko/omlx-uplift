@@ -528,6 +528,8 @@ from .devsrc_carry import (  # noqa: E402, F401
     _ANSI_RE,
     _sanitize,
     _stream_build,
+    PYTHON_FLAGS,
+    PYTHON_MINORS,
     _explicit_flags,
     _effective_build_flags,
     _uplift_carry_needed,

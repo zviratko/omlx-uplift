@@ -113,11 +113,25 @@ def _stream_build(res: BuildResult, cmd: list, env: dict | None = None) -> int:
     return proc.wait()
 
 
+# engine pythons the omlx-dev formula can build on. 3.11 is upstream's own
+# default and NOT a formula option: its flag only exists here, to drop a
+# saved newer choice.
+PYTHON_MINORS = ("3.11", "3.12", "3.13", "3.14")
+PYTHON_DEFAULT_FLAG = "--with-python311"
+PYTHON_FLAGS = frozenset(
+    "--with-python" + m.replace(".", "") for m in PYTHON_MINORS)
+
+
 def _explicit_flags(with_custom_kernel: bool, with_grammar: bool,
-                    with_python312: bool = False) -> set:
-    return ({"--with-custom-kernel"} if with_custom_kernel else set()) | \
-           ({"--with-grammar"} if with_grammar else set()) | \
-           ({"--with-python312"} if with_python312 else set())
+                    python_minor: str | None = None) -> set:
+    flags = set()
+    if with_custom_kernel:
+        flags.add("--with-custom-kernel")
+    if with_grammar:
+        flags.add("--with-grammar")
+    if python_minor:
+        flags.add("--with-python" + python_minor.replace(".", ""))
+    return flags
 
 
 def _effective_build_flags(cfg: dict | None, explicit: set,
@@ -127,14 +141,23 @@ def _effective_build_flags(cfg: dict | None, explicit: set,
     'build_options'; [] means the user chose a plain build) > brew receipt
     inheritance (user decision 2026-09-24 — kept for configs that predate
     build_options: dev receipt first, else the vanilla omlx one, which is
-    simply empty on a dev-only box)."""
-    if explicit:
-        return set(explicit)
-    saved = (cfg or {}).get("build_options")
-    if saved is not None:
-        return set(saved)
-    return (brewutil.receipt_used_options("omlx-dev")
-            or brewutil.receipt_used_options("omlx"))
+    simply empty on a dev-only box).
+
+    The engine python and the feature options (kernels, grammar) are two
+    separate choices: a flag replaces only its own group, so
+    `--with-python314` alone keeps the saved kernels and grammar, and
+    `--with-grammar` alone keeps the saved python."""
+    explicit = set(explicit)
+    python, features = explicit & PYTHON_FLAGS, explicit - PYTHON_FLAGS
+    if not (python and features):
+        saved = (cfg or {}).get("build_options")
+        if saved is None:
+            saved = (brewutil.receipt_used_options("omlx-dev")
+                     or brewutil.receipt_used_options("omlx"))
+        saved = set(saved)
+        python = python or saved & PYTHON_FLAGS
+        features = features or saved - PYTHON_FLAGS
+    return (features | python) - {PYTHON_DEFAULT_FLAG}
 
 
 def _uplift_carry_needed(brewutil=None) -> tuple | None:

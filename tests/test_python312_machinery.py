@@ -1,25 +1,83 @@
-"""python312-trial machinery (2026-10-27): the --with-python312 flag
+"""Engine python switch: the --with-python3XX flag
 plumbing and the mount's python-minor guards. CI-safe: no omlx import
 at module level (collection rule), no real kegs touched."""
 import sys
+from pathlib import Path
 
+import pytest
 
 from omlx_uplift import brewutil, cli, devsrc
 
 
-def test_explicit_flags_carry_python312():
-    assert "--with-python312" in devsrc._explicit_flags(False, False, True)
-    assert "--with-python312" not in devsrc._explicit_flags(True, True)
-    # existing two unchanged
-    f = devsrc._explicit_flags(True, False, True)
-    assert f == {"--with-custom-kernel", "--with-python312"}
+def _flags(saved, *explicit, **kw):
+    return devsrc._effective_build_flags(
+        {"build_options": saved}, devsrc._explicit_flags(*explicit, **kw),
+        brewutil)
 
 
-def test_effective_flags_python312_wins_over_saved():
-    eff = devsrc._effective_build_flags(
-        {"build_options": []},
-        devsrc._explicit_flags(False, False, True), brewutil)
-    assert eff == {"--with-python312"}
+@pytest.mark.parametrize("minor", ["3.12", "3.13", "3.14"])
+def test_python_flag_keeps_saved_features(minor):
+    want = "--with-python" + minor.replace(".", "")
+    saved = ["--with-custom-kernel", "--with-grammar", "--with-python312"]
+    assert _flags(saved, False, False, python_minor=minor) == {
+        "--with-custom-kernel", "--with-grammar", want}
+
+
+def test_python311_drops_the_saved_python_and_never_reaches_brew():
+    assert _flags(["--with-grammar", "--with-python314"], False, False,
+                  python_minor="3.11") == {"--with-grammar"}
+
+
+def test_feature_flag_keeps_saved_python_and_replaces_features():
+    assert _flags(["--with-custom-kernel", "--with-python313"],
+                  False, True) == {"--with-grammar", "--with-python313"}
+
+
+def test_both_groups_explicit_ignore_saved():
+    assert _flags(["--with-grammar", "--with-python312"], True, False,
+                  python_minor="3.14") == {"--with-custom-kernel",
+                                           "--with-python314"}
+
+
+def test_cli_python_flags_reach_the_build_and_exclude_each_other(
+        monkeypatch, capsys):
+    seen = []
+    monkeypatch.setattr(cli, "cmd_dev_install",
+                        lambda args: seen.append(args.python_minor) or 0)
+    for flag in ("311", "312", "313", "314"):
+        cli.cmd_dev(["install", "--with-python" + flag])
+    assert seen == ["3.11", "3.12", "3.13", "3.14"]
+    with pytest.raises(SystemExit):
+        cli.cmd_dev(["install", "--with-python313", "--with-python314"])
+    assert "not allowed with" in capsys.readouterr().err
+
+
+def test_dev_setup_keeps_the_saved_python(tmp_path, monkeypatch):
+    monkeypatch.setattr(devsrc, "_offer_metal_toolchain", lambda: True)
+    monkeypatch.setattr(devsrc, "detect_origin",
+                        lambda src_hint=None: {"origin": "https://x/omlx.git",
+                                               "source": "test"})
+    devsrc.save_config({"origin": "https://x/omlx.git",
+                        "build_options": ["--with-grammar",
+                                          "--with-python314"]},
+                       base_dir=str(tmp_path))
+    # reconfigure: yes; origin: default; sync ref: default; options: kernels
+    seq = iter(["y", "", "", "1"])
+    monkeypatch.setattr("builtins.input", lambda prompt="": next(seq))
+    cfg = devsrc.install_config(base_dir=str(tmp_path))
+    assert cfg["build_options"] == ["--with-custom-kernel",
+                                    "--with-python314"]
+
+
+def test_formula_declares_every_python_option():
+    src = (Path(__file__).parent.parent / "Formula/omlx-dev.rb").read_text()
+    for minor in devsrc.PYTHON_MINORS[1:]:
+        opt = "python" + minor.replace(".", "")
+        assert f'option "with-{opt}"' in src
+        assert f'depends_on "python@{minor}" if build.with?("{opt}")' in src
+    # the ceiling override is for one pinned package, never the whole resolve
+    assert src.count('"--ignore-requires-python", "misaki==0.9.4"') == 1
+    assert 'ENV["PIP_IGNORE_REQUIRES_PYTHON"]' not in src
 
 
 def test_python_minor_probe():

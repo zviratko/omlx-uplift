@@ -261,7 +261,13 @@ def install_config(src_hint: str | None = None, yes: bool = False,
         # stored even when empty: [] = the user chose a plain build, which
         # is NOT the same as never being asked (that path keeps the pre-
         # 2026-10-22 receipt inheritance)
-        cfg["build_options"] = build_options
+        # the questionnaire does not ask about the engine python: keep a
+        # saved --with-python3XX unless the answer typed another one
+        if not _ds.PYTHON_FLAGS & set(build_options):
+            build_options = build_options + sorted(
+                _ds.PYTHON_FLAGS & set(existing.get("build_options") or []))
+        cfg["build_options"] = sorted(
+            set(build_options) - {"--with-python311"})
     elif yes and cfg.get("build_options") is None:
         # one-command lane (user 2026-11-05): --yes TAKES the documented
         # defaults instead of leaving a fresh box on receipt inheritance —

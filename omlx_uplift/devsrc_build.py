@@ -10,7 +10,7 @@ from .devsrc_carry import BuildResult
 
 def run_dev_build(*, with_custom_kernel: bool = False,
                   with_grammar: bool = False, dry_run: bool = False,
-                  with_python312: bool = False,
+                  python_minor: str | None = None,
                   conditional: bool = False,
                   skip_guard: bool = False,
                   warn=None, on_line=None, on_patch_failure=None,
@@ -87,10 +87,11 @@ def run_dev_build(*, with_custom_kernel: bool = False,
         from . import __version__ as _uv
         res.fh = open(res.log_path, "a")
         _ds._emit(res, "out", "=== omlx-uplift dev build %s — uplift %s, "
-                          "trigger %s%s%s" % (
+                          "trigger %s%s%s%s" % (
             _patches.now_iso(), _uv, trigger,
             ", --with-custom-kernel" if with_custom_kernel else "",
-            ", --with-grammar" if with_grammar else ""))
+            ", --with-grammar" if with_grammar else "",
+            f", python {python_minor}" if python_minor else ""))
         if not os.path.isdir(os.path.join(path, ".git")):
             _ds._emit(res, "err", f"dev-src clone missing ({path}) — run: "
                               "omlx-uplift dev bootstrap")
@@ -141,7 +142,7 @@ def run_dev_build(*, with_custom_kernel: bool = False,
                                    brewutil, with_custom_kernel,
                                    with_grammar, dry_run, warn,
                                    on_patch_failure, conditional=conditional,
-                                   with_python312=with_python312,
+                                   python_minor=python_minor,
                                    skip_guard=skip_guard)
     finally:
         _root.removeHandler(_ph)
@@ -399,7 +400,7 @@ def _failed_build_state(res, build_version, live_before, *,
 def _run_dev_build_body(res, cfg, build_patches, patchsource, brewutil,
                         with_custom_kernel, with_grammar, dry_run, warn,
                         on_patch_failure=None, conditional=False,
-                        with_python312=False, skip_guard=False):
+                        python_minor=None, skip_guard=False):
     from . import devsrc as _ds
     import subprocess
 
@@ -588,8 +589,8 @@ def _run_dev_build_body(res, cfg, build_patches, patchsource, brewutil,
         _ds._emit(res, "err", f"  investigation: {res.log_path}")
 
     flags = _ds._effective_build_flags(cfg, _ds._explicit_flags(
-        with_custom_kernel, with_grammar, with_python312), brewutil)
-    explicit = bool(with_custom_kernel or with_grammar or with_python312)
+        with_custom_kernel, with_grammar, python_minor), brewutil)
+    explicit = bool(with_custom_kernel or with_grammar or python_minor)
     cmd = brewutil.brew_build_cmd(flags)
     if dry_run:
         res.ok, res.returncode, res.stage = True, 0, "dry-run"

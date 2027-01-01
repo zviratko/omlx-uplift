@@ -78,7 +78,8 @@ COMMAND_USAGE = {
     "dev": (
         "build:\n"
         + _P + "dev install [--yes] [--with-custom-kernel] [--with-grammar]\n"
-        "                      [--dry-run] [--restart]\n"
+        "                      [--with-python311|312|313|314] [--dry-run]\n"
+        "                      [--restart]\n"
         "      always rebuilds; asks setup questions first on a new machine\n"
         + _P + "dev upgrade [--force] [--restart]\n"
         "      rebuilds only when upstream oMLX or your patches changed\n"

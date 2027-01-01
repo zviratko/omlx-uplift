@@ -121,7 +121,7 @@ def test_upgrade_unpins_before_the_build(monkeypatch):
     monkeypatch.setattr(cli, "_coexistence_warnings", lambda: None)
     args = SimpleNamespace(action="upgrade", unpin=True, force=False,
                            dry_run=False, restart=False, with_custom_kernel=False,
-                           with_grammar=False, with_python312=False, json=False)
+                           with_grammar=False, python_minor=None, json=False)
     cli.cmd_dev_install(args)
     assert order == ["build"]
     assert "base_pin" not in fd.cfg
