@@ -142,6 +142,55 @@ def _catalog_gave(p: dict) -> bool:
         url == _raw_url(tier, f"{p.get('id')}.diff") for tier in TIERS)
 
 
+def _only_name_matches(p: dict, src) -> bool:
+    """The user's own patch that merely shares its name with a catalog
+    entry. An upload never came from the catalog, also when an older uplift
+    marked it as bundled: such a row got no catalog updates (its source is
+    the user's) and could not be removed either."""
+    if norm_source(p.get("source")) == norm_source(src):
+        return False
+    return ((p.get("source") or {}).get("kind") == "upload"
+            or not p.get("curated"))
+
+
+def _offer_catalog(p: dict, tier: str, entry: dict) -> None:
+    """Keep the patch the user's and remember what the catalog has under
+    the same name, so switching needs no second catalog lookup."""
+    p.pop("curated", None)
+    p.pop("curated_source", None)
+    p["catalog_offer"] = {"tier": tier,
+                          "source": patchsource.clean_source(entry["source"]),
+                          "description": entry.get("description") or ""}
+
+
+def use_catalog(store, patch_id: str, tree_root: str,
+                build_root: str | None = None) -> dict:
+    """Replace the user's own patch with the catalog's patch of the same
+    name. The catalog diff is fetched and checked first; if it does not
+    apply, the user's patch stays as it is. The old version stays stored."""
+    p = store.find(store.load(), patch_id)
+    if p is None:
+        return {"ok": False, "reason": f"unknown patch id: {patch_id}"}
+    offer = p.get("catalog_offer")
+    if not offer:
+        return {"ok": False, "reason": "the catalog has no other version of "
+                                       "this patch"}
+    res = patchsource.update_patch(store, patch_id, tree_root,
+                                   source=dict(offer["source"]),
+                                   build_root=build_root)
+    manifest = store.load()
+    p = store.find(manifest, patch_id)
+    if p is not None and (norm_source(p.get("source"))
+                          == norm_source(offer["source"])):
+        p["curated"] = offer["tier"]
+        p["curated_source"] = dict(offer["source"])
+        if offer.get("description"):
+            p["description"] = offer["description"]
+        p.pop("catalog_offer", None)
+        store.save(manifest)
+    return res
+
+
 def _follow_catalog_source(store, patch_id: str, entry: dict) -> dict | None:
     """SUPERSEDE: the catalog may publish a NEW source for a patch it owns:
     a vendored diff replaced by its upstream PR, one PR by another, or a
@@ -418,6 +467,16 @@ def sync(store, tree_root: str, fetch=None, build_root: str | None = None) -> di
                     report[pid] = {"sync": "already_present",
                                    "under_id": p["id"], "adopted": True}
                     continue
+                if _only_name_matches(p, e["source"]):
+                    _offer_catalog(p, tier, e)
+                    store.save(manifest)
+                    report[pid] = {"sync": "already_present",
+                                   "under_id": p["id"], "yours": True}
+                    notes.append(f"{pid}: you have your own patch with this "
+                                 "name - kept; 'omlx-uplift patch "
+                                 f"use-catalog {pid}' switches to the "
+                                 "catalog version")
+                    continue
                 if p.get("id") != pid or not p.get("curated"):
                     # user-added match: keep their id/decisions, mark it
                     # as a catalog patch (BUNDLED badge lights)
@@ -575,6 +634,14 @@ def sync(store, tree_root: str, fetch=None, build_root: str | None = None) -> di
     # published, and only when BOTH tiers answered - a tier that failed to
     # list would make its patches look retired. Never a delete.
     if _listing_trustworthy(listing):
+        listed = {e["id"] for t in TIERS for e in listing["tiers"].get(t, [])}
+        manifest = store.load()
+        stale = [q for q in manifest.get("patches", [])
+                 if q.get("catalog_offer") and q.get("id") not in listed]
+        for q in stale:
+            q.pop("catalog_offer")
+        if stale:
+            store.save(manifest)
         for pid in sweep_delisted(store, listing):
             report[pid] = {"sync": "delisted", "disabled": True}
             notes.append(f"{pid}: retired from the catalog - disabled; "
@@ -615,6 +682,7 @@ def adopt(store, patch_id: str) -> dict:
     if p is None:
         return {"ok": False, "reason": f"unknown patch id: {patch_id}"}
     p.pop("curated", None)
+    p.pop("catalog_offer", None)
     p["curated_adopted"] = True
     store.save(manifest)
     return {"ok": True, "id": patch_id}

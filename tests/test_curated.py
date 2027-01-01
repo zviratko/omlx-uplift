@@ -294,6 +294,68 @@ class CuratedSyncTests(unittest.TestCase):
                          mine)
         self.assertTrue(any("kept your source" in n for n in r["notes"]))
 
+    def _own_upload(self, legacy_claim=False):
+        from omlx_uplift import patchsource
+        own = (b"--- a/pkg/mod.py\n+++ b/pkg/mod.py\n@@ -1,2 +1,3 @@\n"
+               b" line1\n line2\n+mine\n")
+        r = patchsource.add_patch(self.store, "live-apply",
+                                  {"kind": "upload", "data": own}, self.root)
+        self.assertTrue(r["ok"], r)
+        if legacy_claim:
+            m = self.store.load()
+            self.store.find(m, "live-apply")["curated"] = "default"
+            self.store.save(m)
+
+    def test_an_upload_with_a_catalog_name_stays_the_users(self):
+        # user machine 2027-01-01: marked as bundled by name, such a row got
+        # no catalog updates and could not be removed. Old rows heal too.
+        from omlx_uplift import patchsource
+        for legacy in (False, True):
+            with self.subTest(legacy=legacy):
+                self._own_upload(legacy)
+                r = curated.sync(self.store, self.root, fetch=self.fetch)
+                self.assertTrue(r["report"]["live-apply"]["yours"])
+                p = self.store.find(self.store.load(), "live-apply")
+                self.assertNotIn("curated", p)
+                self.assertEqual(p["source"]["kind"], "upload")
+                row = next(x for x in patchsource.view(
+                    self.store, self.root, "")["patches"]
+                    if x["id"] == "live-apply")
+                self.assertTrue(row["catalog_offer"])
+                r = patchsource.request_removal(self.store, "live-apply",
+                                                self.root)
+                self.assertNotIn("disabled_instead", r)
+                self.assertIsNone(self.store.find(self.store.load(),
+                                                  "live-apply"))
+
+    def test_use_catalog_replaces_the_users_copy(self):
+        self._own_upload()
+        self.assertFalse(
+            curated.use_catalog(self.store, "live-apply", self.root)["ok"])
+        curated.sync(self.store, self.root, fetch=self.fetch)
+        r = curated.use_catalog(self.store, "live-apply", self.root)
+        self.assertTrue(r["ok"], r)
+        p = self.store.find(self.store.load(), "live-apply")
+        self.assertEqual(p["curated"], "default")
+        self.assertEqual(p["source"]["kind"], "github_pr")
+        self.assertEqual(p["desired_version"], 2)
+        self.assertNotIn("catalog_offer", p)
+        r = curated.sync(self.store, self.root, fetch=self.fetch)
+        self.assertNotIn("yours", r["report"]["live-apply"])
+
+    def test_use_catalog_keeps_the_copy_when_the_catalog_one_fails(self):
+        from omlx_uplift import patchsource
+        self._own_upload()
+        curated.sync(self.store, self.root, fetch=self.fetch)
+        saved = patchsource.fetch_pr
+        self.addCleanup(setattr, patchsource, "fetch_pr", saved)
+        patchsource.fetch_pr = lambda *a, **k: {"ok": False, "reason": "down"}
+        self.assertFalse(
+            curated.use_catalog(self.store, "live-apply", self.root)["ok"])
+        p = self.store.find(self.store.load(), "live-apply")
+        self.assertEqual(p["source"]["kind"], "upload")
+        self.assertIn("catalog_offer", p)
+
     def test_repoint_never_touches_an_adopted_patch(self):
         curated.sync(self.store, self.root, fetch=self.fetch)
         curated.adopt(self.store, "nice")

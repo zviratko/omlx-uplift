@@ -653,6 +653,14 @@ function patchRow(p, view) {
         oline.textContent = ptOriginText(pSrc, p);
         oline.title = pSrc.url || '';
     }
+    if (p.catalog_offer) {
+        const tag = document.createElement('span');
+        tag.className = 'pt-origin-tag pt-st-bundled';
+        tag.textContent = ptMsg('uplift.patches.offer_chip', 'IN CATALOG');
+        tag.title = ptMsg('uplift.patches.offer_hint',
+            'This is your own copy. The catalog has a patch with the same name - open Manage to switch to it.');
+        oline.append(tag);
+    }
     ocell.append(oline);
     // 3) PATCH then 2) ORIGIN on screen: the user asked for the two columns
     //    exchanged (2026-10-25) — the patch name is what he scans for, the
@@ -1300,6 +1308,19 @@ function ptManage(p) {
                 + 'OK = adopt, Cancel = do nothing.'))) return;
             await ptAction('curated/adopt', { id: p.id },
                 ptMsg('uplift.patches.adopted', 'Patch adopted as local'));
+            overlay.remove();
+        };
+    }
+    if (p.catalog_offer) {
+        // the same slot: a patch is either the catalog's or the user's
+        adoptBtn = document.createElement('button');
+        adoptBtn.type = 'button';
+        adoptBtn.className = 'btn';
+        adoptBtn.textContent = ptMsg('uplift.patches.offer_btn', 'Use catalog version');
+        adoptBtn.onclick = async () => {
+            if (!confirm(ptMsg('uplift.patches.offer_confirm',
+                'Replace your copy with the catalog version? It then updates automatically. If the catalog version does not apply, your copy stays.'))) return;
+            await ptAction('curated/use', { id: p.id }, null);
             overlay.remove();
         };
     }

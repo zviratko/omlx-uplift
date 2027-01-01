@@ -170,6 +170,24 @@ async def patches_curated_adopt(req: PatchIdRequest,
     return res
 
 
+@api_router.post("/patches/curated/use")
+async def patches_curated_use(req: PatchIdRequest,
+                              is_admin: bool = Depends(require_admin)):
+    """Replace the user's own patch with the catalog patch of that name."""
+    from .. import curated, patchsource
+
+    def sync():
+        with patchsource.pristine_build_root() as build_root:
+            return curated.use_catalog(patch_store(), req.id,
+                                       _patch_tree_root(),
+                                       build_root=build_root)
+
+    res = await asyncio.to_thread(_serial, sync)
+    if not res.get("ok") and not res.get("requires_approval"):
+        raise HTTPException(status_code=422, detail=res.get("reason"))
+    return res
+
+
 class PatchApproveRequest(BaseModel):
     id: str
     approve: Optional[str] = None    # "once" | "always" (safeguard codes)

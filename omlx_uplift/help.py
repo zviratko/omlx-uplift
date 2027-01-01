@@ -69,6 +69,7 @@ COMMAND_USAGE = {
         + _P + "patch approve ID [--approve once|always]\n"
         + _P + "patch order ID N               lower N applies first\n"
         + _P + "patch adopt ID                 take over a catalog patch\n"
+        + _P + "patch use-catalog ID           replace your own copy\n"
         + _P + "patch remove ID\n"
         "all patches:\n"
         + _P + "patch disable-all | enable-all   toggle all patches off or on\n"

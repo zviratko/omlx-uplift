@@ -25,6 +25,7 @@ _DONE = {
     "promote": "now uses the newest stored version",
     "rollback": "rolled back",
     "approve": "approval saved",
+    "use-catalog": "now uses the catalog version",
     "adopt": "adopted as your own patch (catalog updates stop)",
     "order": "apply priority set",
     "add": "added",

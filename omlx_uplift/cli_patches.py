@@ -494,7 +494,8 @@ def cmd_patches(argv=None) -> int:
                                        "update", "enable", "disable",
                                        "remove", "approve", "promote",
                                        "rollback", "update-all", "curated",
-                                       "adopt", "order", "rebase"])
+                                       "adopt", "use-catalog", "order",
+                                       "rebase"])
     ap.add_argument("id", nargs="?",
                     help="patch id (used by add, update, enable, disable, "
                          "remove, approve, order, promote, rollback, adopt, "
@@ -681,6 +682,15 @@ def cmd_patches(argv=None) -> int:
             ap.error("adopt requires a patch id")
         out = curated.adopt(store, args.id)
         return _verb_out(args, "adopt", out, store)
+
+    if args.action == "use-catalog":
+        from . import curated
+        if not args.id:
+            ap.error("use-catalog requires a patch id")
+        with patchsource.pristine_build_root() as build_root:
+            out = curated.use_catalog(store, args.id, tree_root,
+                                      build_root=build_root)
+        return _verb_out(args, "use-catalog", out, store)
 
     if args.action == "order":
         # P4 Apply priority: manifest-only (KILL-NOTREE lane — works with no

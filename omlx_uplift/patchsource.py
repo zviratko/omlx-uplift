@@ -536,6 +536,8 @@ def view(store, tree_root: str, keg: str | None) -> dict:
             "description": p.get("description") or "",
             "curated": p.get("curated"),
             "curated_adopted": bool(p.get("curated_adopted")),
+            # the user's own patch, and the catalog has one with this name
+            "catalog_offer": bool(p.get("catalog_offer")),
             # retired from the catalog (curated.retire): a distinct fact from
             # 'the user switched it off', so the card can say so and offer
             # Remove instead of an Enable that has no source behind it
