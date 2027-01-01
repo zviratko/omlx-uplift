@@ -11,18 +11,23 @@ fixed annoyance, changed behavior, new command), add one bullet under an
 `Unreleased` into a version section. Not a commit dump — skip refactors
 users never see.
 
+## Unreleased
+
+## [5.3] - 2027-01-01
+
+- Uplift matches omlx 0.8.10rc1. The model editor has the new limit for requests running at the same time, and the throughput benchmark runs on cluster deployments.
+- **omlx-dev can run on Python 3.13 and 3.14.** Choose the version on the Patches page, which is now called **Build & Patches**, or use `omlx-uplift dev install --with-python314`. Uplift rebuilds itself to match. The default stays 3.11.
+- A `--with-python...` flag no longer drops your saved kernel and xgrammar options. `--with-python311` goes back to the default.
+- Models > Manager has a **Rescan model folder** button. It finds models added to or removed from disk without a server restart. It unloads all models first and asks you if any are loaded.
+- **Prune model settings** opens its dialog again when you go straight to the Manager page.
+
+*Verified against omlx up to v0.8.10rc1.*
+
 ## [5.2] - 2026-12-30
 
 *Verified against omlx up to v0.8.9.*
 
 *Curated catalog: hy4-wide-copies joined the default tier.*
-
-## Unreleased
-
-- **omlx-dev can run on Python 3.13 and 3.14.** Use `omlx-uplift dev install --with-python313` or `--with-python314`. `--with-python311` goes back to the default. A Python flag no longer drops your saved kernel and xgrammar options, and `dev setup` keeps your Python choice. A Python switch no longer ends with a false "NOT mounted" error that also skipped `--restart`. `dev use` and `dev rollback` rebuild Uplift when the chosen build runs on another Python. This also works when older Uplift versions are still installed.
-- The Patches page is now **Build & Patches**. It has a **Python version** setting for omlx-dev.
-- Models > Manager has a **Rescan model folder** button. It finds models added to or removed from disk without a server restart. It unloads all models first and asks you if any are loaded.
-- **Prune model settings** opens its dialog again when you go straight to the Manager page.
 
 ## [5.1] - 2026-12-27
 
