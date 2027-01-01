@@ -187,7 +187,7 @@ def _dev_boot_state() -> dict:
 
 
 def _dev_status_sync() -> dict:
-    from .. import cli, devsrc, patchsource
+    from .. import cli, devsrc, kegstash, patchsource
     # SEAM-1: resolve patch_store THROUGH the sibling module (late lookup),
     # not by from-import value — tests monkeypatch patches_mod.patch_store
     # and a by-value copy silently kept calling the REAL store.
@@ -323,6 +323,11 @@ def _dev_status_sync() -> dict:
     with _DEV_BUILD_LOCK:
         out["build"] = dict(_DEV_BUILD, log=list(_DEV_BUILD["log"][-20:]))
         out["bootstrap"] = dict(_DEV_BOOT, log=list(_DEV_BOOT["log"][-20:]))
+    out["python"] = {"wanted": devsrc.wanted_python(cfg),
+                     "installed": devsrc.keg_python(kegstash.active_keg()),
+                     "choices": list(devsrc.PYTHON_MINORS)}
+    out["python_pending"] = bool(out["python"]["installed"]) and (
+        out["python"]["installed"] != out["python"]["wanted"])
     out["build_patches"] = [{"id": p["id"], "version": p.get("version")}
                             for p in build_patches]
     return out
@@ -728,6 +733,35 @@ async def dev_auto_update(req: DevAutoUpdateRequest,
         devsrc.save_config(cfg)
         return {"ok": True, "auto_update": on,
                 "status": _dev_status_sync()}
+
+    return await asyncio.to_thread(sync)
+
+
+class DevPythonRequest(BaseModel):
+    version: str
+
+
+@api_router.post("/dev/python")
+async def dev_python(req: DevPythonRequest,
+                     is_admin: bool = Depends(require_admin)):
+    """Save the python omlx-dev builds on - the same dev.json choice as
+    `dev install --with-python3XX`. The next build applies it."""
+    from .. import brewutil, devsrc
+
+    def sync():
+        if req.version not in devsrc.PYTHON_MINORS:
+            raise HTTPException(status_code=422,
+                                detail="unsupported Python version")
+        cfg = devsrc.load_config()
+        if not cfg:
+            raise HTTPException(status_code=409,
+                                detail="omlx-dev is not set up - run "
+                                       "omlx-uplift dev setup first")
+        cfg["build_options"] = sorted(devsrc._effective_build_flags(
+            cfg, devsrc._explicit_flags(False, False, req.version),
+            brewutil))
+        devsrc.save_config(cfg)
+        return {"ok": True, "status": _dev_status_sync()}
 
     return await asyncio.to_thread(sync)
 

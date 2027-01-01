@@ -247,7 +247,7 @@ def cmd_install(argv=None) -> int:
               f"version.\n"
               f"  fix: reinstall Uplift so Homebrew builds it against omlx's "
               f"Python:\n"
-              f"    brew uninstall omlx-uplift && "
+              f"    brew uninstall --force omlx-uplift; "
               f"HOMEBREW_NO_INSTALL_CLEANUP=1 brew install --HEAD "
               f"omlx-uplift && omlx-uplift install",
               file=sys.stderr)

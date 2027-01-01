@@ -199,6 +199,13 @@ function renderDev() {
         rb.dataset.st = 'rebuild';
         state.append(rb);
     }
+    if (d.python_pending
+        && ![...state.children].some(c => c.dataset && c.dataset.st === 'rebuild')) {
+        const rb = ptChip(ptMsg('uplift.patches.dev_needs_rebuild',
+            'NEEDS REBUILD'), 'pt-st-warn', dvPythonNote(d));
+        rb.dataset.st = 'rebuild';
+        state.append(rb);
+    }
     if (d.build && d.build.running)
         state.append(ptChip(ptMsg('uplift.patches.dev_building', 'BUILDING'),
             'pt-st-update', (d.build.log || []).slice(-1)[0] || ''));
@@ -243,17 +250,27 @@ function renderDev() {
     // answers build-level truth (chips, status, logs) and owns the
     // build-base picker which sits in the table's DEV column header.
     dvRenderBase(d);
+    // a poll must not rebuild the list under an open dropdown
+    if (document.activeElement !== $('dv-python') || $('dv-python').disabled)
+        dvRenderPython(d);
 
     actions.hidden = false;
     const btn = $('dv-build-btn');
     const busy = !!(d.build && d.build.running) || DV_CLICK_BUSY;
-    btn.disabled = busy || !d.stale;
-    btn.title = d.stale ? '' : ptMsg('uplift.patches.dev_build_ok',
+    const canBuild = d.stale || d.python_pending;
+    btn.disabled = busy || !canBuild;
+    btn.title = canBuild ? '' : ptMsg('uplift.patches.dev_build_ok',
         'the installed omlx-dev build already contains the enabled patches');
     const brBtn = $('dv-build-restart-btn');
     if (brBtn) {
         brBtn.disabled = btn.disabled;
         brBtn.title = btn.title;
+    }
+    // A Python change also replaces the installed Uplift this page runs
+    // from, so a build without a restart would leave the page broken.
+    if (d.python_pending) {
+        btn.disabled = true;
+        btn.title = dvPythonNote(d);
     }
     // One caption owner: renderDev. The pristine labels are snapshotted
     // once into data-base; a running build swaps all action buttons to
@@ -540,6 +557,40 @@ function dvRenderBase(d) {
         };
     }
     dvRenderAuto(d, pinned);
+}
+
+function dvPythonNote(d) {
+    return ptMsg('uplift.patches.dev_python_pending',
+        'The installed build runs on Python {a}. Press Rebuild & restart to switch to {b}.')
+        .replace('{a}', d.python.installed).replace('{b}', d.python.wanted);
+}
+
+/* Python the next omlx-dev build uses: saved at once on the server (same
+   choice as `dev install --with-python3XX`), applied by the next build. */
+function dvRenderPython(d) {
+    const sel = $('dv-python'), note = $('dv-python-note');
+    if (!sel || !d.python) return;
+    sel.textContent = '';
+    d.python.choices.forEach((v, i) => {
+        const o = document.createElement('option');
+        o.value = v;
+        o.textContent = i ? v : v + ' (' + ptMsg('uplift.patches.dev_python_default', 'default') + ')';
+        sel.append(o);
+    });
+    sel.value = d.python.wanted;
+    sel.disabled = DV_CLICK_BUSY || !!(d.build && d.build.running);
+    note.textContent = d.python_pending ? dvPythonNote(d) : '';
+    sel.onchange = async () => {
+        sel.disabled = true;
+        try {
+            const r = await dvApi('python', { version: sel.value });
+            DV_DATA = r.status || DV_DATA;
+        } catch (e) {
+            PG.toast(ptMsg('uplift.patches.dev_python_fail',
+                'Python version change failed') + ': ' + e, 5000);
+        }
+        renderDev();
+    };
 }
 
 function dvRenderAuto(d, pinned) {

@@ -9,7 +9,7 @@ How Uplift manages patches:
 - When startup actually changes files, Uplift restarts the Python process once before loading any engines, so the server never runs on a half-patched install.
 - Uplift keeps up to the newest 100 stored versions of each patch. You can add a patch from a GitHub PR (`repo/N`), any HTTPS URL, or an uploaded `.diff` file. Before saving anything, Uplift runs a strict validation gate: pure unified-diff parsing, exact context matching against your install as it will look at apply time, and `py_compile` / JSON checks. If the gate fails, Uplift stores nothing and leaves your state unchanged. Patches that touch kernel sources or reach outside the oMLX package require explicit approval (`enable --approve once|always`, or the matching dashboard prompt) before Uplift will auto-apply them.
 
-What each status chip means (PATCHES page):
+What each status chip means (BUILD & PATCHES page):
 
 | state | meaning |
 |---|---|
@@ -49,7 +49,7 @@ omlx-uplift patch enable-all           # twin of disable-all: sentinel gone,
                                        # flags restored to what it recorded
 ```
 
-Run `patch curated --sync` to install the bundled patch catalog: default fixes are turned on, while optional fixes are installed but left off. Opening the PATCHES page runs this sync once automatically. Re-syncing never overwrites your choices.
+Run `patch curated --sync` to install the bundled patch catalog: default fixes are turned on, while optional fixes are installed but left off. Opening the BUILD & PATCHES page runs this sync once automatically. Re-syncing never overwrites your choices.
 
 Kill switches (all of these boot plain oMLX without touching your manifest or writing any files - verify-only):
 

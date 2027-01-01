@@ -160,6 +160,33 @@ def _effective_build_flags(cfg: dict | None, explicit: set,
     return (features | python) - {PYTHON_DEFAULT_FLAG}
 
 
+def python_of_flags(flags) -> str:
+    """Python minor a set of build flags selects ("3.11" without one)."""
+    for m in PYTHON_MINORS:
+        if "--with-python" + m.replace(".", "") in flags:
+            return m
+    return PYTHON_MINORS[0]
+
+
+def wanted_python(cfg: dict | None, explicit: set | None = None) -> str:
+    """Python minor the next omlx-dev build will use."""
+    return python_of_flags(
+        _effective_build_flags(cfg, explicit or set(), _brewutil_ref()))
+
+
+def keg_python(version: str | None) -> str | None:
+    """Python minor an installed omlx-dev build runs on, read from its
+    directory layout. None when the build or its venv is not there."""
+    from . import kegstash
+    if not version:
+        return None
+    lib = Path(kegstash.cellar_dir()) / version / "libexec" / "lib"
+    for m in PYTHON_MINORS:
+        if (lib / f"python{m}").is_dir():
+            return m
+    return None
+
+
 def _uplift_carry_needed(brewutil=None) -> tuple | None:
     """(engine_minor, uplift_minor) when BOTH are known and differ — the
     signal that a dev build just moved the engine python out from under
@@ -204,16 +231,18 @@ def _remount_cmd(runner=subprocess.run) -> list:
     return ["omlx-uplift", "install"]
 
 
-def _carry_steps(runner=subprocess.run) -> list:
+def _carry_steps() -> list:
     """The documented HEAD-lane uplift swap, in order. fetch first (stale
     cache-clone trap), uninstall before install (a same-sha HEAD install
-    is a silent no-op), remount via the fresh keg (see _remount_cmd)."""
+    is a silent no-op). --force removes EVERY version: with an older
+    HEAD-* keg left over, `brew install --HEAD` installs nothing and still
+    exits 0 (user machine 2027-01-01, reproduced on the devbox). The remount is
+    not listed here: its interpreter exists only after these steps."""
     return [
         (["brew", "fetch", "--HEAD", "omlx-uplift"], "refresh tap clone"),
-        (["brew", "uninstall", "omlx-uplift"], "remove old keg"),
+        (["brew", "uninstall", "--force", "omlx-uplift"], "remove old keg"),
         (["brew", "install", "--HEAD", "--quiet", "omlx-uplift"],
          "rebuild following the engine"),
-        (_remount_cmd(runner), "remount .pth (minor guard applies)"),
     ]
 
 
@@ -226,7 +255,10 @@ def _do_carry_uplift_keg(runner=subprocess.run) -> bool:
     import os
 
     env = dict(os.environ, HOMEBREW_NO_INSTALL_CLEANUP="1")
-    for cmd, why in _carry_steps(runner):
+    remount = (None, "remount .pth (minor guard applies)")
+    for cmd, why in [*_carry_steps(), remount]:
+        # resolved only now: before the swap it would name an old keg
+        cmd = cmd or _remount_cmd(runner)
         print(f"uplift carry: {' '.join(cmd[:3])} ({why})", flush=True)
         try:
             r = runner(cmd, capture_output=True, text=True, env=env,

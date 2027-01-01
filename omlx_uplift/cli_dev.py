@@ -51,7 +51,7 @@ def _connect_switched_build(r: dict) -> None:
                     file=sys.stderr if stream == "err" else sys.stdout)):
             return
         print("WARNING: Uplift is not connected to this build - finish by "
-              "hand: brew uninstall omlx-uplift && brew install --HEAD "
+              "hand: brew uninstall --force omlx-uplift; brew install --HEAD "
               "omlx-uplift && omlx-uplift install", file=sys.stderr)
         return
     print("WARNING: Uplift is not connected to this build - connect "

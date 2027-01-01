@@ -19,7 +19,8 @@ users never see.
 
 ## Unreleased
 
-- **omlx-dev can run on Python 3.13 and 3.14.** Use `omlx-uplift dev install --with-python313` or `--with-python314`. `--with-python311` goes back to the default. A Python flag no longer drops your saved kernel and xgrammar options, and `dev setup` keeps your Python choice. A Python switch no longer ends with a false "NOT mounted" error that also skipped `--restart`. `dev use` and `dev rollback` rebuild Uplift when the chosen build runs on another Python.
+- **omlx-dev can run on Python 3.13 and 3.14.** Use `omlx-uplift dev install --with-python313` or `--with-python314`. `--with-python311` goes back to the default. A Python flag no longer drops your saved kernel and xgrammar options, and `dev setup` keeps your Python choice. A Python switch no longer ends with a false "NOT mounted" error that also skipped `--restart`. `dev use` and `dev rollback` rebuild Uplift when the chosen build runs on another Python. This also works when older Uplift versions are still installed.
+- The Patches page is now **Build & Patches**. It has a **Python version** setting for omlx-dev.
 - Models > Manager has a **Rescan model folder** button. It finds models added to or removed from disk without a server restart. It unloads all models first and asks you if any are loaded.
 - **Prune model settings** opens its dialog again when you go straight to the Manager page.
 

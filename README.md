@@ -72,7 +72,7 @@ Then open **http://127.0.0.1:8001/uplift/** and create your key as in option 1. 
 - **Power and temperature charts** need [macmon](https://github.com/vladkens/macmon) (`brew install macmon`). Without it, Uplift hides those charts.
 - **Voice input** requires a speech-recognition model (such as a Whisper model from Models > Downloader). Browsers only allow microphone access on `http://127.0.0.1`, `http://localhost`, or HTTPS, not on plain `http://` LAN addresses.
 - **Using the dashboard from another computer:** create an API key first. Without one, oMLX refuses network connections and listens only on `127.0.0.1`.
-- **Bundled fixes:** Uplift includes a few small oMLX fixes on the Patches page. They turn on automatically the first time you open that page (and dev builds include them too), then take effect the next time oMLX starts. You can disable any of them there.
+- **Bundled fixes:** Uplift includes a few small oMLX fixes on the Build & Patches page. They turn on automatically the first time you open that page (and dev builds include them too), then take effect the next time oMLX starts. You can disable any of them there.
 
 ## A quick tour
 
@@ -96,7 +96,7 @@ Each profile for a model gets its own tab in the model editor. Any field you lea
 
 ### Patches
 
-![Patches page](docs/screenshots/patches.png)
+![Build & Patches page](docs/screenshots/patches.png)
 
 Add a patch from a GitHub pull request, a URL, or a `.diff` file. Uplift tests it against your oMLX before saving anything, applies it the next time oMLX starts, and tracks its status: applied, pending, update available, needs review, or obsolete once upstream merges it. Everything works from the command line too, and a kill switch lets you start oMLX without any patches. Full guide: [docs/patches.md](docs/patches.md).
 

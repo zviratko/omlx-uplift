@@ -531,6 +531,8 @@ from .devsrc_carry import (  # noqa: E402, F401
     PYTHON_FLAGS,
     PYTHON_MINORS,
     _explicit_flags,
+    keg_python,
+    wanted_python,
     _effective_build_flags,
     _uplift_carry_needed,
     _brewutil_ref,

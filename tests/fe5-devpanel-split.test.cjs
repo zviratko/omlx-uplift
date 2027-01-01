@@ -85,6 +85,6 @@ test('drift reuses the NEEDS REBUILD chip, once', () => {
     const branch = devpanel.slice(i, devpanel.indexOf('}', i));
     assert.match(branch, /ptMsg\('uplift\.patches\.dev_needs_rebuild'/);
     assert.match(branch, /dataset\.st === 'rebuild'/, 'dedupe guard');
-    assert.equal((devpanel.match(/\.dataset\.st = 'rebuild'/g) || []).length, 2,
-        'both NEEDS REBUILD chips are tagged for the guard');
+    assert.equal((devpanel.match(/\.dataset\.st = 'rebuild'/g) || []).length, 3,
+        'all NEEDS REBUILD chips are tagged for the guard');
 });

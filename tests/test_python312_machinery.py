@@ -144,13 +144,18 @@ def test_carry_needed_only_on_known_mismatch(monkeypatch):
 
 
 def test_carry_steps_shape():
-    def no_brew(cmd, **kw):
-        return _R(1, "", "brew: not found")
-    steps = devsrc._carry_steps(runner=no_brew)
-    flat = [" ".join(c) for c, _ in steps]
+    flat = [" ".join(c) for c, _ in devsrc._carry_steps()]
     assert flat[0].startswith("brew fetch --HEAD")           # stale-clone trap
-    assert "uninstall" in flat[1] and "install --HEAD" in flat[2]
-    assert flat[3] == "omlx-uplift install"                  # PATH fallback
+    # a leftover older keg turns `install --HEAD` into a silent no-op
+    assert flat[1] == "brew uninstall --force omlx-uplift"
+    assert "install --HEAD" in flat[2] and len(flat) == 3
+
+
+def test_carry_picks_the_remount_interpreter_after_the_install():
+    seen = []
+    assert devsrc._do_carry_uplift_keg(
+        runner=lambda cmd, **kw: seen.append(cmd[:2]) or _R(0, "")) is True
+    assert seen.index(["brew", "--cellar"]) > seen.index(["brew", "install"])
 
 
 def test_remount_prefers_keg_interpreter_over_path(tmp_path):
@@ -232,3 +237,39 @@ def test_switching_to_a_build_on_another_python_carries_uplift(
     cli_dev._connect_switched_build({"pth": None})
     assert carried == [1]
     assert "install --formula omlx-dev" in capsys.readouterr().err
+
+
+def test_keg_python_reads_the_build_directory(tmp_path, monkeypatch):
+    from omlx_uplift import kegstash
+
+    monkeypatch.setattr(kegstash, "cellar_dir", lambda *a: str(tmp_path))
+    (tmp_path / "b1" / "libexec" / "lib" / "python3.13").mkdir(parents=True)
+    assert devsrc.keg_python("b1") == "3.13"
+    assert devsrc.keg_python("gone") is None
+    assert devsrc.keg_python(None) is None
+
+
+def test_dashboard_python_setting_saves_the_build_option(monkeypatch):
+    import asyncio
+
+    from fastapi import HTTPException
+    from omlx_uplift.routers import dev
+
+    saved = {}
+    monkeypatch.setattr(devsrc, "load_config", lambda *a, **k: {
+        "build_options": ["--with-grammar", "--with-python312"]})
+    monkeypatch.setattr(devsrc, "save_config",
+                        lambda cfg, *a, **k: saved.update(cfg))
+    monkeypatch.setattr(dev, "_dev_status_sync", dict)
+
+    def post(version):
+        return asyncio.run(dev.dev_python(
+            dev.DevPythonRequest(version=version), is_admin=True))
+
+    assert post("3.14")["ok"]
+    assert saved["build_options"] == ["--with-grammar", "--with-python314"]
+    assert devsrc.wanted_python(saved) == "3.14"
+    post("3.11")
+    assert saved["build_options"] == ["--with-grammar"]
+    with pytest.raises(HTTPException):
+        post("3.10")

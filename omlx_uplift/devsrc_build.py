@@ -543,8 +543,12 @@ def _run_dev_build_body(res, cfg, build_patches, patchsource, brewutil,
         built_sha = (cfg.get("built_sha") or "").strip()
         bver = (cfg.get("built_version") or "").strip()
         from . import kegstash as _ks
-        if built_sha and tip == built_sha and bver and os.path.isdir(
-                os.path.join(_ks.cellar_dir(), bver)):
+        want_py = _ds.wanted_python(cfg, _ds._explicit_flags(
+            with_custom_kernel, with_grammar, python_minor))
+        # another python IS a change, although sources and patches are not
+        same_python = _ds.keg_python(bver) in (None, want_py)
+        if built_sha and tip == built_sha and same_python and os.path.isdir(
+                os.path.join(_ks.cellar_dir(), bver)) and bver:
             from . import patches as _patches_skip
             patchsource.mark_dev_applied(
                 _patches_skip.PatchStore(), commits,
@@ -844,7 +848,7 @@ def _run_dev_build_body(res, cfg, build_patches, patchsource, brewutil,
                 lambda s, t: _ds._emit(res, s, t))
             if not carried:
                 _ds._emit(res, "err", "uplift carry incomplete — finish by "
-                                  "hand: brew uninstall omlx-uplift && "
+                                  "hand: brew uninstall --force omlx-uplift; "
                                   "HOMEBREW_NO_INSTALL_CLEANUP=1 brew "
                                   "install --HEAD omlx-uplift && "
                                   "omlx-uplift install")
