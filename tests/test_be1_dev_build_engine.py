@@ -271,6 +271,16 @@ def test_stream_build_forwards_output_and_rc(home, monkeypatch):
     assert res.lines[0][1].startswith("[0"), "lines carry an elapsed stamp"
 
 
+def test_stream_build_tells_brew_the_output_is_wide(home):
+    # brew cut every build line at 80 columns (user report 2027-01-01)
+    import sys as _sys
+    res = devsrc.BuildResult(ok=False, stage="build", returncode=2, lines=[])
+    devsrc._stream_build(
+        res, [_sys.executable, "-c",
+              "import os; print('cols', os.environ['COLUMNS'])"])
+    assert any("cols 500" in t for _, t in res.lines)
+
+
 def test_stream_build_missing_binary(home):
     res = devsrc.BuildResult(ok=False, stage="build", returncode=0, lines=[])
     rc = devsrc._stream_build(res, ["/nonexistent/uplift-test-binary"])

@@ -94,6 +94,10 @@ def _stream_build(res: BuildResult, cmd: list, env: dict | None = None) -> int:
     import time as _time
 
     t0 = _time.monotonic()
+    # brew runs the build in its own pseudo-terminal and sizes it with
+    # `tput cols`. Behind our pipe that says 80, so brew cut every long
+    # command line. COLUMNS overrides it; the real terminal wraps.
+    env = dict(os.environ if env is None else env, COLUMNS="500")
     try:
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, text=True,

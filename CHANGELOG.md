@@ -14,6 +14,7 @@ users never see.
 ## Unreleased
 
 - A patch you uploaded yourself stays yours when the catalog has one with the same name. You can remove it, or press **Use catalog version** (`omlx-uplift patch use-catalog ID`) to get automatic updates. Before, such a patch got stuck on its old version.
+- `omlx-uplift dev install` and the build log show long lines in full instead of cutting them at 80 characters.
 
 *Curated catalog: hy4-wide-copies is retired. omlx 0.8.10rc1 has the part that upstream accepted.*
 
