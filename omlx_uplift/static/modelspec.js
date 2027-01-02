@@ -845,10 +845,20 @@
             payload.embedding_document_prompt = ms.embedding_document_prompt || null;
         }
         // SYNC-1 run 66 (upstream a41aff67 #6581, classic dashboard.js:3791):
-        // Mistral 5 vision-encoder skip is sent ONLY for models the server
-        // flags skip_vision_encoder_supported (mistral_large5 with a
-        // text-only size); an unconditional key would pollute other engines.
-        if (model && model.skip_vision_encoder_supported) {
+        // the vision-encoder skip is sent ONLY where an encoder exists.
+        // SYNC-1 run 96 (upstream a158d346c #7457): classic swapped the gate
+        // from selectedModel.skip_vision_encoder_supported to
+        // visionEncoderBytes() - the effective external engine's encoder size
+        // when one serves the model, else the model's own - so a Splash
+        // checkpoint with an encoder sends the key too.
+        const veBytes = (() => {
+            const id = (ms && ms.external_engine) || '';
+            const eng = id ? ((model && model.external_engines) || [])
+                .find(e => e.id === id) : null;
+            return (eng ? eng.vision_encoder_bytes
+                : (model && model.vision_encoder_bytes)) || 0;
+        })();
+        if (veBytes) {
             payload.skip_vision_encoder = !!ms.skip_vision_encoder;
         }
         // SYNC-1 fire 18 (upstream f6897ff #5065) + run 21 (faafcf15 #5155):
@@ -937,9 +947,12 @@
        Exact family match, same as upstream (no prefix rules). ---- */
     /* SYNC-1 run 94 (upstream 6f9defff #7385): QWEN4_EXP_MODEL_TYPES gained
        agnes_pro, and qwen35_yarn.py builds YARN_MODEL_TYPES from it, so the
-       family set here grows with it. */
+       family set here grows with it. SYNC-1 run 96 (upstream c0376fef5
+       #7449/#7459): the set split into QWEN4_MOE_MODEL_TYPES (qwen4_moe +
+       agnes_moe) and QWEN4_EXP_MODEL_TYPES = that union {qwen4_exp,
+       agnes_pro}, so agnes_moe joins the YaRN families too. */
     const YARN_MODEL_TYPES = new Set(['qwen3_5', 'qwen3_5_moe', 'qwen4_exp',
-        'qwen4_moe', 'agnes_pro']);
+        'qwen4_moe', 'agnes_pro', 'agnes_moe']);
     const yarnFamily = m => YARN_MODEL_TYPES.has(normType(m && m.config_model_type));
     function yarnFactor(model, window) {
         if (!yarnFamily(model)) return null;
@@ -1046,6 +1059,16 @@
         const oqOn = a8PrefillOn(d);
         add('a8_prefill_enabled', oqOn);
         if (oqOn) add('a8_prefill_min_tokens', d.a8_prefill_min_tokens ?? 128);
+        // SYNC-1 run 96 (upstream 0cee3a17a #7366, engine_pool.py:1499 +
+        // model_settings.glimmer_int8_attention_on): the server signs a
+        // DERIVED Glimmer INT8-attention flag while A8 is on, the model is
+        // Muse Glimmer and neither the fp16 recast, the turboquant KV nor a
+        // Prefill Accelerator node takes the local BF16 path away. Mirror the
+        // whole predicate or the RELOAD badge lies for that family.
+        if (oqOn && normType(model && model.config_model_type) === 'muse_glimmer')
+            add('glimmer_int8_attention',
+                !d.activation_fp16_enabled && !d.turboquant_kv_enabled
+                && !d.prefill_helper_node_id);
         const aneOn = !!d.qwen35_ane_prefill_enabled;
         add('qwen35_ane_prefill_enabled', aneOn);
         if (aneOn) {

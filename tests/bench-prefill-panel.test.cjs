@@ -358,12 +358,19 @@ test('the classic collect() payload is byte-identical (frozen)', () => {
         warmup_mode: 'quick',
         align_prompt_to_ane: false,
         force_lm_engine: false,
+        // SYNC-1 run 96 (upstream 20602f1ba #7333): 'Hold other requests'
+        // is checked by default, so the flag rides the default body too.
+        hold_other_requests: true,
         upload: false,
         // user 2026-11-16: 'Hot cache off' is checked by default, so the
-        // flag rides the default body — the ONLY addition, and it comes
-        // from the box, not the probe block
+        // flag rides the default body — the box, not the probe block
         no_hot_cache: true,
     }, 'the probe block must not add, rename or reorder a single key');
+    // and the hold switch folds to false for an external endpoint, exactly
+    // like classic's `benchExternalEnabled ? false : benchHoldRequests`
+    byId['bench-tp-ext'].checked = true;
+    assert.strictEqual(TP.collect().hold_other_requests, false,
+        'an external run never holds other requests');
     // and the probe's own fields never leak into it
     assert.ok(!('prefill_tokens' in body) && !('parallel' in body));
 });

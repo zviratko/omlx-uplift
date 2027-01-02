@@ -166,12 +166,30 @@ test('buildState: skip_vision_encoder reads stored bool + DTO supported flag', (
     assert.strictEqual(off.skip_vision_encoder_supported, false);
 });
 
-test('buildPayload: skip_vision_encoder sent only when the DTO flags support', () => {
-    const sup = base({ skip_vision_encoder_supported: true });
+test('buildPayload: skip_vision_encoder sent only where an encoder exists', () => {
+    // SYNC-1 run 66 (a41aff67 #6581): the DTO flag used to be the gate.
+    const sup = base({ skip_vision_encoder_supported: true,
+        vision_encoder_bytes: 1024 });
     const on = S.buildPayload(S.buildState(sup, { skip_vision_encoder: true }), sup);
     assert.strictEqual(on.skip_vision_encoder, true);
     const plain = S.buildPayload(S.buildState(base(), {}), base());
     assert.ok(!('skip_vision_encoder' in plain));
+    // SYNC-1 run 96 (upstream a158d346c #7457): the gate is now the encoder
+    // size, so a model WITHOUT the supported flag but WITH bytes sends it,
+    // and a model with the flag but no bytes does not.
+    const splash = base({ config_model_type: 'splash',
+        vision_encoder_bytes: 2048 });
+    const sp = S.buildPayload(S.buildState(splash, {}), splash);
+    assert.strictEqual(sp.skip_vision_encoder, false);
+    const flagged = base({ skip_vision_encoder_supported: true });
+    assert.ok(!('skip_vision_encoder'
+        in S.buildPayload(S.buildState(flagged, {}), flagged)));
+    // an external engine's encoder size is the gate while it serves the model
+    const ee = base({ vision_encoder_bytes: 0, external_engines: [
+        { id: 'splash', vision_encoder_bytes: 4096 }] });
+    const eeSt = S.buildState(ee, { external_engine: 'splash' });
+    assert.ok('skip_vision_encoder'
+        in S.buildPayload(eeSt, ee), 'the external engine bytes open the gate');
 });
 
 /* ---- buildPayload (classic saveModelSettings conventions) ---- */
@@ -1029,6 +1047,38 @@ test('run 48: qwen4_moe joins the exact-match A8 family', () => {
         'exact matches admit nothing else (unvalidated checkpoints)');
     assert.ok(!S.isA8PrefillModel(base({ config_model_type: 'qwen4' })),
         'the bare family prefix stays out, as before');
+});
+test('run 96: agnes_moe joins the YaRN families (QWEN4_MOE_MODEL_TYPES split)', () => {
+    // upstream c0376fef5 #7449/#7459: QWEN4_EXP_MODEL_TYPES is now
+    // QWEN4_MOE_MODEL_TYPES | {qwen4_exp, agnes_pro}, and qwen35_yarn.py
+    // builds YARN_MODEL_TYPES from it.
+    assert.ok(S.yarnFamily(base({ config_model_type: 'agnes_moe' })));
+    assert.ok(S.yarnFamily(base({ config_model_type: 'Agnes-MoE' })));
+    assert.strictEqual(S.yarnFactor(base({ config_model_type: 'agnes_moe',
+        model_context_length: 4096 }), 8192), 2);
+    assert.strictEqual(S.yarnFactor(base({ config_model_type: 'agnes_pro',
+        model_context_length: 4096 }), 8192), 2);
+    assert.strictEqual(S.yarnFactor(base({ config_model_type: 'llama' }), 8192), null);
+});
+test('run 96: Glimmer INT8 attention is signature material while A8 is on', () => {
+    // upstream 0cee3a17a #7366 (engine_pool.py:1499 +
+    // model_settings.glimmer_int8_attention_on)
+    const gl = base({ config_model_type: 'muse_glimmer' });
+    const sig = (pay, m) => S.runtimeSignature(pay, m);
+    assert.strictEqual(String(sig({ a8_prefill_enabled: true }, gl)
+        .glimmer_int8_attention), 'true');
+    // the fp16 recast, the turboquant KV and a prefill-helper node each take
+    // the local BF16 path away, so the derived flag reads false
+    for (const k of ['activation_fp16_enabled', 'turboquant_kv_enabled'])
+        assert.strictEqual(String(sig({ a8_prefill_enabled: true, [k]: true }, gl)
+            .glimmer_int8_attention), 'false', k);
+    assert.strictEqual(String(sig({ a8_prefill_enabled: true,
+        prefill_helper_node_id: 'n1' }, gl).glimmer_int8_attention), 'false');
+    // A8 off, or another family: the key is absent entirely
+    assert.ok(!('glimmer_int8_attention'
+        in sig({ a8_prefill_enabled: false }, gl)));
+    assert.ok(!('glimmer_int8_attention'
+        in sig({ a8_prefill_enabled: true }, base())));
 });
 test('f18: unset deepseek_v41_ced_prefill_enabled reads as ON', () => {
     const v41 = base({ config_model_type: 'deepseek_v41' });

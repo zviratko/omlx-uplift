@@ -621,8 +621,11 @@ function renderEditorFields(container) {
         // qwen_oq_a8_quality_badge, resolves through the mounted catalog),
         // the hint EN text now names MiniMax M3 too, and unset A8 reads as
         // OFF on the server - buildState mirrors the rule.
+        // SYNC-1 run 96 (upstream 0cee3a17a #7366): classic EXTENDED this
+        // hint (append-only reword - the sweep's prefix blind spot let the
+        // stale copy through), so the EN fallback rides the new full text.
         const a8Hint = C.tf('modal.model_settings.qwen_oq_a8_hint',
-            'Runs prefill with INT8 activations on supported Qwen, DeepSeek V4.1, MiniMax M3, Muse Glimmer and Mistral Large 5 models. Requires M5 or newer and the native kernels. Output quality may change, and it cannot be combined with ANE prefill. Applies after the model reloads.');
+            'Runs prefill with INT8 activations on supported Qwen, DeepSeek V4.1, MiniMax M3, Muse Glimmer and Mistral Large 5 models. Requires M5 or newer and the native kernels. Output quality may change, and it cannot be combined with ANE prefill. On some models, long prompts also use INT8 attention. Applies after the model reloads.');
         const a8HelperOnly = !!((m && m.a8_prefill_supported !== true)
                                 && CORE.seValues.prefill_helper_node_id);
         seFam(g, 'a8_prefill_enabled',
@@ -640,6 +643,27 @@ function renderEditorFields(container) {
 
     /* ---- memory saving (classic ms-memory): offload + KV quantization ---- */
     section('Memory Saving');
+    // SYNC-1 run 96 (upstream a158d346c #7457, classic MO:802): the Skip
+    // Vision Encoder row moved to the TOP of the section, ABOVE the
+    // external-engine note and outside the dimmed block, and its gate became
+    // visionEncoderBytes() - the effective external engine's encoder size
+    // when one serves the model, else the model's own. Classic also dropped
+    // the skip_vision_encoder_supported flag from the gate, so a Splash
+    // checkpoint with an encoder shows the row too.
+    const visionEncoderBytes = () => {
+        const id = CORE.seValues.external_engine || '';
+        const eng = id ? eeEngines.find(e => e.id === id) : null;
+        return (eng ? eng.vision_encoder_bytes
+            : (m && m.vision_encoder_bytes)) || 0;
+    };
+    if (visionEncoderBytes()) {
+        const fmtB = n => C.fmtBytes ? C.fmtBytes(n) : String(n);
+        sect.__body.append(seBind('bool', 'skip_vision_encoder', {
+            label: C.tf('modal.model_settings.skip_vision_encoder', 'Skip Vision Encoder'),
+            hint: C.tf('modal.model_settings.skip_vision_encoder_hint',
+                'Image and video input stops working. Frees about {size}.')
+                .replace('{size}', fmtB(visionEncoderBytes())) }));
+    }
     if (extEngActive()) sect.__body.append(eeNote());   // UP-18 (3), classic MO:803
     g = grid();
     if (m.qwen4_ple_ssd_offload_supported || m.deepseek_v41_engram_ssd_offload_supported
@@ -664,18 +688,9 @@ function renderEditorFields(container) {
                 : C.tf('modal.model_settings.ssd_ngram_offload_hint', 'Keeps the large N-gram table on SSD and reads only the rows it needs. Saves memory, but speed depends on SSD reads. Changing this setting reloads the model.'),
             disabled: !!forced }));
     }
-    // SYNC-1 run 66 (upstream a41aff67 #6581, classic _modal_model_settings.html:857):
-    // Mistral 5 Memory Saving option - skip the vision encoder. Classic places
-    // the row right before MoE Expert Offload; the hint's {size} is the
-    // encoder's byte count from the model DTO (vision_encoder_bytes).
-    if (m.skip_vision_encoder_supported) {
-        const fmtB = n => C.fmtBytes ? C.fmtBytes(n) : String(n);
-        g.append(seBind('bool', 'skip_vision_encoder', {
-            label: C.tf('modal.model_settings.skip_vision_encoder', 'Skip Vision Encoder'),
-            hint: C.tf('modal.model_settings.skip_vision_encoder_hint',
-                'Image and video input stops working. Frees about {size}.')
-                .replace('{size}', fmtB(m.vision_encoder_bytes || 0)) }));
-    }
+    // SYNC-1 run 96: the Skip Vision Encoder row moved to the top of this
+    // section (above the external-engine note) with classic - it is NOT
+    // re-added here behind MoE Expert Offload.
     if (m.moe_expert_offload_supported && !S.isDiffusion(m)) {
         // UP-18 (1): classic MO:845 — the OFFLOAD toggle is locked while an
         // incompatible spec path is on (MTP only when the model disallows).

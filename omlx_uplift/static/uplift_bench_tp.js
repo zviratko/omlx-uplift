@@ -754,6 +754,10 @@ var TP = {
         // follow so a late catalog load repaints the CURRENT meaning.
         function syncCacheOff() {
             var extOn = self.isExternal();
+            // #7333: the hold switch is local-process material too, so an
+            // external run disables it (collect() then sends false).
+            var hold = gid('bench-tp-hold');
+            if (hold) hold.disabled = extOn;
             for (var i = 0; i < cacheRows.length; i++) {
                 var lb = cacheRows[i][0], hint = cacheRows[i][1];
                 var key = extOn ? LOCAL_TIP[0] : hint[0];
@@ -774,6 +778,11 @@ var TP = {
         var adv = advancedSection([
             check('bench-tp-ane', t('bench.config.ane_aligned_prompt', 'ANE-aligned prompts (+1 token)'), false),
             check('bench-tp-lm', t('bench.config.force_lm_engine', 'Force mlx-lm engine'), false),
+            // SYNC-1 run 96 (upstream 20602f1ba #7333, classic _bench.html:154):
+            // 'Hold other requests' - on by default, dead for an external
+            // endpoint (the payload then sends false, classic's shape).
+            checkI18n('bench-tp-hold', 'bench.config.hold_requests',
+                'Hold other requests', true),
             noHot, noSsd,
             (function () {
                 // CACHE-OFF: the toggle must react the moment it flips.
@@ -871,6 +880,10 @@ var TP = {
                         profile: a.context_profile || 'code_python',
                         forceLm: !!a.force_lm_engine,
                         external: a.external ? { model: a.model_id } : null };
+                    // #7333: a reattached run restores its own hold switch.
+                    var holdEl = gid('bench-tp-hold');
+                    if (holdEl && !a.external)
+                        holdEl.checked = !!a.hold_other_requests;
                 }
                 this.setButtons();
                 this.startStream(a.bench_id);
@@ -892,6 +905,9 @@ var TP = {
             warmup_mode: 'quick',
             align_prompt_to_ane: !!(gid('bench-tp-ane') && gid('bench-tp-ane').checked),
             force_lm_engine: !!(gid('bench-tp-lm') && gid('bench-tp-lm').checked),
+            // #7333: classic folds it to false for an external endpoint.
+            hold_other_requests: !(gid('bench-tp-ext') && gid('bench-tp-ext').checked)
+                && !!(gid('bench-tp-hold') && gid('bench-tp-hold').checked),
             upload: !!(gid('bench-tp-upload') && gid('bench-tp-upload').checked),
         };
         var ext = gid('bench-tp-ext');

@@ -49,8 +49,11 @@ const oqLevelsFor = t => {
 // SYNC-1 run 94 (upstream 6f9defff #7385): Agnes 3.1 Pro runs on the
 // Qwen4-Exp path and carries a PLE table, so it joins the three types that
 // show the keep-ngram-table row (mirror classic oqSelectedModelHasNgramTable).
+// SYNC-1 run 96 (upstream c0376fef5 #7449/#7459): Agnes 3.1 Flash runs on
+// the Qwen4-MoE path as agnes_moe and carries a PLE table, so it joins the
+// set classic's oqSelectedModelHasNgramTable() grew by the same commit.
 const NGRAM_TABLE_TYPES = new Set(['deepseek_v41', 'qwen4_exp', 'qwen4_moe',
-    'agnes_pro']);
+    'agnes_pro', 'agnes_moe']);
 // classic's models.oq.preserve_ngram_help, byte-equal (the row's EN hint,
 // swapped for the PLE copy when a Qwen4 model is selected)
 const ngramHint = () => C.tf('uplift.mo.keep_ngram_hint', 'Copy the Engram tables in their original FP8 storage instead of quantizing them to 4 bits. The output takes more disk space, but memory use stays the same with SSD N-gram Offload. Output name gets a -ngram suffix.');
